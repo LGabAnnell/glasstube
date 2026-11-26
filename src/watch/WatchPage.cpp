@@ -107,6 +107,7 @@ WatchPage::WatchPage(QWidget *parent)
     m_saveShare->setInterval(600);
     connect(m_saveShare, &QTimer::timeout, this, [this] { Settings::Player::theaterShare.set(m_pullShare); });
     m_pullShare = Settings::Player::theaterShare.get();
+    m_panelWidth = Settings::Player::panelWidth.get();
     qApp->installEventFilter(this); // the wheel, before the lists get it
     for (QTabWidget *t : {m_panel, m_panel2})
         connect(t, &QTabWidget::tabBarClicked, this, &WatchPage::revealPanels);
@@ -114,15 +115,35 @@ WatchPage::WatchPage(QWidget *parent)
         if (now && (qobject_cast<QLineEdit *>(now) || qobject_cast<QPlainTextEdit *>(now)) && (m_panel->isAncestorOf(now) || m_panel2->isAncestorOf(now)))
             revealPanels();
     });
-
     connect(m_overlay, &PlayerOverlay::nextRequested, this, &WatchPage::playNext);
     connect(m_overlay, &PlayerOverlay::previousRequested, this, &WatchPage::previousRequested);
     connect(m_overlay, &PlayerOverlay::theaterRequested, this, &WatchPage::theaterRequested);
+    connectWindowModes();
+    connectStream();
+    connectOverlayPanels();
+    connectEndScreen();
+    connectHistoryReports();
+    connect(&Library::self(), &Library::subscriptionsChanged, this, &WatchPage::showSubscribed);
+    connect(&Thumbnails::self(), &Thumbnails::arrived, this, [this](const QString &u) {
+        if (u == m_authorImage)
+            m_avatar->setPixmap(Thumbnails::self().avatar(u, video().channel, 40, devicePixelRatioF()));
+    });
+}
+
+/// Back from picture in picture to this page, as "back to tab" does.
+void WatchPage::returnFromPip()
+{
+    if (!pip())
+        return;
+    setPip(false);
+    Q_EMIT pipReturned();
+}
+
+/// Full screen, picture in picture and closing it, asked for from the player's controls.
+void WatchPage::connectWindowModes()
+{
     connect(m_overlay, &PlayerOverlay::fullscreenRequested, this, [this] {
-        if (pip()) {
-            setPip(false);
-            Q_EMIT pipReturned();
-        }
+        returnFromPip();
         Q_EMIT fullscreenRequested();
     });
     connect(
@@ -141,6 +162,11 @@ WatchPage::WatchPage(QWidget *parent)
             setPip(false);
         },
         Qt::QueuedConnection);
+}
+
+/// Picking another quality, captions, and getting the video back when its address stops working.
+void WatchPage::connectStream()
+{
     connect(m_video, &VideoSurface::qualityRequested, this, [this] {
         if (YouTube::isReal(video().id))
             startStream(m_video->position());
@@ -159,16 +185,18 @@ WatchPage::WatchPage(QWidget *parent)
         StreamResolver::self().forget(video().id);
         QTimer::singleShot(0, this, [this, at = m_video->position()] { startStream(at); });
     });
+}
+
+/// What the player's controls open around it: the menu, notes, SponsorBlock, the side panel.
+void WatchPage::connectOverlayPanels()
+{
     connect(m_overlay, &PlayerOverlay::menuRequested, this, &WatchPage::popupMenu);
     connect(m_overlay, &PlayerOverlay::noteRequested, this, &WatchPage::writeNote, Qt::QueuedConnection);
     connect(m_overlay, &PlayerOverlay::markRequested, this, &WatchPage::markSegment, Qt::QueuedConnection);
     connect(
         m_overlay, &PlayerOverlay::segmentsRequested, this,
         [this] {
-            if (pip()) {
-                setPip(false);
-                Q_EMIT pipReturned();
-            }
+            returnFromPip();
             m_segmentPanel->setVideo(video().id);
             m_segmentPanel->open();
         },
@@ -185,6 +213,12 @@ WatchPage::WatchPage(QWidget *parent)
         setPanelShown(true);
         m_panel->setCurrentWidget(m_chapterStack);
     });
+    connect(m_overlay, &PlayerOverlay::panelRequested, this, [this] { setPanelShown(!m_panelShown); });
+}
+
+/// What comes next when a video ends.
+void WatchPage::connectEndScreen()
+{
     connect(m_video, &VideoSurface::stateChanged, this, &WatchPage::playbackChanged);
     connect(m_video, &VideoSurface::positionChanged, this, &WatchPage::followPosition);
     connect(m_video, &VideoSurface::endReached, this, [this] { ended(); });
@@ -198,14 +232,12 @@ WatchPage::WatchPage(QWidget *parent)
         if (m_end->isVisible() && !m_video->ended())
             m_end->end();
     });
-    connect(&Library::self(), &Library::subscriptionsChanged, this, &WatchPage::showSubscribed);
-    connect(&Thumbnails::self(), &Thumbnails::arrived, this, [this](const QString &u) {
-        if (u == m_authorImage)
-            m_avatar->setPixmap(Thumbnails::self().avatar(u, video().channel, 40, devicePixelRatioF()));
-    });
-    m_panelWidth = Settings::Player::panelWidth.get();
-    connect(m_overlay, &PlayerOverlay::panelRequested, this, [this] { setPanelShown(!m_panelShown); });
-    m_report = new QTimer(this); // keeps the account's history and resume position current
+}
+
+/// Keeps the account's history and resume position current while playing, and once more on pause.
+void WatchPage::connectHistoryReports()
+{
+    m_report = new QTimer(this);
     m_report->setInterval(25000);
     connect(m_report, &QTimer::timeout, this, &WatchPage::reportHistory);
     connect(m_video, &VideoSurface::stateChanged, this, [this] {
@@ -254,10 +286,7 @@ void WatchPage::markSegment()
 
 void WatchPage::writeNote()
 {
-    if (pip()) {
-        setPip(false);
-        Q_EMIT pipReturned();
-    }
+    returnFromPip();
     if (m_full)
         Q_EMIT fullscreenRequested();
     const double at = m_video->position();
@@ -329,13 +358,25 @@ QWidget *WatchPage::buildInfo()
     m_title->setWordWrap(true);
     m_title->setTextInteractionFlags(Qt::TextSelectableByMouse);
     col->addWidget(m_title);
-
     // Who on the left, what to do on the right; the buttons move below when there is no room.
-    auto *whoBox = new QWidget, *doBox = new QWidget;
     auto *lines = new FlowLayout(nullptr, 8);
-    auto *who = new QHBoxLayout(whoBox), *row = new QHBoxLayout(doBox);
+    lines->addWidget(buildChannelBox());
+    lines->addWidget(buildActionBox());
+    lines->addWidget(buildTalkBox());
+    col->addLayout(lines);
+    addDescription(col);
+    col->addStretch(1);
+    for (QLabel *l : {m_title, m_facts, static_cast<QLabel *>(m_desc)})
+        l->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Minimum);
+    return box;
+}
+
+/// The channel's picture and name, and subscribing to it.
+QWidget *WatchPage::buildChannelBox()
+{
+    auto *whoBox = new QWidget;
+    auto *who = new QHBoxLayout(whoBox);
     who->setContentsMargins(0, 0, 0, 0);
-    row->setContentsMargins(0, 0, 0, 0);
     m_avatar = new QLabel;
     PictureFolder::attach(m_avatar, [this] { return PictureFolder::Person {m_authorImage, video().channel, video().channelId}; });
     who->addWidget(m_avatar);
@@ -347,33 +388,63 @@ QWidget *WatchPage::buildInfo()
     who->addWidget(m_channel);
     m_subscribe = new QPushButton(tr("Subscribe"));
     m_subscribe->setCheckable(true);
-    connect(m_subscribe, &QPushButton::clicked, this, [this](bool on) {
-        if (!Engine::live() || !YouTube::isReal(video().id)) {
-            Library::self().setSubscribed(video().channel, on);
-            return;
-        }
-        if (!Engine::self().signedIn() || video().channelId.isEmpty()) {
-            showSubscribed();
-            if (!Engine::self().signedIn())
-                (new SignInDialog(window()))->open();
-            return;
-        }
-        m_accountSubscribed = on;
-        showSubscribed();
-        if (on)
-            Hero::burst(m_subscribe, palette().color(QPalette::Highlight));
-        Engine::self().act(u"subscribe"_s, {{u"channelId"_s, video().channelId}, {u"on"_s, on}},
-                           [self = QPointer(this), on, id = video().id](const QString &error) {
-                               ShortsPool::self().forgetChannels();
-                               if (self && !error.isEmpty() && self->video().id == id) {
-                                   self->m_accountSubscribed = !on;
-                                   self->showSubscribed();
-                               }
-                           });
-    });
+    connect(m_subscribe, &QPushButton::clicked, this, &WatchPage::subscribe);
     who->addWidget(m_subscribe);
     who->addSpacing(8);
+    return whoBox;
+}
 
+/// Without the engine, or for made-up videos, subscriptions are kept here; with it, the account's change.
+void WatchPage::subscribe(bool on)
+{
+    if (!Engine::live() || !YouTube::isReal(video().id)) {
+        Library::self().setSubscribed(video().channel, on);
+        return;
+    }
+    if (!Engine::self().signedIn() || video().channelId.isEmpty()) {
+        showSubscribed();
+        if (!Engine::self().signedIn())
+            (new SignInDialog(window()))->open();
+        return;
+    }
+    m_accountSubscribed = on;
+    showSubscribed();
+    if (on)
+        Hero::burst(m_subscribe, palette().color(QPalette::Highlight));
+    Engine::self().act(u"subscribe"_s, {{u"channelId"_s, video().channelId}, {u"on"_s, on}},
+                       [self = QPointer(this), on, id = video().id](const QString &error) {
+                           ShortsPool::self().forgetChannels();
+                           if (self && !error.isEmpty() && self->video().id == id) {
+                               self->m_accountSubscribed = !on;
+                               self->showSubscribed();
+                           }
+                       });
+}
+
+/// Like and dislike with their ratio, save and download.
+QWidget *WatchPage::buildActionBox()
+{
+    auto *doBox = new QWidget;
+    auto *row = new QHBoxLayout(doBox);
+    row->setContentsMargins(0, 0, 0, 0);
+    row->addLayout(buildRating());
+    m_save = new QPushButton(Glyphs::theme("bookmark-new"), tr("Save"));
+    connect(m_save, &QPushButton::clicked, this, [this] {
+        auto *m = new QMenu(this);
+        m->setAttribute(Qt::WA_DeleteOnClose);
+        SaveMenu::fill(m, video());
+        m->popup(m_save->mapToGlobal(QPoint(0, m_save->height())));
+    });
+    row->addWidget(m_save);
+    auto *dl = new QPushButton(Glyphs::theme("folder-download"), {});
+    dl->setToolTip(tr("Download…"));
+    connect(dl, &QPushButton::clicked, this, [this] { DownloadDialog::ask(video(), window(), &m_info); });
+    row->addWidget(dl);
+    return doBox;
+}
+
+QLayout *WatchPage::buildRating()
+{
     auto *rateBox = new QVBoxLayout;
     rateBox->setSpacing(3);
     auto *rate = new QHBoxLayout;
@@ -401,21 +472,12 @@ QWidget *WatchPage::buildInfo()
     rateBox->setContentsMargins(0, 6, 0, 0); // keeps the buttons in line with their neighbors
     rateBox->addLayout(rate);
     rateBox->addWidget(m_ratio = new RatioBar);
-    row->addLayout(rateBox);
-    m_save = new QPushButton(Glyphs::theme("bookmark-new"), tr("Save"));
-    connect(m_save, &QPushButton::clicked, this, [this] {
-        auto *m = new QMenu(this);
-        m->setAttribute(Qt::WA_DeleteOnClose);
-        SaveMenu::fill(m, video());
-        m->popup(m_save->mapToGlobal(QPoint(0, m_save->height())));
-    });
-    row->addWidget(m_save);
-    auto *dl = new QPushButton(Glyphs::theme("folder-download"), {});
-    dl->setToolTip(tr("Download…"));
-    connect(dl, &QPushButton::clicked, this, [this] { DownloadDialog::ask(video(), window(), &m_info); });
-    row->addWidget(dl);
-    lines->addWidget(whoBox);
-    lines->addWidget(doBox);
+    return rateBox;
+}
+
+/// Buttons that open the comments, or the live chat, beside the video.
+QWidget *WatchPage::buildTalkBox()
+{
     auto *talkBox = new QWidget;
     auto *talkRow = new QHBoxLayout(talkBox);
     talkRow->setContentsMargins(0, 0, 0, 0);
@@ -429,9 +491,12 @@ QWidget *WatchPage::buildInfo()
     connect(m_talkButton, &QPushButton::clicked, this, [this] { showComments(!commentsShown()); }); // open but behind another tab: comes to the front
     connect(m_chatButton, &QPushButton::clicked, this,
             [this] { showChat(!(m_chatOpen && m_panelShown && (m_two ? m_panel2 : m_panel)->currentWidget() == m_chat)); });
-    lines->addWidget(talkBox);
-    col->addLayout(lines);
+    return talkBox;
+}
 
+/// Views and age, then the description, folded until "more".
+void WatchPage::addDescription(QVBoxLayout *col)
+{
     m_facts = new QLabel;
     QFont bold = m_facts->font();
     bold.setBold(true);
@@ -448,10 +513,6 @@ QWidget *WatchPage::buildInfo()
         showDescription();
     });
     col->addWidget(m_descMore, 0, Qt::AlignLeft);
-    col->addStretch(1);
-    for (QLabel *l : {m_title, m_facts, static_cast<QLabel *>(m_desc)})
-        l->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Minimum);
-    return box;
 }
 
 void WatchPage::buildPanel()
@@ -463,6 +524,39 @@ void WatchPage::buildPanel()
     m_panel2->setDocumentMode(true);
     m_panel2->hide();
 
+    QWidget *nextBox = buildNextTab();
+    m_queue = new QueuePanel;
+    connect(m_queue, &QueuePanel::openVideo, this, &WatchPage::openVideo);
+
+    buildChapterTab();
+    m_comments = new CommentsPanel;
+    connect(m_comments, &CommentsPanel::seek, this, &WatchPage::seekTo);
+    connect(m_comments, &CommentsPanel::timedChanged, m_overlay, &PlayerOverlay::setTimed);
+    connect(m_comments, &CommentsPanel::seekLikely, m_video, &VideoSurface::prepareSeek);
+    m_transcript = new TranscriptPanel;
+    connect(m_transcript, &TranscriptPanel::seek, this, [this](double s) { m_video->seek(s); });
+
+    buildNotesTab();
+    m_panel->addTab(nextBox, tr("Next"));
+    for (QWidget *w : std::initializer_list<QWidget *> {m_comments, m_queue, m_chapterStack, m_transcript, m_notes}) {
+        w->setParent(this); // their tabs come when there is something in them
+        w->hide();
+    }
+    connect(m_panel, &QTabWidget::tabBarClicked, this, [this](int i) { m_wanted = m_panel->widget(i); });
+    connect(&Library::self(), &Library::queueChanged, this, [this] {
+        if (Library::self().queue().isEmpty() != (m_panel->indexOf(m_queue) < 0) && isVisible())
+            arrangeTabs();
+    });
+    m_chat = new ChatPanel;
+    connect(m_chat, &ChatPanel::openSection, this, &WatchPage::openSection);
+    connect(m_chat, &ChatPanel::seek, this, &WatchPage::seekTo); // its tab appears for live videos
+    m_chat->setParent(this);
+    m_chat->hide();
+}
+
+/// What to watch next, with chips to narrow it down.
+QWidget *WatchPage::buildNextTab()
+{
     auto *nextBox = new QWidget;
     auto *nc = new QVBoxLayout(nextBox);
     nc->setContentsMargins(0, 4, 0, 0);
@@ -479,10 +573,11 @@ void WatchPage::buildPanel()
     connect(m_nextChips, &ChipBar::picked, this, &WatchPage::filterNext);
     connect(m_next, &VideoView::openVideo, this, &WatchPage::openVideo);
     connect(m_next, &VideoView::openSection, this, &WatchPage::openSection);
+    return nextBox;
+}
 
-    m_queue = new QueuePanel;
-    connect(m_queue, &QueuePanel::openVideo, this, &WatchPage::openVideo);
-
+void WatchPage::buildChapterTab()
+{
     m_chapterModel = new QStandardItemModel(this);
     m_chapterView = new VideoView(VideoView::Compact);
     m_chapterView->setModel(m_chapterModel);
@@ -493,15 +588,12 @@ void WatchPage::buildPanel()
     m_chapterStack = new QStackedWidget;
     m_chapterStack->addWidget(m_chapterView);
     m_chapterStack->addWidget(new EmptyState(u"view-list-details"_s, tr("No chapters"), tr("This video is not divided into chapters.")));
-
-    m_comments = new CommentsPanel;
-    connect(m_comments, &CommentsPanel::seek, this, &WatchPage::seekTo);
-    connect(m_comments, &CommentsPanel::timedChanged, m_overlay, &PlayerOverlay::setTimed);
-    connect(m_comments, &CommentsPanel::seekLikely, m_video, &VideoSurface::prepareSeek);
     connect(m_chapterView, &QListView::entered, this, [this](const QModelIndex &i) { m_video->prepareSeek(i.data(VideoModel::StartRole).toDouble()); });
-    m_transcript = new TranscriptPanel;
-    connect(m_transcript, &TranscriptPanel::seek, this, [this](double s) { m_video->seek(s); });
+}
 
+/// Notes on this video. Writing one may pause the video; its tab closes with its last note.
+void WatchPage::buildNotesTab()
+{
     m_notes = new NotesPanel;
     connect(m_notes, &NotesPanel::seek, this, [this](double s) {
         m_video->seek(s);
@@ -525,32 +617,30 @@ void WatchPage::buildPanel()
         if (isVisible())
             arrangeTabs();
     });
-    m_panel->addTab(nextBox, tr("Next"));
-    for (QWidget *w : std::initializer_list<QWidget *> {m_comments, m_queue, m_chapterStack, m_transcript, m_notes}) {
-        w->setParent(this); // their tabs come when there is something in them
-        w->hide();
-    }
-    connect(m_panel, &QTabWidget::tabBarClicked, this, [this](int i) { m_wanted = m_panel->widget(i); });
-    connect(&Library::self(), &Library::queueChanged, this, [this] {
-        if (Library::self().queue().isEmpty() != (m_panel->indexOf(m_queue) < 0) && isVisible())
-            arrangeTabs();
-    });
-    m_chat = new ChatPanel;
-    connect(m_chat, &ChatPanel::openSection, this, &WatchPage::openSection);
-    connect(m_chat, &ChatPanel::seek, this, &WatchPage::seekTo); // its tab appears for live videos
-    m_chat->setParent(this);
-    m_chat->hide();
 }
 
 void WatchPage::play(const Video &v, bool restart)
 {
-    if (!restart && v.id == video().id && m_video->error().isEmpty() && !m_video->ended()) {
+    if (!restart && v.id == video().id && m_video->error().isEmpty() && !m_video->ended()) { // already here: it goes on
         if (v.linkSeconds >= 0)
             seekTo(v.linkSeconds);
         m_video->setPaused(false);
         return;
     }
     reportHistory(); // for the video that ends here
+    resetFor(v, restart);
+    startPicture(v, restart);
+    setUpAround(v);
+    if (YouTube::isReal(v.id))
+        fetchDetails(v);
+    else
+        useSampleDetails(v);
+    relayout();
+}
+
+/// Forgets everything about the previous video.
+void WatchPage::resetFor(const Video &v, bool restart)
+{
     const bool real = YouTube::isReal(v.id);
     m_likesText.clear();
     m_authorImage.clear();
@@ -578,6 +668,12 @@ void WatchPage::play(const Video &v, bool restart)
     look.zoom = look.panX = look.panY = 0;
     m_video->setLook(look);
     m_video->setPaused(false);
+}
+
+/// From a downloaded copy if there is one, else from YouTube, else the sample clip; where it was left, or where a link says.
+void WatchPage::startPicture(const Video &v, bool restart)
+{
+    const bool real = YouTube::isReal(v.id);
     Trace::begin(v.id);
     const QString copy = !v.file.isEmpty() ? v.file : real ? Library::self().downloaded(v.id) : QString();
     const double resume = v.startSeconds > 10 ? v.startSeconds : real ? Library::self().position(v.id) : 0;
@@ -588,6 +684,12 @@ void WatchPage::play(const Video &v, bool restart)
         startStream(v.linkSeconds >= 0 ? v.linkSeconds : m_resumeAt);
     else
         m_video->open(m_clip, qMax(0.0, v.linkSeconds));
+}
+
+/// SponsorBlock, what comes next, comments and notes for this video.
+void WatchPage::setUpAround(const Video &v)
+{
+    const bool real = YouTube::isReal(v.id);
     m_sponsors->setVideo(v.id);
     m_segmentPanel->setVideo(v.id);
     m_segmentPanel->hide();
@@ -606,56 +708,110 @@ void WatchPage::play(const Video &v, bool restart)
     m_pausedForNote = false;
     m_notes->setVideo(v, [this] { return m_video->position(); });
     showMarks();
-    if (real) {
-        if (Engine::live())
-            Engine::self().call(u"metadata"_s,
-                                v.listId.isEmpty() ? QJsonObject {{u"videoId"_s, v.id}} : QJsonObject {{u"videoId"_s, v.id}, {u"playlistId"_s, v.listId}}, this,
-                                [this, id = v.id](const QJsonObject &o, const QString &error) {
-                                    if (id != video().id)
-                                        return;
-                                    if (error.isEmpty()) {
-                                        applyMetadata(o);
-                                    } else {
-                                        m_comments->setLive({});
-                                        filterNext();
-                                    }
-                                });
-        YouTube::info(v.id, this, [this, id = v.id](VideoInfo i, const QString &error) {
-            if (id != video().id)
-                return;
-            if (error.isEmpty()) {
-                // yt-dlp knows formats and subtitles; keep what the engine knew already.
-                const Video known = video();
-                i.video.channelId = known.channelId.isEmpty() ? i.video.channelId : known.channelId;
-                i.video.handle = known.handle;
-                i.video.startSeconds = known.startSeconds;
-                i.video.linkSeconds = known.linkSeconds;
-                if (!m_info.chapters.isEmpty())
-                    i.chapters = m_info.chapters;
-                applyInfo(i);
-                Library::self().watched(i.video);
-                Q_EMIT infoChanged();
-            } else {
-                m_facts->setText(error);
-            }
-        });
-        YouTube::dislikes(v.id, this, [this, id = v.id](qint64 likes, qint64 dislikes) {
-            if (id != video().id)
-                return;
-            m_rydLikes = likes;
-            m_rydDislikes = dislikes;
-            showVotes();
-        });
-    } else {
-        m_rydLikes = m_info.likes;
-        m_rydDislikes = m_info.dislikes;
-        showVotes();
-        Library::self().watched(v);
-    }
-    relayout();
 }
 
+void WatchPage::fetchDetails(const Video &v)
+{
+    if (Engine::live())
+        fetchMetadata(v);
+    fetchInfo(v);
+    fetchDislikes(v);
+}
+
+/// The engine: likes, the channel, comments, what comes next.
+void WatchPage::fetchMetadata(const Video &v)
+{
+    Engine::self().call(u"metadata"_s,
+                        v.listId.isEmpty() ? QJsonObject {{u"videoId"_s, v.id}} : QJsonObject {{u"videoId"_s, v.id}, {u"playlistId"_s, v.listId}}, this,
+                        [this, id = v.id](const QJsonObject &o, const QString &error) {
+                            if (id != video().id)
+                                return;
+                            if (error.isEmpty()) {
+                                applyMetadata(o);
+                            } else {
+                                m_comments->setLive({});
+                                filterNext();
+                            }
+                        });
+}
+
+/// yt-dlp: formats, captions, chapters. What the engine knew already is kept.
+void WatchPage::fetchInfo(const Video &v)
+{
+    YouTube::info(v.id, this, [this, id = v.id](VideoInfo i, const QString &error) {
+        if (id != video().id)
+            return;
+        if (error.isEmpty()) {
+            const Video known = video();
+            i.video.channelId = known.channelId.isEmpty() ? i.video.channelId : known.channelId;
+            i.video.handle = known.handle;
+            i.video.startSeconds = known.startSeconds;
+            i.video.linkSeconds = known.linkSeconds;
+            if (!m_info.chapters.isEmpty())
+                i.chapters = m_info.chapters;
+            applyInfo(i);
+            Library::self().watched(i.video);
+            Q_EMIT infoChanged();
+        } else {
+            m_facts->setText(error);
+        }
+    });
+}
+
+void WatchPage::fetchDislikes(const Video &v)
+{
+    YouTube::dislikes(v.id, this, [this, id = v.id](qint64 likes, qint64 dislikes) {
+        if (id != video().id)
+            return;
+        m_rydLikes = likes;
+        m_rydDislikes = dislikes;
+        showVotes();
+    });
+}
+
+void WatchPage::useSampleDetails(const Video &v)
+{
+    m_rydLikes = m_info.likes;
+    m_rydDislikes = m_info.dislikes;
+    showVotes();
+    Library::self().watched(v);
+}
+
+/// What the engine says about the playing video: its details, the account's like and subscription, what comes next, comments and chat.
 void WatchPage::applyMetadata(const QJsonObject &o)
+{
+    const VideoInfo i = infoFromMetadata(o);
+    applyAccountState(o);
+    Thumbnails::self().rememberChannel(i.video.channelId, m_authorImage);
+    applyInfo(i);
+    Library::self().watched(i.video);
+    takeSuggestions(o);
+    const QSignalBlocker b(m_nextChips);
+    m_nextChips->setNames({tr("All"), tr("From %1").arg(i.video.channel)});
+    m_nextChips->setVisible(true);
+    filterNext();
+    m_comments->setDuration(i.video.live ? 0 : i.video.seconds);
+    m_comments->setLive(o["commentsKey"_L1].toString());
+    QTimer::singleShot(2500, this, [this, id = i.video.id] { // once this video is under way
+        if (id == video().id)
+            prefetchNext();
+    });
+    if (const QString chat = o["chatKey"_L1].toString(); !chat.isEmpty()) {
+        m_chat->setKey(chat);
+        m_hasChat = true;
+        relayout();
+        if (m_chatOpen && m_panelShown)
+            (m_two ? m_panel2 : m_panel)->setCurrentWidget(m_chat);
+    }
+    Engine::self().call(u"storyboard"_s, {{u"videoId"_s, i.video.id}}, this, [this, id = i.video.id](const QJsonObject &s, const QString &error) {
+        if (id == video().id && error.isEmpty())
+            m_overlay->setStoryboard(Storyboard::parse(s));
+    });
+    Q_EMIT infoChanged();
+}
+
+/// The video's details as the engine has them, over what was known.
+VideoInfo WatchPage::infoFromMetadata(const QJsonObject &o) const
 {
     VideoInfo i = m_info;
     const auto set = [&](QString &to, const char *key) {
@@ -680,18 +836,24 @@ void WatchPage::applyMetadata(const QJsonObject &o)
     }
     if (const double ms = o["durationMs"_L1].toDouble(); ms > 0)
         i.video.seconds = int(ms / 1000);
+    return i;
+}
+
+void WatchPage::applyAccountState(const QJsonObject &o)
+{
     m_likesText = o["likes"_L1].toString();
     m_accountSubscribed = o["subscribed"_L1].toBool();
     const int status = o["likeStatus"_L1].toInt(); // 1 liked, 2 disliked
     m_like->setChecked(status == 1);
     m_dislike->setChecked(status == 2);
     m_authorImage = o["authorImage"_L1].toString();
-    Thumbnails::self().rememberChannel(i.video.channelId, m_authorImage);
-    applyInfo(i);
-    Library::self().watched(i.video);
+}
 
+/// What comes next. If the video was opened from a mix or playlist, its list becomes the queue instead.
+void WatchPage::takeSuggestions(const QJsonObject &o)
+{
     m_related.clear();
-    QSet<QString> seen {i.video.id};
+    QSet<QString> seen {video().id};
     const auto groups = Engine::parseGroups(o["suggestions"_L1]);
     for (qsizetype n = 0; n < groups.size(); ++n) {
         const FeedGroup &g = groups[n];
@@ -715,28 +877,6 @@ void WatchPage::applyMetadata(const QJsonObject &o)
             m_related.removeIf([&](const Video &x) { return x.id == v.id; });
             m_related.prepend(v);
         }
-    const QSignalBlocker b(m_nextChips);
-    m_nextChips->setNames({tr("All"), tr("From %1").arg(i.video.channel)});
-    m_nextChips->setVisible(true);
-    filterNext();
-    m_comments->setDuration(i.video.live ? 0 : i.video.seconds);
-    m_comments->setLive(o["commentsKey"_L1].toString());
-    QTimer::singleShot(2500, this, [this, id = i.video.id] { // once this video is under way
-        if (id == video().id)
-            prefetchNext();
-    });
-    if (const QString chat = o["chatKey"_L1].toString(); !chat.isEmpty()) {
-        m_chat->setKey(chat);
-        m_hasChat = true;
-        relayout();
-        if (m_chatOpen && m_panelShown)
-            (m_two ? m_panel2 : m_panel)->setCurrentWidget(m_chat);
-    }
-    Engine::self().call(u"storyboard"_s, {{u"videoId"_s, i.video.id}}, this, [this, id = i.video.id](const QJsonObject &s, const QString &error) {
-        if (id == video().id && error.isEmpty())
-            m_overlay->setStoryboard(Storyboard::parse(s));
-    });
-    Q_EMIT infoChanged();
 }
 
 void WatchPage::rate(const QString &value)
@@ -1226,17 +1366,26 @@ void WatchPage::setPanelShown(bool on)
     relayout();
 }
 
+/// Where the video goes, unless it floats outside the page.
+void WatchPage::placeVideo(const QRect &r, int radius)
+{
+    m_place = r;
+    m_away->setGeometry(r);
+    if (!outside()) {
+        m_video->setCornerRadius(radius);
+        m_video->setGeometry(r);
+    }
+}
+
+/// 16:9 for `width`, but leaving `keep` pixels of the page's height for what is below.
+int WatchPage::videoHeight(int width, int keep) const
+{
+    return qBound(90, width * 9 / 16, qMax(90, height() - keep));
+}
+
 void WatchPage::relayout()
 {
-    const int W = width(), H = height(), m = W < Metrics::px(560) ? 8 : 12;
-    const auto place = [this](const QRect &r, int radius) {
-        m_place = r;
-        m_away->setGeometry(r);
-        if (!outside()) {
-            m_video->setCornerRadius(radius);
-            m_video->setGeometry(r);
-        }
-    };
+    const int W = width(), H = height();
     m_infoArea->setVisible(!m_full || m_infoInPanel);
     m_panel->setVisible(!m_full);
     m_grip->setVisible(false);
@@ -1244,38 +1393,56 @@ void WatchPage::relayout()
     m_pullMax = 0;
     if (m_full) {
         m_panel2->hide();
-        place({0, 0, W, H}, 0);
+        placeVideo({0, 0, W, H}, 0);
         return;
     }
-    const int side = Metrics::px(280), usable = Metrics::px(150); // what is worth showing beside or below
-    const bool stacked = W < Metrics::px(700) || (H > W * 1.15 && W < Metrics::px(1500));
+    const bool stacked = W < Metrics::px(700) || (H > W * 1.15 && W < Metrics::px(1500)); // narrow, or tall
     const bool talk = m_talkOpen || (m_hasChat && m_chatOpen);
-    const bool two = !stacked && W >= Metrics::px(1280) && m_panelShown && talk;
-    const bool tabInfo = stacked && W < Metrics::px(840);
+    const bool two = !stacked && W >= Metrics::px(1280) && m_panelShown && talk; // comments get a column of their own
+    const bool tabInfo = stacked && W < Metrics::px(840); // the info becomes a tab
     arrangePanels(tabInfo, two || (stacked && !tabInfo && talk));
-    const auto fit = [&](int w, int keep) { return qBound(90, w * 9 / 16, qMax(90, H - keep)); };
+    if (stacked)
+        layoutStacked(talk, tabInfo);
+    else
+        layoutBeside(two);
+}
 
-    if (stacked) {
-        const int vh = H < Metrics::px(420) ? H : fit(W, usable); // a low window shows the video alone
-        place({0, 0, W, vh}, 0);
-        const int top = vh + 6, rest = qMax(0, H - top - 4);
-        if (tabInfo) {
-            m_panel->setGeometry(m, top, W - 2 * m, rest);
-        } else { // tall and wide enough: info across, then two lists beside each other
-            const int ih = qMin(Metrics::px(150), rest / 3), half = (W - 3 * m) / 2;
-            m_infoArea->setGeometry(m, top, W - 2 * m, ih);
-            m_panel2->setGeometry(m, top + ih + 6, half, rest - ih - 6);
-            m_panel->setGeometry(talk ? 2 * m + half : m, top + ih + 6, talk ? half : W - 2 * m, rest - ih - 6);
-        }
-        m_panel->setVisible(rest > 40);
-        tabLabels();
-        return;
+/// The video across the top, everything else below it.
+void WatchPage::layoutStacked(bool talk, bool tabInfo)
+{
+    const int W = width(), H = height(), m = W < Metrics::px(560) ? 8 : 12;
+    const int vh = H < Metrics::px(420) ? H : videoHeight(W, Metrics::px(150)); // a low window shows the video alone
+    placeVideo({0, 0, W, vh}, 0);
+    const int top = vh + 6, rest = qMax(0, H - top - 4);
+    if (tabInfo) {
+        m_panel->setGeometry(m, top, W - 2 * m, rest);
+    } else { // tall and wide enough: info across, then two lists beside each other
+        const int ih = qMin(Metrics::px(150), rest / 3), half = (W - 3 * m) / 2;
+        m_infoArea->setGeometry(m, top, W - 2 * m, ih);
+        m_panel2->setGeometry(m, top + ih + 6, half, rest - ih - 6);
+        m_panel->setGeometry(talk ? 2 * m + half : m, top + ih + 6, talk ? half : W - 2 * m, rest - ih - 6);
     }
+    m_panel->setVisible(rest > 40);
+    tabLabels();
+}
 
+/// The side panels' width: as the user dragged it, within what leaves the video room.
+int WatchPage::panelWidthFor(bool two) const
+{
+    const int W = width(), m = W < Metrics::px(560) ? 8 : 12, side = Metrics::px(280);
+    const int most = qMax(side, two ? W * 46 / 100 : W * 42 / 100);
+    if (two)
+        return qBound(2 * side + m, 2 * qMin(m_panelWidth, W * (m_theater ? 24 : 19) / 100) + m, most);
+    return qBound(side, m_panelWidth, most);
+}
+
+/// The video at the left (or across, in theater), the info under it, the panels at the right.
+void WatchPage::layoutBeside(bool two)
+{
+    const int W = width(), H = height(), m = W < Metrics::px(560) ? 8 : 12;
     const bool low = H < Metrics::px(430);
     const bool panel = m_panelShown && !(m_theater && low); // nothing readable would fit below the video
-    const int most = qMax(side, two ? W * 46 / 100 : W * 42 / 100);
-    int pw = !panel ? 0 : two ? qBound(2 * side + m, 2 * qMin(m_panelWidth, W * (m_theater ? 24 : 19) / 100) + m, most) : qBound(side, m_panelWidth, most);
+    int pw = panel ? panelWidthFor(two) : 0;
     int left = W - 2 * m - (panel ? pw + m : 0);
     if (!m_theater) { // whole 16:9 pixels, or hairline bars appear beside the picture
         const int cut = left % 16;
@@ -1283,49 +1450,64 @@ void WatchPage::relayout()
         pw += panel ? cut : 0;
     }
     int below = 0; // in theater: what is under the video fills the room there is, and is never squashed
-    const int px = W - pw - m, infoTop = [&] {
-        if (m_theater) {
-            const int most = fit(W, low ? 60 : 190);
-            const int least = low ? most : qMin(most, qMax(Metrics::px(200), H * 42 / 100));
-            m_pullMax = most - least;
-            if (!FrameClock::self().running(m_split) && !(m_split->isVisible() && m_splitDrag)) {
-                if (m_pullShare >= 0)
-                    m_pull.snap(m_pullShare * m_pullMax);
-                else // at first: a picture still larger than outside theater, and lists one can read
-                    m_pull.snap(qBound(0, most - fit(W, qMax(190, H * 30 / 100)), most - least));
-            }
-            m_pull.value = qBound(0.0, m_pull.value, m_pullMax);
-            m_pull.target = qBound(0.0, m_pull.target, m_pullMax);
-            const int vh = most - qRound(m_pull.value);
-            place({0, 0, W, vh}, 0);
-            below = qMax(H - vh - 2 * m, qMin(H - least - 2 * m, Metrics::px(240)));
-            m_split->setGeometry(0, vh, W, m);
-            m_split->setVisible(m_pullMax > 20);
-            return vh + m;
-        }
-        const int vh = fit(left, low ? Metrics::px(84) : Metrics::px(170));
-        // Never wider than the picture needs: no bars beside it on wide, low windows.
-        const int vw = qMin(left, qMax(Metrics::px(320), vh * 16 / 9));
-        place({m + (left - vw) / 2, m, vw, vh}, 12);
-        return vh + 2 * m - 4;
-    }();
+    const int infoTop = m_theater ? placeTheaterVideo(low, below) : placeDefaultVideo(left, low);
     const int infoW = qMin(left, Metrics::px(1180)); // lines of text stay readable
     m_infoArea->setGeometry(m, infoTop, infoW, below ? below : qMax(0, H - infoTop - m));
     m_panel->setVisible(panel);
     m_panel2->setVisible(panel && two);
-    if (panel) {
-        const int top = m_theater ? infoTop : m, ph = below ? below : H - top - m;
-        if (two) {
-            const int half = (pw - m) / 2;
-            m_panel2->setGeometry(px, top, half, ph); // talk next to the video, what to watch at the edge
-            m_panel->setGeometry(px + half + m, top, pw - half - m, ph);
-        } else {
-            m_panel->setGeometry(px, top, pw, ph);
-        }
-        m_grip->setVisible(true);
-        m_grip->setGeometry(px - m, top, m, ph);
-        tabLabels();
+    if (!panel)
+        return;
+    const int top = m_theater ? infoTop : m, ph = below ? below : H - top - m;
+    placePanels(W - pw - m, top, pw, ph, two);
+}
+
+/// Theater: the video across the window; the bar under it gives room to the panels when dragged. Returns where the info starts.
+int WatchPage::placeTheaterVideo(bool low, int &below)
+{
+    const int W = width(), H = height(), m = W < Metrics::px(560) ? 8 : 12;
+    const int most = videoHeight(W, low ? 60 : 190);
+    const int least = low ? most : qMin(most, qMax(Metrics::px(200), H * 42 / 100));
+    m_pullMax = most - least;
+    if (!FrameClock::self().running(m_split) && !(m_split->isVisible() && m_splitDrag)) {
+        if (m_pullShare >= 0)
+            m_pull.snap(m_pullShare * m_pullMax);
+        else // at first: a picture still larger than outside theater, and lists one can read
+            m_pull.snap(qBound(0, most - videoHeight(W, qMax(190, H * 30 / 100)), most - least));
     }
+    m_pull.value = qBound(0.0, m_pull.value, m_pullMax);
+    m_pull.target = qBound(0.0, m_pull.target, m_pullMax);
+    const int vh = most - qRound(m_pull.value);
+    placeVideo({0, 0, W, vh}, 0);
+    below = qMax(H - vh - 2 * m, qMin(H - least - 2 * m, Metrics::px(240)));
+    m_split->setGeometry(0, vh, W, m);
+    m_split->setVisible(m_pullMax > 20);
+    return vh + m;
+}
+
+/// Beside the panels, never wider than the picture needs: no bars beside it on wide, low windows.
+int WatchPage::placeDefaultVideo(int left, bool low)
+{
+    const int m = width() < Metrics::px(560) ? 8 : 12;
+    const int vh = videoHeight(left, low ? Metrics::px(84) : Metrics::px(170));
+    const int vw = qMin(left, qMax(Metrics::px(320), vh * 16 / 9));
+    placeVideo({m + (left - vw) / 2, m, vw, vh}, 12);
+    return vh + 2 * m - 4;
+}
+
+/// One panel, or two: talk next to the video, what to watch at the edge. The grip between resizes them.
+void WatchPage::placePanels(int x, int top, int width, int height, bool two)
+{
+    const int m = this->width() < Metrics::px(560) ? 8 : 12;
+    if (two) {
+        const int half = (width - m) / 2;
+        m_panel2->setGeometry(x, top, half, height);
+        m_panel->setGeometry(x + half + m, top, width - half - m, height);
+    } else {
+        m_panel->setGeometry(x, top, width, height);
+    }
+    m_grip->setVisible(true);
+    m_grip->setGeometry(x - m, top, m, height);
+    tabLabels();
 }
 
 void WatchPage::pullTo(double px, bool animate)

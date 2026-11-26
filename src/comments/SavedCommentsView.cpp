@@ -68,6 +68,33 @@ SavedCommentsView::SavedCommentsView(Page *page)
 {
     auto *col = new QVBoxLayout(this);
     col->setContentsMargins(0, 0, 0, 0);
+    col->addWidget(buildWorkLine());
+    m_split = new QSplitter;
+    m_split->setChildrenCollapsible(false);
+    m_list = new QListWidget;
+    seeThrough(m_list);
+    m_list->setWordWrap(true);
+    m_list->setIconSize({96, 54});
+    m_list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_list->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    m_list->setMinimumWidth(150);
+    m_split->addWidget(m_list);
+    m_split->addWidget(buildReader());
+    m_split->setStretchFactor(1, 1);
+    m_split->setSizes({280, 700});
+    m_stack = new QStackedWidget;
+    m_stack->addWidget(m_split);
+    m_stack->addWidget(new EmptyState(u"dialog-messages"_s, tr("No comments saved"),
+                                      tr("Press the save button above a video's comments, or right-click any video and choose Save comments.")));
+    col->addWidget(m_stack, 1);
+    connectViews();
+    fill();
+    showWork();
+}
+
+/// While comments are being saved: how far it is, and stopping with what there is.
+QWidget *SavedCommentsView::buildWorkLine()
+{
     m_work = new QWidget;
     auto *wr = new QHBoxLayout(m_work);
     wr->setContentsMargins(4, 0, 4, 4);
@@ -81,34 +108,19 @@ SavedCommentsView::SavedCommentsView(Page *page)
     auto *halt = flatButton("dialog-cancel", tr("Stop and keep"));
     connect(halt, &QToolButton::clicked, this, [] { CommentArchive::self().stop(); });
     wr->addWidget(halt);
-    col->addWidget(m_work);
-    m_split = new QSplitter;
-    m_split->setChildrenCollapsible(false);
-    m_list = new QListWidget;
-    seeThrough(m_list);
-    m_list->setWordWrap(true);
-    m_list->setIconSize({96, 54});
-    m_list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    m_list->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
-    m_list->setMinimumWidth(150);
-    m_split->addWidget(m_list);
+    return m_work;
+}
+
+/// The open saved comments: title, tools, search, the comments as a table and the chosen one in full.
+QWidget *SavedCommentsView::buildReader()
+{
     auto *right = new QWidget;
     auto *rc = new QVBoxLayout(right);
     rc->setContentsMargins(6, 0, 4, 6);
     m_title = new QLabel;
     m_title->setWordWrap(true);
     rc->addWidget(m_title);
-    auto *tools = new QWidget;
-    auto *flow = new FlowLayout(tools, 4);
-    auto *play = flatButton("media-playback-start", tr("Open video"));
-    auto *out = flatButton("document-export", tr("Export…"));
-    auto *shown = flatButton("document-export", tr("Export what is shown…"), tr("Only the comments that match the search"));
-    auto *copy = flatButton("edit-copy", tr("Copy"));
-    auto *again = flatButton("view-refresh", tr("Save again…"));
-    auto *drop = flatButton("edit-delete", tr("Remove"));
-    for (auto *b : {play, out, shown, copy, again, drop})
-        flow->addWidget(b);
-    rc->addWidget(tools);
+    rc->addWidget(buildTools());
     m_search = new QLineEdit;
     m_search->setPlaceholderText(tr("Search these comments, or @name"));
     m_search->setClearButtonEnabled(true);
@@ -136,14 +148,39 @@ SavedCommentsView::SavedCommentsView(Page *page)
     m_text->setAutoFillBackground(false);
     m_textArea->setFixedHeight(fontMetrics().lineSpacing() * 5 + 10);
     rc->addWidget(m_textArea);
-    m_split->addWidget(right);
-    m_split->setStretchFactor(1, 1);
-    m_split->setSizes({280, 700});
-    m_stack = new QStackedWidget;
-    m_stack->addWidget(m_split);
-    m_stack->addWidget(new EmptyState(u"dialog-messages"_s, tr("No comments saved"),
-                                      tr("Press the save button above a video's comments, or right-click any video and choose Save comments.")));
-    col->addWidget(m_stack, 1);
+    return right;
+}
+
+QWidget *SavedCommentsView::buildTools()
+{
+    auto *tools = new QWidget;
+    auto *flow = new FlowLayout(tools, 4);
+    auto *play = flatButton("media-playback-start", tr("Open video"));
+    auto *out = flatButton("document-export", tr("Export…"));
+    auto *shown = flatButton("document-export", tr("Export what is shown…"), tr("Only the comments that match the search"));
+    auto *copy = flatButton("edit-copy", tr("Copy"));
+    auto *again = flatButton("view-refresh", tr("Save again…"));
+    auto *drop = flatButton("edit-delete", tr("Remove"));
+    for (auto *b : {play, out, shown, copy, again, drop})
+        flow->addWidget(b);
+    connect(play, &QToolButton::clicked, this, [this] {
+        if (const auto *c = CommentArchive::self().find(m_id))
+            Q_EMIT m_page->openVideo(c->video, false);
+    });
+    connect(out, &QToolButton::clicked, this, [this] { exportThem(false); });
+    connect(shown, &QToolButton::clicked, this, [this] { exportThem(true); });
+    connect(copy, &QToolButton::clicked, this, &SavedCommentsView::copyChosen);
+
+    connect(again, &QToolButton::clicked, this, [this] {
+        if (const auto *c = CommentArchive::self().find(m_id))
+            CommentsDialog::ask(this, c->video);
+    });
+    connect(drop, &QToolButton::clicked, this, [this] { CommentArchive::self().remove(m_id); });
+    return tools;
+}
+
+void SavedCommentsView::connectViews()
+{
     auto &a = CommentArchive::self();
     connect(&a, &CommentArchive::changed, this, [this] { fill(); }, Qt::QueuedConnection);
     connect(&a, &CommentArchive::workChanged, this, [this] { showWork(); }, Qt::QueuedConnection);
@@ -167,29 +204,19 @@ SavedCommentsView::SavedCommentsView(Page *page)
     });
     connect(m_tree, &QTreeWidget::currentItemChanged, this,
             [this](QTreeWidgetItem *i) { m_text->setPlain(i ? i->data(0, Qt::UserRole).toString() : QString()); });
-    connect(play, &QToolButton::clicked, this, [this] {
+}
+
+/// The marked comments with their authors, or the whole saved set as text.
+void SavedCommentsView::copyChosen()
+{
+    QStringList lines;
+    for (auto *i : m_tree->selectedItems())
+        lines << i->text(1) + u": "_s + i->data(0, Qt::UserRole).toString();
+    if (lines.size() < 2)
         if (const auto *c = CommentArchive::self().find(m_id))
-            Q_EMIT m_page->openVideo(c->video, false);
-    });
-    connect(out, &QToolButton::clicked, this, [this] { exportThem(false); });
-    connect(shown, &QToolButton::clicked, this, [this] { exportThem(true); });
-    connect(copy, &QToolButton::clicked, this, [this] {
-        QStringList lines;
-        for (auto *i : m_tree->selectedItems())
-            lines << i->text(1) + u": "_s + i->data(0, Qt::UserRole).toString();
-        if (lines.size() < 2)
-            if (const auto *c = CommentArchive::self().find(m_id))
-                lines = {QString::fromUtf8(CommentArchive::render(u"txt"_s, *c))};
-        QGuiApplication::clipboard()->setText(lines.join(u"\n\n"_s));
-        Q_EMIT Library::self().notice(tr("Copied"), {});
-    });
-    connect(again, &QToolButton::clicked, this, [this] {
-        if (const auto *c = CommentArchive::self().find(m_id))
-            CommentsDialog::ask(this, c->video);
-    });
-    connect(drop, &QToolButton::clicked, this, [this] { CommentArchive::self().remove(m_id); });
-    fill();
-    showWork();
+            lines = {QString::fromUtf8(CommentArchive::render(u"txt"_s, *c))};
+    QGuiApplication::clipboard()->setText(lines.join(u"\n\n"_s));
+    Q_EMIT Library::self().notice(tr("Copied"), {});
 }
 
 void SavedCommentsView::showWork()

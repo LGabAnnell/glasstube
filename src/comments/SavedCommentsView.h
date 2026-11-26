@@ -24,6 +24,11 @@ public:
     QSplitter *splitter() const { return m_split; }
 
 private:
+    QWidget *buildWorkLine();
+    QWidget *buildReader();
+    QWidget *buildTools();
+    void connectViews();
+    void copyChosen();
     void showWork();
     void fill();
     void pictures();
