@@ -3,17 +3,12 @@
 
 #include "app/Shell.h"
 
+#include "settings/Settings.h"
 #include "theme/FrameClock.h"
 
 #include <QMouseEvent>
 #include <QPainter>
-#include <QSettings>
 using namespace Qt::StringLiterals;
-
-static QSettings settings()
-{
-    return QSettings(QSettings::IniFormat, QSettings::UserScope, u"glasstube"_s, u"glasstube"_s);
-}
 
 /// Dims the content behind the drawer.
 class Scrim : public QWidget
@@ -50,7 +45,7 @@ Shell::Side Shell::wanted() const
     if (m_class <= Metrics::Compact)
         return Hidden; // there it is a drawer, opened when needed
     const Side usual = m_class == Metrics::Medium ? Icons : Full;
-    return Side(settings().value(u"sidebar/"_s + QLatin1String(Metrics::name(m_class)), int(usual)).toInt());
+    return Side(Settings::Look::sidebar.at(QLatin1String(Metrics::name(m_class)), int(usual)).get());
 }
 
 void Shell::toggle()
@@ -61,7 +56,7 @@ void Shell::toggle()
         return;
     }
     const Side next = wanted() == Full ? Icons : wanted() == Icons ? Hidden : Full;
-    settings().setValue(u"sidebar/"_s + QLatin1String(Metrics::name(m_class)), int(next));
+    Settings::Look::sidebar[QLatin1String(Metrics::name(m_class))].set(int(next));
     m_side = wanted();
     apply(true);
 }

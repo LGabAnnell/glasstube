@@ -14,6 +14,7 @@
 #include "notifications/BellMenu.h"
 #include "pages/Page.h"
 #include "player/PlayerOverlay.h"
+#include "settings/Settings.h"
 #include "shorts/ShortsPool.h"
 #include "shorts/ShortsView.h"
 #include "theme/Glass.h"
@@ -53,7 +54,6 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QRegularExpression>
-#include <QSettings>
 #include <QSlider>
 #include <QSplitter>
 #include <QStringListModel>
@@ -66,11 +66,6 @@
 #include <QWidgetAction>
 using namespace Qt::StringLiterals;
 
-static QSettings settings()
-{
-    return QSettings(QSettings::IniFormat, QSettings::UserScope, u"glasstube"_s, u"glasstube"_s);
-}
-
 MainWindow::MainWindow(const QString &clip, bool glass)
     : m_clip(clip)
 {
@@ -79,8 +74,8 @@ MainWindow::MainWindow(const QString &clip, bool glass)
     ShortsView::setSampleClip(clip);
     resize(1280, 800);
     m_glass = Glass::install(this, glass);
-    m_glass->setAmount(settings().value("look/glass", 50).toInt());
-    m_theater = settings().value("player/theater", false).toBool();
+    m_glass->setAmount(Settings::Look::glass.get());
+    m_theater = Settings::Player::theater.get();
 
     buildToolBars();
     // The first OpenGL widget in a window that is already on screen makes Qt close and
@@ -335,7 +330,7 @@ void MainWindow::toggleTheater()
     if (isFullScreen())
         toggleFullscreen();
     m_theater = !m_theater;
-    settings().setValue("player/theater", m_theater);
+    Settings::Player::theater.set(m_theater);
     w->setTheater(m_theater);
     syncChrome();
 }
@@ -854,7 +849,7 @@ void MainWindow::buildToolBars()
     row->addWidget(value);
     connect(slider, &QSlider::valueChanged, this, [this, value](int v) {
         m_glass->setAmount(v);
-        settings().setValue("look/glass", v);
+        Settings::Look::glass.set(v);
         value->setNum(v);
     });
     auto *wa = new QWidgetAction(menu);

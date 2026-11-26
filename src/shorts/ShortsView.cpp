@@ -84,12 +84,12 @@ ShortsView::ShortsView(QWidget *parent)
         c->hide();
         connect(c, &ShortCell::unplayable, this, [this, c] { drop(c); }, Qt::QueuedConnection);
         connect(c, &ShortCell::finished, this, [this, c] {
-            if (c == current() && appSettings().value("shorts/advance", false).toBool())
+            if (c == current() && Settings::Shorts::advance.get())
                 step(1);
         });
         connect(c->surface(), &VideoSurface::positionChanged, this, [this, c] {
             auto *s = c->surface();
-            if (c == current() && appSettings().value("shorts/advance", false).toBool() && s->duration() > 2 && s->position() > s->duration() - 0.15 && !m_drag)
+            if (c == current() && Settings::Shorts::advance.get() && s->duration() > 2 && s->position() > s->duration() - 0.15 && !m_drag)
                 step(1);
         });
     }
@@ -664,8 +664,8 @@ void ShortsView::menu()
     m->addSeparator();
     QAction *adv = m->addAction(tr("Go to the next one at the end"));
     adv->setCheckable(true);
-    adv->setChecked(appSettings().value("shorts/advance", false).toBool());
-    connect(adv, &QAction::toggled, this, [](bool on) { appSettings().setValue("shorts/advance", on); });
+    adv->setChecked(Settings::Shorts::advance.get());
+    connect(adv, &QAction::toggled, this, [](bool on) { Settings::Shorts::advance.set(on); });
     m->popup(m_more->mapToGlobal(QPoint(0, m_more->height())));
 }
 

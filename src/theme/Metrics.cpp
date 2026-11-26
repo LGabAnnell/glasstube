@@ -3,9 +3,10 @@
 
 #include "theme/Metrics.h"
 
+#include "settings/Settings.h"
+
 #include <QFontMetrics>
 #include <QGuiApplication>
-#include <QSettings>
 
 #include <cmath>
 using namespace Qt::StringLiterals;
@@ -45,22 +46,17 @@ int Metrics::columns(int width, bool portrait, double scale)
     return qMax(1, int(std::floor(width / target + 0.25)));
 }
 
-static QSettings settings()
-{
-    return QSettings(QSettings::IniFormat, QSettings::UserScope, u"glasstube"_s, u"glasstube"_s);
-}
-
 static double s_scale = 0;
 
 double Metrics::cardScale()
 {
     if (s_scale <= 0)
-        s_scale = qBound(0.5, settings().value("look/cards", 1.0).toDouble(), 2.2);
+        s_scale = qBound(0.5, Settings::Look::cardScale.get(), 2.2);
     return s_scale;
 }
 
 void Metrics::setCardScale(double s)
 {
     s_scale = qBound(0.5, s, 2.2);
-    settings().setValue("look/cards", s_scale);
+    Settings::Look::cardScale.set(s_scale);
 }

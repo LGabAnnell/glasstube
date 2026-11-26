@@ -5,6 +5,7 @@
 
 #include "media/VideoSurface.h"
 #include "player/PlayerOverlay.h"
+#include "settings/Settings.h"
 
 #include <QCloseEvent>
 #include <QCoreApplication>
@@ -12,7 +13,6 @@
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
-#include <QSettings>
 #include <QTemporaryFile>
 #include <QTimer>
 using namespace Qt::StringLiterals;
@@ -28,8 +28,7 @@ PipWindow::PipWindow(VideoSurface *video, PlayerOverlay *overlay, bool quiet)
     setAttribute(Qt::WA_TranslucentBackground); // rounded corners
     setAttribute(Qt::WA_QuitOnClose, false);
     setMinimumSize(256, 144);
-    QSettings s(QSettings::IniFormat, QSettings::UserScope, u"glasstube"_s, u"glasstube"_s);
-    resize(s.value("pip/size", QSize(480, 270)).toSize());
+    resize(Settings::Player::pipSize.get());
     video->setParent(this);
     video->setCornerRadius(10);
     video->setGeometry(rect());
@@ -110,8 +109,7 @@ void PipWindow::resizeEvent(QResizeEvent *e)
 
 void PipWindow::closeEvent(QCloseEvent *e)
 {
-    QSettings s(QSettings::IniFormat, QSettings::UserScope, u"glasstube"_s, u"glasstube"_s);
-    s.setValue("pip/size", size());
+    Settings::Player::pipSize.set(size());
     e->ignore();
     Q_EMIT closed();
 }

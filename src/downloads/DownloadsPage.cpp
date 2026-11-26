@@ -140,10 +140,7 @@ DownloadsPage::DownloadsPage()
     connect(add, &QToolButton::clicked, this, [this] { addLinks(); });
     connect(m_pause, &QToolButton::clicked, &lib, &Library::pauseDownloads);
     connect(m_resume, &QToolButton::clicked, &lib, &Library::resumeDownloads);
-    connect(folder, &QToolButton::clicked, this, [] {
-        const QString last = appSettings().value("download/folder").toString();
-        QDesktopServices::openUrl(QUrl::fromLocalFile(last.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::MoviesLocation) : last));
-    });
+    connect(folder, &QToolButton::clicked, this, [] { QDesktopServices::openUrl(QUrl::fromLocalFile(Settings::Downloads::downloadFolder())); });
     connect(&lib, &Library::downloadsChanged, this, [this] { fill(); }, Qt::QueuedConnection);
     connect(m_chips, &ChipBar::picked, this, [this] { fill(); });
     connect(m_search, &QLineEdit::textChanged, this, [this] { fill(); });
@@ -247,8 +244,7 @@ void DownloadsPage::totals()
     }
     if (size > 0)
         t << tr("%1 downloaded").arg(l.formattedDataSize(qint64(size)));
-    const QString dir = appSettings().value("download/folder").toString();
-    const QStorageInfo disk(dir.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::MoviesLocation) : dir);
+    const QStorageInfo disk(Settings::Downloads::downloadFolder());
     if (disk.isValid())
         t << tr("%1 free").arg(l.formattedDataSize(disk.bytesAvailable()));
     m_total->setText(t.join(u" · "_s));
@@ -287,7 +283,7 @@ void DownloadsPage::addLinks()
         DownloadOptions o;
         o.audioOnly = kind->currentData().toInt() < 0;
         o.height = qMax(0, kind->currentData().toInt());
-        o.folder = appSettings().value("download/folder", QStandardPaths::writableLocation(QStandardPaths::MoviesLocation)).toString();
+        o.folder = Settings::Downloads::downloadFolder();
         int n = 0;
         const auto lines = edit->toPlainText().split(QRegularExpression(u"\\s+"_s), Qt::SkipEmptyParts);
         for (const QString &line : lines) {

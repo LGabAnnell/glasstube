@@ -38,32 +38,31 @@ NotifyOptions NotifyOptions::load()
 {
     const auto s = appSettings();
     NotifyOptions o;
-    o.videos = s.value("notify/videos", true).toBool();
-    o.live = s.value("notify/live", true).toBool();
-    o.premieres = s.value("notify/premieres", false).toBool();
-    o.shorts = s.value("notify/shorts", false).toBool();
-    o.bell = s.value("notify/bell", true).toBool();
-    o.minutes = qBound(5, s.value("notify/minutes", 10).toInt(), 240);
-    o.muted = s.value("notify/muted").toStringList();
-    o.quiet = s.value("notify/quiet", false).toBool();
-    o.quietFrom = QTime::fromString(s.value("notify/quietFrom", u"23:00"_s).toString(), u"HH:mm"_s);
-    o.quietTo = QTime::fromString(s.value("notify/quietTo", u"07:00"_s).toString(), u"HH:mm"_s);
+    o.videos = Settings::Notify::videos.get();
+    o.live = Settings::Notify::live.get();
+    o.premieres = Settings::Notify::premieres.get();
+    o.shorts = Settings::Notify::shorts.get();
+    o.bell = Settings::Notify::bell.get();
+    o.minutes = qBound(5, Settings::Notify::minutes.get(), 240);
+    o.muted = Settings::Notify::mutedChannels.get();
+    o.quiet = Settings::Notify::quietHours.get();
+    o.quietFrom = QTime::fromString(Settings::Notify::quietFrom.get(), u"HH:mm"_s);
+    o.quietTo = QTime::fromString(Settings::Notify::quietTo.get(), u"HH:mm"_s);
     return o;
 }
 
 void NotifyOptions::save() const
 {
-    auto s = appSettings();
-    s.setValue("notify/videos", videos);
-    s.setValue("notify/live", live);
-    s.setValue("notify/premieres", premieres);
-    s.setValue("notify/shorts", shorts);
-    s.setValue("notify/bell", bell);
-    s.setValue("notify/minutes", minutes);
-    s.setValue("notify/muted", muted);
-    s.setValue("notify/quiet", quiet);
-    s.setValue("notify/quietFrom", quietFrom.toString(u"HH:mm"_s));
-    s.setValue("notify/quietTo", quietTo.toString(u"HH:mm"_s));
+    Settings::Notify::videos.set(videos);
+    Settings::Notify::live.set(live);
+    Settings::Notify::premieres.set(premieres);
+    Settings::Notify::shorts.set(shorts);
+    Settings::Notify::bell.set(bell);
+    Settings::Notify::minutes.set(minutes);
+    Settings::Notify::mutedChannels.set(muted);
+    Settings::Notify::quietHours.set(quiet);
+    Settings::Notify::quietFrom.set(quietFrom.toString(u"HH:mm"_s));
+    Settings::Notify::quietTo.set(quietTo.toString(u"HH:mm"_s));
 }
 
 bool NotifyOptions::quietAt(const QTime &t) const
@@ -96,7 +95,7 @@ QString Notifier::unitText(const QString &program)
 
 bool Notifier::enabled()
 {
-    return appSettings().value("notify/on", false).toBool();
+    return Settings::Notify::enabled.get();
 }
 
 QString Notifier::setEnabled(bool on)
@@ -117,7 +116,7 @@ QString Notifier::setEnabled(bool on)
         QFile::remove(unitPath());
         systemctl({u"daemon-reload"_s});
     }
-    appSettings().setValue("notify/on", on);
+    Settings::Notify::enabled.set(on);
     if (on)
         self().startInApp();
     else

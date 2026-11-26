@@ -144,7 +144,7 @@ void TabPage::apply(bool restart)
             if (!m_watch->pip())
                 m_watch->surface()->setPaused(true);
         } else if (m_watch && !m_watch->outside()) {
-            const QString leave = appSettings().value("player/leave", u"pip"_s).toString();
+            const QString leave = Settings::Player::whenLeft.get();
             const bool going = m_watch->surface()->playing() || (m_watch->surface()->loading() && !m_watch->surface()->paused());
             if (going && leave == "pip"_L1) {
                 if (m_watch->isVisible())

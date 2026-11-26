@@ -43,12 +43,12 @@ CardPreview &CardPreview::self()
 
 bool CardPreview::wanted()
 {
-    return appSettings().value("look/previews", true).toBool();
+    return Settings::Look::previews.get();
 }
 
 void CardPreview::setWanted(bool on)
 {
-    appSettings().setValue("look/previews", on);
+    Settings::Look::previews.set(on);
     if (!on)
         self().stop();
 }

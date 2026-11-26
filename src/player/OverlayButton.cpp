@@ -13,7 +13,6 @@
 #include <QMenu>
 #include <QPainter>
 #include <QPainterPath>
-#include <QSettings>
 #include <QToolTip>
 #include <QWindow>
 

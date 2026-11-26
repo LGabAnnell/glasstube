@@ -27,7 +27,6 @@
 #include <QRegularExpression>
 #include <QScrollArea>
 #include <QScrollBar>
-#include <QSettings>
 #include <QStackedWidget>
 #include <QStandardItemModel>
 #include <QTabWidget>

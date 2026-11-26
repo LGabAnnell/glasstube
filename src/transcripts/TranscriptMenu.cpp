@@ -40,7 +40,7 @@ QComboBox *languages()
     for (const QString &c : std::as_const(codes))
         if (const QString n = QLocale(c).nativeLanguageName(); !n.isEmpty() && c != "C"_L1)
             box->addItem(c == "en"_L1 ? u"English"_s : n, c);
-    box->setCurrentIndex(qMax(0, box->findData(appSettings().value("transcripts/language").toString())));
+    box->setCurrentIndex(qMax(0, box->findData(Settings::Transcripts::language.get())));
     box->setToolTip(QObject::tr("Where a video does not offer it, YouTube translates"));
     return box;
 }
@@ -82,7 +82,7 @@ QDialog *dialog(QWidget *parent, const QString &title, QWidget *top, const QStri
     QObject::connect(box, &QDialogButtonBox::rejected, d, &QDialog::reject);
     QObject::connect(ok, &QPushButton::clicked, d, [d, lang, where, name, go] {
         const QString code = lang->currentData().toString();
-        appSettings().setValue("transcripts/language", code);
+        Settings::Transcripts::language.set(code);
         QString group = where->currentData().toString();
         if (group == "+"_L1) {
             if (name->text().trimmed().isEmpty()) {
@@ -113,12 +113,12 @@ void TranscriptMenu::add(QMenu *m, const Video &v, QWidget *owner, std::function
         auto *a = m->addAction(Glyphs::theme("view-list-text"), QObject::tr("Save transcript"));
         QObject::connect(a, &QAction::triggered, &t, [v] {
             Q_EMIT Library::self().notice(QObject::tr("Saving transcript…"), {});
-            Transcripts::self().fetch({v}, appSettings().value("transcripts/language").toString());
+            Transcripts::self().fetch({v}, Settings::Transcripts::language.get());
         });
     }
     groups(m->addMenu(Glyphs::theme("folder"), QObject::tr("Transcript to group")), owner, [v](const QString &id) {
         const QString kept = Transcripts::self().anyKey(v.id);
-        Transcripts::self().fetch({v}, kept.isEmpty() ? appSettings().value("transcripts/language").toString() : QString(), id);
+        Transcripts::self().fetch({v}, kept.isEmpty() ? Settings::Transcripts::language.get() : QString(), id);
     });
 }
 
@@ -161,7 +161,7 @@ void TranscriptMenu::askLinks(QWidget *parent, const QString &group)
 
 void TranscriptMenu::start(const QList<Video> &videos, const QString &group)
 {
-    Transcripts::self().fetch(videos, appSettings().value("transcripts/language").toString(), group);
+    Transcripts::self().fetch(videos, Settings::Transcripts::language.get(), group);
     Q_EMIT Library::self().notice(QObject::tr("Saving %1 transcripts…").arg(videos.size()), {});
 }
 

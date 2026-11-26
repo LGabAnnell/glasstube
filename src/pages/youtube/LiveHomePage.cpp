@@ -68,11 +68,6 @@ void LiveHomePage::showEvent(QShowEvent *e)
         refreshContinue();
 }
 
-bool LiveHomePage::on(const char *key)
-{
-    return appSettings().value(QLatin1String(key), true).toBool();
-}
-
 Shelf *LiveHomePage::shelf(const QString &title, VideoView::Layout layout)
 {
     auto *s = m_feed->shelf(title, layout);
@@ -107,7 +102,7 @@ void LiveHomePage::begin()
 {
     m_continue = m_shorts = m_next = nullptr;
     m_token.clear();
-    if (on("home/continue")) {
+    if (Settings::Home::continueWatching.get()) {
         m_continue = shelf(tr("Continue watching"), VideoView::Grid);
         connect(m_continue->view(), &VideoView::removeRequested, this,
                 [this](int row) { Library::self().forgetProgress(m_continue->model()->videos().value(row).id); });
@@ -119,15 +114,15 @@ void LiveHomePage::begin()
         add(m_next, lib.queue().mid(lib.queueAt() + 1, 20));
     }
     const auto rest = [this] {
-        if (on("home/shorts")) {
+        if (Settings::Home::shortsRow.get()) {
             m_shorts = shelf(tr("Shorts"), VideoView::Portrait);
             connect(m_shorts->more(tr("See all")), &QToolButton::clicked, this, [this] { Q_EMIT openSection(u"Shorts"_s); });
             connect(m_shorts, &Shelf::nearEnd, this, [this] { moreShorts(); });
             moreShorts();
         }
-        if (on("home/picks"))
+        if (Settings::Home::picks.get())
             picks();
-        if (on("home/different"))
+        if (Settings::Home::somethingDifferent.get())
             different();
     };
     m_feed->afterFirst = rest; // below YouTube's first rows

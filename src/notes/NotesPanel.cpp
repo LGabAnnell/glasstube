@@ -67,8 +67,8 @@ NotesPanel::NotesPanel(QWidget *parent)
     m->addSeparator();
     QAction *pause = m->addAction(tr("Pause while I write"));
     pause->setCheckable(true);
-    pause->setChecked(appSettings().value("notes/pause", true).toBool());
-    connect(pause, &QAction::toggled, this, [](bool on) { appSettings().setValue("notes/pause", on); });
+    pause->setChecked(Settings::Notes::pauseWhileWriting.get());
+    connect(pause, &QAction::toggled, this, [](bool on) { Settings::Notes::pauseWhileWriting.set(on); });
     connect(m->addAction(Glyphs::theme("document-edit"), tr("All my notes")), &QAction::triggered, this, [this] { Q_EMIT openSection(u"Notes"_s); });
     more->setMenu(m);
     head->addWidget(more);
@@ -88,7 +88,7 @@ NotesPanel::NotesPanel(QWidget *parent)
         Note x = n;
         x.video = m_video;
         Notes::self().add(x);
-        appSettings().setValue("notes/color", n.color); // the next one starts in the same color
+        Settings::Notes::lastColor.set(n.color); // the next one starts in the same color
         Q_EMIT writingChanged(false);
     });
 
@@ -139,7 +139,7 @@ void NotesPanel::write(double at)
     Note n;
     n.video = m_video;
     n.time = qMax(0.0, at);
-    n.color = appSettings().value("notes/color", 0).toInt();
+    n.color = Settings::Notes::lastColor.get();
     m_editor->begin(n, m_now);
     const bool was = m_editor->isVisible();
     m_editor->show();

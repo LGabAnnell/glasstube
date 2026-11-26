@@ -52,12 +52,12 @@ CardMenu::CardMenu(VideoView *view)
 
 bool CardMenu::wanted()
 {
-    return appSettings().value("look/cardMenu", true).toBool();
+    return Settings::Look::cardMenu.get();
 }
 
 void CardMenu::setWanted(bool on)
 {
-    appSettings().setValue("look/cardMenu", on);
+    Settings::Look::cardMenu.set(on);
 }
 
 void CardMenu::showFor(const QModelIndex &i)

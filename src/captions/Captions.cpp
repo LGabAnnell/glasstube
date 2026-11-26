@@ -3,43 +3,37 @@
 
 #include "captions/Captions.h"
 
+#include "settings/Settings.h"
+
 #include <QGuiApplication>
 #include <QPainterPath>
-#include <QSettings>
 #include <QTextLayout>
 
 #include <cmath>
 using namespace Qt::StringLiterals;
 
-static QSettings settings()
-{
-    return QSettings(QSettings::IniFormat, QSettings::UserScope, u"glasstube"_s, u"glasstube"_s);
-}
-
 CaptionStyle CaptionStyle::load()
 {
-    const auto s = settings();
     CaptionStyle c;
-    c.back = Back(qBound(0, s.value("captions/back", 0).toInt(), 3));
-    c.scale = qBound(0.5, s.value("captions/scale", 1.0).toDouble(), 2.5);
-    c.authored = s.value("captions/authored", true).toBool();
-    c.words = s.value("captions/words", true).toBool();
-    c.bold = s.value("captions/bold", true).toBool();
-    c.color = QColor(s.value("captions/color", u"#ffffff"_s).toString());
-    c.place = s.value("captions/place", c.place).toPointF();
+    c.back = Back(qBound(0, Settings::Captions::background.get(), 3));
+    c.scale = qBound(0.5, Settings::Captions::scale.get(), 2.5);
+    c.authored = Settings::Captions::authoredStyle.get();
+    c.words = Settings::Captions::wordByWord.get();
+    c.bold = Settings::Captions::bold.get();
+    c.color = QColor(Settings::Captions::color.get());
+    c.place = Settings::Captions::place.get();
     return c;
 }
 
 void CaptionStyle::save() const
 {
-    auto s = settings();
-    s.setValue("captions/back", int(back));
-    s.setValue("captions/scale", scale);
-    s.setValue("captions/authored", authored);
-    s.setValue("captions/words", words);
-    s.setValue("captions/bold", bold);
-    s.setValue("captions/color", color.name());
-    s.setValue("captions/place", place);
+    Settings::Captions::background.set(int(back));
+    Settings::Captions::scale.set(scale);
+    Settings::Captions::authoredStyle.set(authored);
+    Settings::Captions::wordByWord.set(words);
+    Settings::Captions::bold.set(bold);
+    Settings::Captions::color.set(color.name());
+    Settings::Captions::place.set(place);
 }
 
 void Captions::setTimed(const TimedText &t)

@@ -113,19 +113,19 @@ bool Download::missing() const
 
 qint64 Download::speedLimit()
 {
-    return appSettings().value("downloads/limit", 0).toLongLong();
+    return Settings::Downloads::speedLimit.get();
 }
 void Download::setSpeedLimit(qint64 v)
 {
-    appSettings().setValue("downloads/limit", v);
+    Settings::Downloads::speedLimit.set(v);
 }
 int Download::atOnce()
 {
-    return qBound(1, appSettings().value("downloads/atOnce", 2).toInt(), 8);
+    return qBound(1, Settings::Downloads::atOnce.get(), 8);
 }
 void Download::setAtOnce(int n)
 {
-    appSettings().setValue("downloads/atOnce", n);
+    Settings::Downloads::atOnce.set(n);
 }
 
 QJsonObject Download::toJson() const

@@ -78,7 +78,7 @@ class PlayerTest : public QObject
 private Q_SLOTS:
     void initTestCase()
     {
-        appSettings().remove("player/theaterShare");
+        Settings::Player::theaterShare.reset();
         std::setlocale(LC_NUMERIC, "C");
     }
     void init()
@@ -406,17 +406,17 @@ private Q_SLOTS:
         // the other choices
         w->page()->forward();
         s->setPaused(false);
-        appSettings().setValue("player/leave", u"pause"_s);
+        Settings::Player::whenLeft.set(u"pause"_s);
         w->page()->back();
         QVERIFY(!wp->pip() && s->paused());
         w->page()->forward();
         s->setPaused(false);
-        appSettings().setValue("player/leave", u"sound"_s);
+        Settings::Player::whenLeft.set(u"sound"_s);
         w->page()->back();
         QVERIFY(!wp->pip() && !s->paused());
         const double still = s->position();
         QTRY_VERIFY_WITH_TIMEOUT(s->position() > still + 0.5, 4000);
-        appSettings().setValue("player/leave", u"pip"_s);
+        Settings::Player::whenLeft.set(u"pip"_s);
         w->page()->forward();
         s->setPaused(true);
         w->page()->back(); // a paused one just stays paused

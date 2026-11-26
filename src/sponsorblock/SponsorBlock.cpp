@@ -3,6 +3,7 @@
 
 #include "sponsorblock/SponsorBlock.h"
 
+#include "settings/Settings.h"
 #include "sponsorblock/SponsorContrib.h"
 
 #include <QCoreApplication>
@@ -12,7 +13,6 @@
 #include <QJsonObject>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
-#include <QSettings>
 #include <QUrlQuery>
 
 #include <algorithm>
@@ -88,27 +88,22 @@ const SponsorBlock::Category &SponsorBlock::category(const QString &id)
     return categories().first();
 }
 
-static QSettings settings()
-{
-    return QSettings(QSettings::IniFormat, QSettings::UserScope, u"glasstube"_s, u"glasstube"_s);
-}
-
 SponsorBlock::Action SponsorBlock::action(const QString &id)
 {
-    return Action(settings().value(u"sponsorblock/"_s + id, int(category(id).normal)).toInt());
+    return Action(Settings::SponsorBlock::actions.at(id, int(category(id).normal)).get());
 }
 
 void SponsorBlock::setAction(const QString &id, Action a)
 {
-    settings().setValue(u"sponsorblock/"_s + id, int(a));
+    Settings::SponsorBlock::actions[id].set(int(a));
 }
 
 bool SponsorBlock::enabled()
 {
-    return settings().value(u"sponsorblock/enabled"_s, true).toBool();
+    return Settings::SponsorBlock::enabled.get();
 }
 
 void SponsorBlock::setEnabled(bool on)
 {
-    settings().setValue(u"sponsorblock/enabled"_s, on);
+    Settings::SponsorBlock::enabled.set(on);
 }

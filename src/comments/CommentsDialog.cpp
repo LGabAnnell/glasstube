@@ -69,7 +69,7 @@ void CommentsDialog::ask(QWidget *parent, const Video &v, const QString &key)
     f.setBold(true);
     title->setFont(f);
     col->addWidget(title);
-    auto set = appSettings().value("comments/portion", u"first"_s).toString();
+    auto set = Settings::CommentExport::portion.get();
     auto *all = new QRadioButton(QObject::tr("The whole comment section"));
     auto *first = new QRadioButton(QObject::tr("The first"));
     auto *part = new QRadioButton(QObject::tr("From number"));
@@ -80,9 +80,9 @@ void CommentsDialog::ask(QWidget *parent, const Video &v, const QString &key)
         s->setValue(v);
         return s;
     };
-    auto *count = spin(appSettings().value("comments/count", 200).toInt());
-    auto *from = spin(appSettings().value("comments/from", 1).toInt());
-    auto *to = spin(appSettings().value("comments/to", 100).toInt());
+    auto *count = spin(Settings::CommentExport::count.get());
+    auto *from = spin(Settings::CommentExport::from.get());
+    auto *to = spin(Settings::CommentExport::to.get());
     col->addWidget(all);
     auto *r1 = new QHBoxLayout;
     r1->addWidget(first);
@@ -98,11 +98,11 @@ void CommentsDialog::ask(QWidget *parent, const Video &v, const QString &key)
     r2->addStretch();
     col->addLayout(r2);
     auto *replies = new QCheckBox(QObject::tr("With replies, at most"));
-    replies->setChecked(appSettings().value("comments/replies", true).toBool());
+    replies->setChecked(Settings::CommentExport::replies.get());
     auto *each = new QSpinBox;
     each->setRange(0, 100000);
     each->setSpecialValueText(QObject::tr("all"));
-    each->setValue(appSettings().value("comments/each", 0).toInt());
+    each->setValue(Settings::CommentExport::repliesEach.get());
     auto *r3 = new QHBoxLayout;
     r3->addWidget(replies);
     r3->addWidget(each);
@@ -141,13 +141,12 @@ void CommentsDialog::ask(QWidget *parent, const Video &v, const QString &key)
         }
         o.replies = replies->isChecked();
         o.repliesEach = each->value();
-        auto s = appSettings();
-        s.setValue("comments/portion", all->isChecked() ? u"all"_s : part->isChecked() ? u"part"_s : u"first"_s);
-        s.setValue("comments/count", count->value());
-        s.setValue("comments/from", from->value());
-        s.setValue("comments/to", to->value());
-        s.setValue("comments/replies", o.replies);
-        s.setValue("comments/each", o.repliesEach);
+        Settings::CommentExport::portion.set(all->isChecked() ? u"all"_s : part->isChecked() ? u"part"_s : u"first"_s);
+        Settings::CommentExport::count.set(count->value());
+        Settings::CommentExport::from.set(from->value());
+        Settings::CommentExport::to.set(to->value());
+        Settings::CommentExport::replies.set(o.replies);
+        Settings::CommentExport::repliesEach.set(o.repliesEach);
         if (toFile && (o.file = askFile(d, v)).isEmpty())
             return;
         Q_EMIT Library::self().notice(QObject::tr("Saving comments…"), {});

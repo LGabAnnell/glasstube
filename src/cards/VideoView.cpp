@@ -465,7 +465,7 @@ void VideoView::contextMenuEvent(QContextMenuEvent *e)
         connect(m->addAction(Glyphs::theme("document-open"), tr("Open")), &QAction::triggered, this, [this, v] { open(v, false); });
         if (v.kind == Video::List && !v.listId.isEmpty() && !v.listId.startsWith("RD"_L1)) // a mix has no end
             connect(m->addAction(Glyphs::theme("view-list-text"), tr("Save all transcripts")), &QAction::triggered, this, [v] {
-                Transcripts::self().fetchLinks(u"https://www.youtube.com/playlist?list="_s + v.listId, appSettings().value("transcripts/language").toString());
+                Transcripts::self().fetchLinks(u"https://www.youtube.com/playlist?list="_s + v.listId, Settings::Transcripts::language.get());
                 Q_EMIT Library::self().notice(tr("Saving transcripts…"), {});
             });
         m->popup(e->globalPos());

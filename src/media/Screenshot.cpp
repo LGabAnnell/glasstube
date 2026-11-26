@@ -28,23 +28,23 @@ using namespace Qt::StringLiterals;
 
 QString Screenshot::folder()
 {
-    const QString mine = appSettings().value("screenshot/folder").toString();
+    const QString mine = Settings::Screenshots::folder.get();
     return mine.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::PicturesLocation) + u"/GlassTube"_s : mine;
 }
 
 void Screenshot::setFolder(const QString &path)
 {
-    appSettings().setValue("screenshot/folder", path);
+    Settings::Screenshots::folder.set(path);
 }
 
 bool Screenshot::best()
 {
-    return appSettings().value("screenshot/best", true).toBool();
+    return Settings::Screenshots::best.get();
 }
 
 void Screenshot::setBest(bool on)
 {
-    appSettings().setValue("screenshot/best", on);
+    Settings::Screenshots::best.set(on);
 }
 
 QString Screenshot::file(const QString &title, double seconds, const QSize &size)

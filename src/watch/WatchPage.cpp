@@ -66,7 +66,6 @@
 #include <QRegularExpression>
 #include <QScrollArea>
 #include <QScrollBar>
-#include <QSettings>
 #include <QStackedWidget>
 #include <QStandardItemModel>
 #include <QTabWidget>
@@ -106,8 +105,8 @@ WatchPage::WatchPage(QWidget *parent)
     m_saveShare = new QTimer(this);
     m_saveShare->setSingleShot(true);
     m_saveShare->setInterval(600);
-    connect(m_saveShare, &QTimer::timeout, this, [this] { appSettings().setValue("player/theaterShare", m_pullShare); });
-    m_pullShare = appSettings().value("player/theaterShare", -1.0).toDouble();
+    connect(m_saveShare, &QTimer::timeout, this, [this] { Settings::Player::theaterShare.set(m_pullShare); });
+    m_pullShare = Settings::Player::theaterShare.get();
     qApp->installEventFilter(this); // the wheel, before the lists get it
     for (QTabWidget *t : {m_panel, m_panel2})
         connect(t, &QTabWidget::tabBarClicked, this, &WatchPage::revealPanels);
@@ -204,7 +203,7 @@ WatchPage::WatchPage(QWidget *parent)
         if (u == m_authorImage)
             m_avatar->setPixmap(Thumbnails::self().avatar(u, video().channel, 40, devicePixelRatioF()));
     });
-    m_panelWidth = QSettings(QSettings::IniFormat, QSettings::UserScope, u"glasstube"_s, u"glasstube"_s).value("player/panel", 400).toInt();
+    m_panelWidth = Settings::Player::panelWidth.get();
     connect(m_overlay, &PlayerOverlay::panelRequested, this, [this] { setPanelShown(!m_panelShown); });
     m_report = new QTimer(this); // keeps the account's history and resume position current
     m_report->setInterval(25000);
@@ -269,7 +268,7 @@ void WatchPage::writeNote()
     if (QTabWidget *t = m_panel->indexOf(m_notes) >= 0 ? m_panel : m_panel2; t->indexOf(m_notes) >= 0)
         t->setCurrentWidget(m_notes);
     revealPanels();
-    if (!m_notes->writing() && appSettings().value("notes/pause", true).toBool() && !m_video->paused() && !m_video->ended()) {
+    if (!m_notes->writing() && Settings::Notes::pauseWhileWriting.get() && !m_video->paused() && !m_video->ended()) {
         m_video->setPaused(true);
         m_pausedForNote = true;
     }
@@ -559,8 +558,8 @@ void WatchPage::play(const Video &v, bool restart)
     m_resumed = restart;
     m_chat->setKey({});
     m_hasChat = false;
-    m_talkOpen = appSettings().value("player/comments", false).toBool(); // as it was left, in whichever tab
-    m_chatOpen = appSettings().value("player/chat", true).toBool();
+    m_talkOpen = Settings::Player::commentsOpen.get(); // as it was left, in whichever tab
+    m_chatOpen = Settings::Player::chatOpen.get();
     VideoInfo first;
     first.video = v;
     m_rydLikes = m_rydDislikes = -1;
@@ -903,7 +902,7 @@ void WatchPage::applyInfo(const VideoInfo &info)
 
 void WatchPage::showVotes()
 {
-    const bool ryd = QSettings(QSettings::IniFormat, QSettings::UserScope, u"glasstube"_s, u"glasstube"_s).value("ryd/enabled", true).toBool();
+    const bool ryd = Settings::Player::dislikes.get();
     const qint64 likes = m_info.likes >= 0 ? m_info.likes : m_rydLikes, dislikes = ryd ? m_rydDislikes : -1;
     m_like->setText(likes < 0 && !m_likesText.isEmpty() ? m_likesText : likes >= 0 ? YouTube::shortCount(likes + m_like->isChecked()) : QString());
     m_dislike->setText(dislikes >= 0 ? YouTube::shortCount(dislikes + m_dislike->isChecked()) : QString());
@@ -1001,7 +1000,7 @@ void WatchPage::ended()
     if (m_video->looping())
         return;
     m_end->setSmall(outside());
-    m_end->begin(list, m_overlay->autoplay() && !list.isEmpty() ? appSettings().value("player/countdown", 6).toDouble() : 0);
+    m_end->begin(list, m_overlay->autoplay() && !list.isEmpty() ? Settings::Player::countdown.get() : 0);
     if (m_overlay->autoplay() && !list.isEmpty())
         StreamResolver::self().prefetchMedia(list.first().id, m_video->maxHeight());
 }
@@ -1192,7 +1191,7 @@ bool WatchPage::commentsShown() const
 void WatchPage::showComments(bool on)
 {
     m_talkOpen = on;
-    appSettings().setValue("player/comments", on);
+    Settings::Player::commentsOpen.set(on);
     if (on) {
         m_panelShown = true;
         m_wanted = m_comments;
@@ -1211,7 +1210,7 @@ void WatchPage::showComments(bool on)
 void WatchPage::showChat(bool on)
 {
     m_chatOpen = on;
-    appSettings().setValue("player/chat", on);
+    Settings::Player::chatOpen.set(on);
     if (on)
         m_panelShown = true;
     relayout();
@@ -1419,7 +1418,7 @@ bool WatchPage::eventFilter(QObject *o, QEvent *e)
         auto *me = static_cast<QMouseEvent *>(e);
         if (me->buttons() & Qt::LeftButton) {
             m_panelWidth = qMax(Metrics::px(280), (width() - 18 - int(mapFromGlobal(me->globalPosition()).x())) / (m_two ? 2 : 1));
-            QSettings(QSettings::IniFormat, QSettings::UserScope, u"glasstube"_s, u"glasstube"_s).setValue("player/panel", m_panelWidth);
+            Settings::Player::panelWidth.set(m_panelWidth);
             relayout();
         }
     }

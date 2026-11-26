@@ -75,7 +75,7 @@ int main(int argc, char **argv)
         Desktop::claim(&w);
         Desktop::mpris(&w);
         Notifier::self().startInApp();
-        if (appSettings().value("look/restore", true).toBool() && !args.isSet(screen))
+        if (Settings::Look::restoreTabs.get() && !args.isSet(screen))
             w.restore(Library::self().session());
     }
 

@@ -194,7 +194,7 @@ void SegmentPanel::mark()
         return;
     }
     SponsorContrib::Draft d;
-    d.category = appSettings().value("sponsorblock/lastCategory", u"sponsor"_s).toString();
+    d.category = Settings::SponsorBlock::lastCategory.get();
     if (!SponsorContrib::submittable().contains(d.category) || d.category == "poi_highlight"_L1)
         d.category = u"sponsor"_s;
     d.start = pos;
@@ -298,7 +298,7 @@ void SegmentPanel::fillMine()
             const auto allowed = SponsorContrib::actions(x.category);
             if (!allowed.contains(x.action))
                 x.action = allowed.first();
-            appSettings().setValue("sponsorblock/lastCategory", x.category);
+            Settings::SponsorBlock::lastCategory.set(x.category);
             QTimer::singleShot(0, this, [this] { fill(); });
         });
         connect(act, &QComboBox::currentIndexChanged, this, [this, k, act] {
@@ -451,7 +451,7 @@ void SegmentPanel::submit(bool asked)
 {
     if (!m_submit->isEnabled())
         return;
-    if (!asked && !appSettings().value("sponsorblock/understood", false).toBool()) {
+    if (!asked && !Settings::SponsorBlock::understood.get()) {
         // Once: what sending means.
         QMessageBox box(QMessageBox::Question, tr("Submit to SponsorBlock"),
                         tr("These parts will be public and skipped for everyone who uses SponsorBlock. "
@@ -464,7 +464,7 @@ void SegmentPanel::submit(bool asked)
         if (box.clickedButton() != go)
             return;
         if (again->isChecked())
-            appSettings().setValue("sponsorblock/understood", true);
+            Settings::SponsorBlock::understood.set(true);
     }
     m_sending = true;
     changed();

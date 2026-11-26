@@ -1019,8 +1019,8 @@ private Q_SLOTS:
 
         FakeSponsorBlock fake;
         qputenv("GLASSTUBE_SPONSORBLOCK", fake.address().toUtf8());
-        appSettings().setValue("sponsorblock/understood", true);
-        appSettings().remove("sponsorblock/lastCategory");
+        Settings::SponsorBlock::understood.set(true);
+        Settings::SponsorBlock::lastCategory.reset();
         w->resize(1500, 920);
         const Video v = Sample::section(u"Home"_s)[7];
         w->openVideo(v, false);

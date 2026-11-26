@@ -138,25 +138,25 @@ public:
         });
 
         group(tr("Watching"));
-        setting(tr("Play the next video when one ends"), "player/autoplay", true);
-        choice(tr("Wait before the next one"), {{tr("3 seconds"), 3.0}, {tr("6 seconds"), 6.0}, {tr("10 seconds"), 10.0}},
-               appSettings().value("player/countdown", 6).toDouble(), [](const QVariant &v) { appSettings().setValue("player/countdown", v); });
-        setting(tr("Show the most replayed parts above the seek bar"), "player/heat", true);
+        setting(tr("Play the next video when one ends"), Settings::Player::autoplay);
+        choice(tr("Wait before the next one"), {{tr("3 seconds"), 3.0}, {tr("6 seconds"), 6.0}, {tr("10 seconds"), 10.0}}, Settings::Player::countdown.get(),
+               [](const QVariant &v) { Settings::Player::countdown.set(v.toDouble()); });
+        setting(tr("Show the most replayed parts above the seek bar"), Settings::Player::replayHeat);
         check(tr("Screenshots: also get the best quality there is"), Screenshot::best(), [](bool v) { Screenshot::setBest(v); });
         choice(tr("When I leave a playing video"),
                {{tr("Picture in picture"), u"pip"_s}, {tr("Only its sound goes on"), u"sound"_s}, {tr("Pause it"), u"pause"_s}},
-               appSettings().value("player/leave", u"pip"_s), [](const QVariant &v) { appSettings().setValue("player/leave", v); });
+               Settings::Player::whenLeft.get(), [](const QVariant &v) { Settings::Player::whenLeft.set(v.toString()); });
         check(tr("Play a silent preview when resting on a video"), CardPreview::wanted(), [](bool v) { CardPreview::setWanted(v); });
         check(tr("Show an arrow with transcript, comments and download on videos I point at"), CardMenu::wanted(), [](bool v) { CardMenu::setWanted(v); });
-        setting(tr("Go to the next Short at the end"), "shorts/advance", false);
-        setting(tr("Load the first Shorts before I open them"), "shorts/ahead", true);
-        setting(tr("Open the tabs I had when I last closed GlassTube"), "look/restore", true);
+        setting(tr("Go to the next Short at the end"), Settings::Shorts::advance);
+        setting(tr("Load the first Shorts before I open them"), Settings::Shorts::ahead);
+        setting(tr("Open the tabs I had when I last closed GlassTube"), Settings::Look::restoreTabs);
         check(tr("Do not record what I watch on this computer"), Library::self().historyPaused(), [](bool v) { Library::self().setHistoryPaused(v); });
 
         group(u"SponsorBlock"_s);
         text(tr("Mark parts of a video with ; while watching, or from the player’s settings, SponsorBlock, “Submit and vote”. What you send is public; your "
                 "name is optional."));
-        auto *name = new QLineEdit(appSettings().value("sponsorblock/name").toString());
+        auto *name = new QLineEdit(Settings::SponsorBlock::name.get());
         name->setPlaceholderText(tr("Shown on SponsorBlock’s leaderboard"));
         auto *nameBox = new QWidget;
         auto *nl = new QHBoxLayout(nameBox);
@@ -172,7 +172,7 @@ public:
             SponsorContrib::setUsername(name->text(), setName, [name, sbState, setName](const QString &error) {
                 setName->setEnabled(true);
                 if (error.isEmpty())
-                    appSettings().setValue("sponsorblock/name", name->text().trimmed());
+                    Settings::SponsorBlock::name.set(name->text().trimmed());
                 sbState->setText(error.isEmpty() ? tr("Your name is set.") : error);
                 sbState->show();
             });
@@ -216,10 +216,10 @@ public:
         });
 
         group(tr("Home"));
-        setting(tr("Continue watching"), "home/continue", true);
-        setting(tr("A row of Shorts"), "home/shorts", true);
-        setting(tr("Picks from what I watch"), "home/picks", true);
-        setting(tr("Something different"), "home/different", true);
+        setting(tr("Continue watching"), Settings::Home::continueWatching);
+        setting(tr("A row of Shorts"), Settings::Home::shortsRow);
+        setting(tr("Picks from what I watch"), Settings::Home::picks);
+        setting(tr("Something different"), Settings::Home::somethingDifferent);
 
         group(tr("Look"));
         choice(tr("Card size"), {{tr("Small"), 0.8}, {tr("Normal"), 1.0}, {tr("Large"), 1.25}, {tr("Very large"), 1.6}}, Metrics::cardScale(),
@@ -229,11 +229,11 @@ public:
                });
 
         group(tr("Downloads"));
-        auto *folder = new QPushButton(appSettings().value("download/folder", QStandardPaths::writableLocation(QStandardPaths::MoviesLocation)).toString());
+        auto *folder = new QPushButton(Settings::Downloads::downloadFolder());
         row(tr("Folder"), folder);
         connect(folder, &QPushButton::clicked, this, [this, folder] {
             if (const QString d = QFileDialog::getExistingDirectory(this, tr("Download folder"), folder->text()); !d.isEmpty()) {
-                appSettings().setValue("download/folder", d);
+                Settings::Downloads::folder.set(d);
                 folder->setText(d);
             }
         });
@@ -285,9 +285,9 @@ private:
         m_col->addWidget(w);
         return c;
     }
-    void setting(const QString &t, const char *key, bool normal)
+    void setting(const QString &t, const Setting<bool> &value)
     {
-        check(t, appSettings().value(QLatin1String(key), normal).toBool(), [key](bool v) { appSettings().setValue(QLatin1String(key), v); });
+        check(t, value.get(), [value](bool v) { value.set(v); });
     }
     void row(const QString &t, QWidget *w)
     {

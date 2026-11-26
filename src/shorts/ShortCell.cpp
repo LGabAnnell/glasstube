@@ -59,7 +59,7 @@ ShortCell::ShortCell(QWidget *parent)
     m_surface->setLooping(true);
     m_surface->setPaused(true);
     m_surface->setCornerRadius(14);
-    m_surface->setVolume(appSettings().value("player/volume", 100).toInt());
+    m_surface->setVolume(Settings::Player::volume.get());
     m_face = new ShortFace(this);
     connect(m_surface, &VideoSurface::positionChanged, m_face, qOverload<>(&QWidget::update));
     connect(m_surface, &VideoSurface::restarted, this, [this] {

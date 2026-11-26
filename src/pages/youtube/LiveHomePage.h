@@ -22,7 +22,6 @@ protected:
     void showEvent(QShowEvent *e) override;
 
 private:
-    static bool on(const char *key);
     Shelf *shelf(const QString &title, VideoView::Layout layout);
     static void add(Shelf *s, const QList<Video> &v);
     void refreshContinue();

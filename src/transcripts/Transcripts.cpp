@@ -185,12 +185,12 @@ QList<Transcripts::Hit> Transcripts::search(const QString &text) const
 
 bool Transcripts::automatic()
 {
-    return appSettings().value("transcripts/automatic", false).toBool();
+    return Settings::Transcripts::keepAutomatically.get();
 }
 
 void Transcripts::setAutomatic(bool on)
 {
-    appSettings().setValue("transcripts/automatic", on);
+    Settings::Transcripts::keepAutomatically.set(on);
 }
 
 QString Transcripts::markdown(const SavedTranscript &t)

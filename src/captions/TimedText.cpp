@@ -3,6 +3,8 @@
 
 #include "captions/TimedText.h"
 
+#include "settings/Settings.h"
+
 #include <QDir>
 #include <QFontDatabase>
 #include <QGuiApplication>
@@ -11,7 +13,6 @@
 #include <QRegularExpression>
 #include <QScreen>
 #include <QSet>
-#include <QSettings>
 #include <QStaticText>
 #include <QTextBoundaryFinder>
 #include <QXmlStreamReader>
@@ -19,11 +20,6 @@
 #include <algorithm>
 #include <cmath>
 using namespace Qt::StringLiterals;
-
-static QSettings settings()
-{
-    return QSettings(QSettings::IniFormat, QSettings::UserScope, u"glasstube"_s, u"glasstube"_s);
-}
 
 bool CaptionOverrides::any() const
 {
@@ -33,34 +29,32 @@ bool CaptionOverrides::any() const
 
 CaptionOverrides CaptionOverrides::load()
 {
-    const auto s = settings();
     CaptionOverrides o;
-    const auto color = [&](const char *k) { return QColor(s.value(QLatin1String(k)).toString()); };
-    o.font = s.value("captions/yt/font", 0).toInt();
-    o.size = qBound(0.5, s.value("captions/yt/size", 1.0).toDouble(), 4.0);
-    o.ink = color("captions/yt/ink");
-    o.back = color("captions/yt/back");
-    o.window = color("captions/yt/window");
-    o.inkAlpha = s.value("captions/yt/inkAlpha", -1.0).toDouble();
-    o.backAlpha = s.value("captions/yt/backAlpha", -1.0).toDouble();
-    o.windowAlpha = s.value("captions/yt/windowAlpha", -1.0).toDouble();
-    o.edge = s.value("captions/yt/edge", -1).toInt();
+    const auto color = [](const Setting<QString> &kept) { return QColor(kept.get()); }; // invalid when not chosen
+    o.font = Settings::Captions::font.get();
+    o.size = qBound(0.5, Settings::Captions::size.get(), 4.0);
+    o.ink = color(Settings::Captions::textColor);
+    o.back = color(Settings::Captions::backgroundColor);
+    o.window = color(Settings::Captions::windowColor);
+    o.inkAlpha = Settings::Captions::textOpacity.get();
+    o.backAlpha = Settings::Captions::backgroundOpacity.get();
+    o.windowAlpha = Settings::Captions::windowOpacity.get();
+    o.edge = Settings::Captions::edge.get();
     return o;
 }
 
 void CaptionOverrides::save() const
 {
-    auto s = settings();
-    const auto color = [&](const char *k, const QColor &c) { c.isValid() ? s.setValue(QLatin1String(k), c.name()) : s.remove(QLatin1String(k)); };
-    s.setValue("captions/yt/font", font);
-    s.setValue("captions/yt/size", size);
-    color("captions/yt/ink", ink);
-    color("captions/yt/back", back);
-    color("captions/yt/window", window);
-    s.setValue("captions/yt/inkAlpha", inkAlpha);
-    s.setValue("captions/yt/backAlpha", backAlpha);
-    s.setValue("captions/yt/windowAlpha", windowAlpha);
-    s.setValue("captions/yt/edge", edge);
+    const auto color = [](const Setting<QString> &kept, const QColor &c) { c.isValid() ? kept.set(c.name()) : kept.reset(); };
+    Settings::Captions::font.set(font);
+    Settings::Captions::size.set(size);
+    color(Settings::Captions::textColor, ink);
+    color(Settings::Captions::backgroundColor, back);
+    color(Settings::Captions::windowColor, window);
+    Settings::Captions::textOpacity.set(inkAlpha);
+    Settings::Captions::backgroundOpacity.set(backAlpha);
+    Settings::Captions::windowOpacity.set(windowAlpha);
+    Settings::Captions::edge.set(edge);
 }
 
 // ---------------------------------------------------------------- reading

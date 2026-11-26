@@ -4,6 +4,7 @@
 #include "downloads/DownloadDialog.h"
 
 #include "library/Library.h"
+#include "settings/Settings.h"
 #include "theme/Glass.h"
 #include "theme/Glyphs.h"
 
@@ -19,17 +20,11 @@
 #include <QLocale>
 #include <QPointer>
 #include <QPushButton>
-#include <QSettings>
 #include <QStandardPaths>
 #include <QTabBar>
 #include <QToolButton>
 #include <QVBoxLayout>
 using namespace Qt::StringLiterals;
-
-static QSettings settings()
-{
-    return QSettings(QSettings::IniFormat, QSettings::UserScope, u"glasstube"_s, u"glasstube"_s);
-}
 
 DownloadDialog::DownloadDialog(const VideoInfo &info, QWidget *parent)
     : QDialog(parent)
@@ -118,19 +113,17 @@ DownloadDialog::DownloadDialog(const VideoInfo &info, QWidget *parent)
     col->addWidget(buttons);
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
-
-    const auto s = settings();
     const auto pick = [](QComboBox *c, const QString &v) { c->setCurrentIndex(qMax(0, c->findData(v))); };
-    m_kind->setCurrentIndex(s.value("download/audioOnly", false).toBool());
-    pick(m_container, s.value("download/container", u"mp4"_s).toString());
-    pick(m_audio, s.value("download/audio", u"m4a"_s).toString());
-    m_embedSubs->setChecked(s.value("download/embedSubs", true).toBool());
-    m_meta->setChecked(s.value("download/metadata", true).toBool());
-    m_thumb->setChecked(s.value("download/thumbnail", true).toBool());
-    m_thumbFile->setChecked(s.value("download/thumbnailFile", false).toBool());
-    m_sponsor->setChecked(s.value("download/sponsors", false).toBool());
+    m_kind->setCurrentIndex(Settings::Downloads::audioOnly.get());
+    pick(m_container, Settings::Downloads::container.get());
+    pick(m_audio, Settings::Downloads::audioFormat.get());
+    m_embedSubs->setChecked(Settings::Downloads::embedSubtitles.get());
+    m_meta->setChecked(Settings::Downloads::metadata.get());
+    m_thumb->setChecked(Settings::Downloads::thumbnailCover.get());
+    m_thumbFile->setChecked(Settings::Downloads::thumbnailFile.get());
+    m_sponsor->setChecked(Settings::Downloads::removeSponsors.get());
     QString dir = QStandardPaths::writableLocation(QStandardPaths::MoviesLocation);
-    m_folder->setText(s.value("download/folder", dir.isEmpty() ? QDir::homePath() : dir).toString());
+    m_folder->setText(Settings::Downloads::downloadFolder());
     for (auto *c : {m_quality, m_container, m_codec, m_audio})
         connect(c, &QComboBox::currentIndexChanged, this, &DownloadDialog::refresh);
     connect(m_kind, &QTabBar::currentChanged, this, &DownloadDialog::refresh);
@@ -146,7 +139,7 @@ void DownloadDialog::setInfo(const VideoInfo &info, const QString &error)
     m_quality->addItem(tr("Best available"), 0);
     for (int h : info.heights)
         m_quality->addItem(h >= 2160 ? tr("%1p (4K)").arg(h) : u"%1p"_s.arg(h), h);
-    const int want = settings().value("download/height", 1080).toInt();
+    const int want = Settings::Downloads::height.get();
     int at = 0;
     for (int i = 1; i < m_quality->count() && want > 0; ++i)
         if (m_quality->itemData(i).toInt() <= want) {
@@ -225,17 +218,16 @@ void DownloadDialog::ask(const Video &v, QWidget *parent, const VideoInfo *known
         YouTube::info(v.id, d, [d](const VideoInfo &i, const QString &error) { d->setInfo(i, error); });
     connect(d, &QDialog::accepted, d, [d, v] {
         const DownloadOptions o = d->options();
-        auto s = settings();
-        s.setValue("download/audioOnly", o.audioOnly);
-        s.setValue("download/height", o.height);
-        s.setValue("download/container", o.container);
-        s.setValue("download/audio", o.audioFormat);
-        s.setValue("download/embedSubs", o.embedSubtitles);
-        s.setValue("download/metadata", o.metadata);
-        s.setValue("download/thumbnail", o.thumbnail);
-        s.setValue("download/thumbnailFile", o.thumbnailFile);
-        s.setValue("download/sponsors", o.removeSponsors);
-        s.setValue("download/folder", o.folder);
+        Settings::Downloads::audioOnly.set(o.audioOnly);
+        Settings::Downloads::height.set(o.height);
+        Settings::Downloads::container.set(o.container);
+        Settings::Downloads::audioFormat.set(o.audioFormat);
+        Settings::Downloads::embedSubtitles.set(o.embedSubtitles);
+        Settings::Downloads::metadata.set(o.metadata);
+        Settings::Downloads::thumbnailCover.set(o.thumbnail);
+        Settings::Downloads::thumbnailFile.set(o.thumbnailFile);
+        Settings::Downloads::removeSponsors.set(o.removeSponsors);
+        Settings::Downloads::folder.set(o.folder);
         Library::self().download(v, o);
     });
     d->open();

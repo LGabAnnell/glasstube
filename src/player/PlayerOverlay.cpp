@@ -128,7 +128,7 @@ PlayerOverlay::PlayerOverlay(VideoSurface *video)
     connect(m_chapterButton, &QAbstractButton::clicked, this, &PlayerOverlay::chaptersRequested);
     connect(m_auto, &QAbstractButton::clicked, this, [this] {
         setAutoplay(!m_autoplay);
-        QSettings(QSettings::IniFormat, QSettings::UserScope, u"glasstube"_s, u"glasstube"_s).setValue("player/autoplay", m_autoplay);
+        Settings::Player::autoplay.set(m_autoplay);
     });
     connect(m_cc, &QAbstractButton::clicked, this, [this] { m_video->setSubtitles(!m_video->subtitles()); });
     connect(m_gear, &QAbstractButton::clicked, this, &PlayerOverlay::openSettings);
@@ -225,8 +225,8 @@ PlayerOverlay::PlayerOverlay(VideoSurface *video)
     run(m_volumeAnim, m_volumeOpen, true);
     run(m_feedbackAnim, m_feedbackT, false);
     m_feedbackAnim.setEasingCurve(QEasingCurve::Linear);
-    m_showTimed = QSettings(QSettings::IniFormat, QSettings::UserScope, u"glasstube"_s, u"glasstube"_s).value("comments/over", false).toBool();
-    setAutoplay(QSettings(QSettings::IniFormat, QSettings::UserScope, u"glasstube"_s, u"glasstube"_s).value("player/autoplay", true).toBool());
+    m_showTimed = Settings::Player::timedComments.get();
+    setAutoplay(Settings::Player::autoplay.get());
     setModes(false, false);
     setPip(false);
     sync();
@@ -323,7 +323,7 @@ void PlayerOverlay::setTimed(const QList<TimedComment> &list)
 void PlayerOverlay::toggleTimed()
 {
     m_showTimed = !m_showTimed;
-    QSettings(QSettings::IniFormat, QSettings::UserScope, u"glasstube"_s, u"glasstube"_s).setValue("comments/over", m_showTimed);
+    Settings::Player::timedComments.set(m_showTimed);
     feedback(Top, m_showTimed ? tr("Comments over the video") : tr("Comments hidden"));
     update();
 }
@@ -670,8 +670,7 @@ void PlayerOverlay::paintEvent(QPaintEvent *)
 
 int PlayerOverlay::heatHeight() const
 {
-    return m_heat.isEmpty() || m_isPip || height() < 220 || width() < 320 || !appSettings().value("player/heat", true).toBool() ? 0
-                                                                                                                                : qBound(20, height() / 14, 46);
+    return m_heat.isEmpty() || m_isPip || height() < 220 || width() < 320 || !Settings::Player::replayHeat.get() ? 0 : qBound(20, height() / 14, 46);
 }
 
 /// How often each part is replayed, as a soft hill above the bar.
@@ -933,10 +932,10 @@ void PlayerOverlay::openSettings()
         m->addSeparator();
     QAction *heat = m->addAction(tr("Most replayed"));
     heat->setCheckable(true);
-    heat->setChecked(appSettings().value("player/heat", true).toBool());
+    heat->setChecked(Settings::Player::replayHeat.get());
     heat->setEnabled(!m_heat.isEmpty());
     connect(heat, &QAction::toggled, this, [this](bool on) {
-        appSettings().setValue("player/heat", on);
+        Settings::Player::replayHeat.set(on);
         update();
     });
     QMenu *speed = m->addMenu(Glyphs::theme("speedometer"), tr("Playback speed"));
@@ -1020,9 +1019,9 @@ void PlayerOverlay::openSettings()
     ryd->setToolTip(tr("Estimates from Return YouTube Dislike"));
     ryd->setCheckable(true);
     QSettings cfg(QSettings::IniFormat, QSettings::UserScope, u"glasstube"_s, u"glasstube"_s);
-    ryd->setChecked(cfg.value("ryd/enabled", true).toBool());
+    ryd->setChecked(Settings::Player::dislikes.get());
     connect(ryd, &QAction::toggled, this, [this](bool v) {
-        QSettings(QSettings::IniFormat, QSettings::UserScope, u"glasstube"_s, u"glasstube"_s).setValue("ryd/enabled", v);
+        Settings::Player::dislikes.set(v);
         Q_EMIT dislikeSettingChanged();
     });
 

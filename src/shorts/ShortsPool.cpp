@@ -37,17 +37,17 @@ ShortsPool::ShortsPool()
 
 ShortsPool::Source ShortsPool::source()
 {
-    return appSettings().value("shorts/source").toString() == "subscriptions"_L1 ? Subscriptions : Recommended;
+    return Settings::Shorts::source.get() == "subscriptions"_L1 ? Subscriptions : Recommended;
 }
 
 void ShortsPool::setSource(Source s)
 {
-    appSettings().setValue("shorts/source", s == Subscriptions ? u"subscriptions"_s : u"recommended"_s);
+    Settings::Shorts::source.set(s == Subscriptions ? u"subscriptions"_s : u"recommended"_s);
 }
 
 bool ShortsPool::ahead()
 {
-    if (!Engine::live() || !appSettings().value("shorts/ahead", true).toBool())
+    if (!Engine::live() || !Settings::Shorts::ahead.get())
         return false;
     static const bool known = QNetworkInformation::loadBackendByFeatures(QNetworkInformation::Feature::Metered);
     return !known || !QNetworkInformation::instance()->isMetered();

@@ -36,14 +36,14 @@ QString SponsorContrib::server()
 
 QString SponsorContrib::privateId()
 {
-    QString id = appSettings().value("sponsorblock/userID").toString();
+    QString id = Settings::SponsorBlock::userId.get();
     if (id.size() >= 32)
         return id;
     static const char chars[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
     id.clear();
     for (int i = 0; i < 36; ++i)
         id += QLatin1Char(chars[QRandomGenerator::system()->bounded(int(sizeof chars) - 1)]);
-    appSettings().setValue("sponsorblock/userID", id);
+    Settings::SponsorBlock::userId.set(id);
     return id;
 }
 
@@ -52,7 +52,7 @@ bool SponsorContrib::setPrivateId(const QString &id)
     const QString t = id.trimmed();
     if (t.size() < 32 || t.contains(' '_L1))
         return false;
-    appSettings().setValue("sponsorblock/userID", t);
+    Settings::SponsorBlock::userId.set(t);
     return true;
 }
 
@@ -152,7 +152,7 @@ static void post(const QUrl &u, const QByteArray &data, QObject *owner, std::fun
 
 static QSet<QString> mine()
 {
-    const QStringList l = appSettings().value("sponsorblock/mine").toStringList();
+    const QStringList l = Settings::SponsorBlock::submitted.get();
     return {l.begin(), l.end()};
 }
 
@@ -175,7 +175,7 @@ void SponsorContrib::submit(const QString &videoId, double duration, const QList
                  return;
              }
              QList<Segment> made;
-             QStringList keep = appSettings().value("sponsorblock/mine").toStringList();
+             QStringList keep = Settings::SponsorBlock::submitted.get();
              const auto list = QJsonDocument::fromJson(reply).array();
              for (qsizetype i = 0; i < list.size(); ++i) {
                  const QJsonObject o = list[i].toObject();
@@ -184,7 +184,7 @@ void SponsorContrib::submit(const QString &videoId, double duration, const QList
                  made << Segment {o["UUID"_L1].toString(), o["category"_L1].toString(d.category), d.action, t.at(0).toDouble(d.start), t.at(1).toDouble(d.end)};
                  keep << made.last().id;
              }
-             appSettings().setValue("sponsorblock/mine", QStringList(keep.mid(qMax<qsizetype>(0, keep.size() - 2000))));
+             Settings::SponsorBlock::submitted.set(QStringList(keep.mid(qMax<qsizetype>(0, keep.size() - 2000))));
              done(made, {});
          });
 }
@@ -196,7 +196,7 @@ bool SponsorContrib::isMine(const QString &uuid)
 
 int SponsorContrib::myVote(const QString &uuid)
 {
-    return appSettings().value(u"sponsorblock/votes/"_s + uuid, 0).toInt();
+    return Settings::SponsorBlock::votes[uuid].get();
 }
 
 void SponsorContrib::vote(const QString &uuid, Vote v, QObject *owner, std::function<void(const QString &)> done)
@@ -210,9 +210,9 @@ void SponsorContrib::vote(const QString &uuid, Vote v, QObject *owner, std::func
     post(u, {}, owner, [uuid, v, done](int status, const QByteArray &reply) {
         if (status == 200) {
             if (v == Undo)
-                appSettings().remove(u"sponsorblock/votes/"_s + uuid);
+                Settings::SponsorBlock::votes[uuid].reset();
             else
-                appSettings().setValue(u"sponsorblock/votes/"_s + uuid, v == Up ? 1 : -1);
+                Settings::SponsorBlock::votes[uuid].set(v == Up ? 1 : -1);
         }
         done(explain(status, reply));
     });
