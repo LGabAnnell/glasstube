@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "widgets/SmoothScroll.h"
 
 #include <QAbstractScrollArea>
@@ -5,6 +8,7 @@
 #include <QComboBox>
 #include <QScrollBar>
 #include <QWheelEvent>
+
 #include <cmath>
 
 void SmoothScroll::install()

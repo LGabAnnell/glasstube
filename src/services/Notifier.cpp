@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "services/Notifier.h"
 
 #include "app/Desktop.h"
@@ -24,6 +27,7 @@
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QTimer>
+
 #include <memory>
 using namespace Qt::StringLiterals;
 
@@ -72,7 +76,7 @@ bool NotifyOptions::quietAt(const QTime &t) const
 
 std::function<bool(const QStringList &)> Notifier::systemctl = [](const QStringList &args) {
     QProcess p;
-    p.start(u"systemctl"_s, QStringList{u"--user"_s} + args);
+    p.start(u"systemctl"_s, QStringList {u"--user"_s} + args);
     return p.waitForFinished(8000) && p.exitStatus() == QProcess::NormalExit && p.exitCode() == 0;
 };
 
@@ -173,7 +177,7 @@ void Notifier::store()
     QSaveFile f(statePath());
     if (f.open(QIODevice::WriteOnly)) {
         f.setPermissions(QFile::ReadOwner | QFile::WriteOwner);
-        f.write(QJsonDocument(QJsonObject{{u"ready"_s, !m_first}, {u"seen"_s, QJsonArray::fromStringList(m_order)}}).toJson(QJsonDocument::Compact));
+        f.write(QJsonDocument(QJsonObject {{u"ready"_s, !m_first}, {u"seen"_s, QJsonArray::fromStringList(m_order)}}).toJson(QJsonDocument::Compact));
         f.commit();
     }
 }
@@ -224,7 +228,11 @@ void Notifier::check(std::function<void(int, QString)> done)
                     tell(n);
                 told = int(list.size());
                 if (list.size() > 5)
-                    tell({News::Bell, [&] { Video v; v.title = tr("And %1 more from your channels").arg(list.size() - 5); return v; }()});
+                    tell({News::Bell, [&] {
+                              Video v;
+                              v.title = tr("And %1 more from your channels").arg(list.size() - 5);
+                              return v;
+                          }()});
             }
         }
         m_checking = false;
@@ -242,14 +250,17 @@ void Notifier::check(std::function<void(int, QString)> done)
             return;
         }
         const auto take = [this, failed, finish](const QString &name, std::shared_ptr<QList<Video>> to) {
-            Engine::self().groups(u"section"_s, {{u"name"_s, name}}, this, [to](const QList<FeedGroup> &g) {
-                for (const FeedGroup &x : g)
-                    *to += x.items;
-            }, [failed, finish](const QString &error) {
-                if (!error.isEmpty() && error != "Nothing here."_L1)
-                    *failed = error;
-                finish();
-            });
+            Engine::self().groups(
+                u"section"_s, {{u"name"_s, name}}, this,
+                [to](const QList<FeedGroup> &g) {
+                    for (const FeedGroup &x : g)
+                        *to += x.items;
+                },
+                [failed, finish](const QString &error) {
+                    if (!error.isEmpty() && error != "Nothing here."_L1)
+                        *failed = error;
+                    finish();
+                });
         };
         take(u"subscriptions"_s, feed);
         take(u"notifications"_s, bell);
@@ -285,15 +296,17 @@ QList<Notifier::News> Notifier::news(const QList<Video> &feed, const QList<Video
             seen.insert(v.id); // its recording is not another new video
         if (!isNew || (kind != News::Live && kind != News::Premiere && days > 3) || o.muted.contains(v.channel))
             continue;
-        if ((kind == News::NewVideo && o.videos) || (kind == News::Live && o.live) || (kind == News::Premiere && o.premieres) || (kind == News::Short && o.shorts))
-            out << News{kind, v};
+        if ((kind == News::NewVideo && o.videos) || (kind == News::Live && o.live) || (kind == News::Premiere && o.premieres)
+            || (kind == News::Short && o.shorts))
+            out << News {kind, v};
     }
     for (const Video &v : bell) {
         if (v.title.isEmpty() && v.id.isEmpty())
             continue;
         const bool isNew = fresh(u"bell:"_s + (v.id.isEmpty() ? v.title : v.id + v.title));
-        if (isNew && o.bell && !seen.contains(v.id + u"#told"_s) && std::none_of(out.begin(), out.end(), [&](const News &n) { return n.video.id == v.id && !v.id.isEmpty(); }) && !(seen.contains(v.id) && o.videos))
-            out << News{News::Bell, v};
+        if (isNew && o.bell && !seen.contains(v.id + u"#told"_s)
+            && std::none_of(out.begin(), out.end(), [&](const News &n) { return n.video.id == v.id && !v.id.isEmpty(); }) && !(seen.contains(v.id) && o.videos))
+            out << News {News::Bell, v};
     }
     return out;
 }
@@ -303,11 +316,16 @@ QList<Notifier::News> Notifier::news(const QList<Video> &feed, const QList<Video
 QString Notifier::headline(const News &n)
 {
     switch (n.kind) {
-    case News::Live: return tr("%1 is live").arg(n.video.channel);
-    case News::Premiere: return tr("%1 announced a premiere").arg(n.video.channel);
-    case News::Short: return tr("New Short from %1").arg(n.video.channel);
-    case News::NewVideo: return n.video.channel.isEmpty() ? tr("New video") : n.video.channel;
-    case News::Bell: return n.video.channel.isEmpty() ? u"YouTube"_s : n.video.channel;
+    case News::Live:
+        return tr("%1 is live").arg(n.video.channel);
+    case News::Premiere:
+        return tr("%1 announced a premiere").arg(n.video.channel);
+    case News::Short:
+        return tr("New Short from %1").arg(n.video.channel);
+    case News::NewVideo:
+        return n.video.channel.isEmpty() ? tr("New video") : n.video.channel;
+    case News::Bell:
+        return n.video.channel.isEmpty() ? u"YouTube"_s : n.video.channel;
     }
     return {};
 }
@@ -322,13 +340,15 @@ QString Notifier::body(const News &n)
 
 void Notifier::tell(const News &n)
 {
-    const QString url = !n.video.image.isEmpty() && n.video.image.startsWith("https://"_L1) ? n.video.image : YouTube::isReal(n.video.id) ? u"https://i.ytimg.com/vi/%1/mqdefault.jpg"_s.arg(n.video.id) : QString();
+    const QString url = !n.video.image.isEmpty() && n.video.image.startsWith("https://"_L1) ? n.video.image
+        : YouTube::isReal(n.video.id)                                                       ? u"https://i.ytimg.com/vi/%1/mqdefault.jpg"_s.arg(n.video.id)
+                                                                                            : QString();
     if (url.isEmpty()) {
         show(n, {});
         return;
     }
     static auto *net = new QNetworkAccessManager(this);
-    QNetworkRequest q{QUrl(url)};
+    QNetworkRequest q {QUrl(url)};
     q.setTransferTimeout(8000);
     auto *r = net->get(q);
     connect(r, &QNetworkReply::finished, this, [this, r, n] {
@@ -349,13 +369,14 @@ void Notifier::tell(const News &n)
 
 void Notifier::show(const News &n, const QString &picture)
 {
-    QVariantMap hints{{u"desktop-entry"_s, u"glasstube"_s}, {u"category"_s, u"x-gnome.video"_s}};
+    QVariantMap hints {{u"desktop-entry"_s, u"glasstube"_s}, {u"category"_s, u"x-gnome.video"_s}};
     if (!picture.isEmpty())
         hints[u"image-path"_s] = picture;
-    QStringList actions{u"default"_s, tr("Watch")};
+    QStringList actions {u"default"_s, tr("Watch")};
     if (YouTube::isReal(n.video.id))
         actions << u"later"_s << tr("Watch later");
-    auto m = QDBusMessage::createMethodCall(u"org.freedesktop.Notifications"_s, u"/org/freedesktop/Notifications"_s, u"org.freedesktop.Notifications"_s, u"Notify"_s);
+    auto m = QDBusMessage::createMethodCall(u"org.freedesktop.Notifications"_s, u"/org/freedesktop/Notifications"_s, u"org.freedesktop.Notifications"_s,
+                                            u"Notify"_s);
     m << u"GlassTube"_s << 0u << u"multimedia-video-player"_s << headline(n) << body(n) << actions << hints << -1;
     auto *w = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(m), this);
     connect(w, &QDBusPendingCallWatcher::finished, this, [this, v = n.video](QDBusPendingCallWatcher *w) {

@@ -1,15 +1,20 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include "data/Sample.h"
+
 #include <QDateTime>
 #include <QJsonObject>
 #include <QObject>
 
 /// A comment section that was kept.
-struct SavedComments {
+struct SavedComments
+{
     Video video;
     QDateTime saved;
     QList<Comment> list; // in YouTube's order, replies inside
-    bool whole = false;  // nothing was left out
+    bool whole = false; // nothing was left out
     int total() const;
 };
 
@@ -18,13 +23,15 @@ class CommentArchive : public QObject
 {
     Q_OBJECT
 public:
-    struct Options {
-        int from = 1, to = 0;       // which of the top-level comments; to 0: up to the end
+    struct Options
+    {
+        int from = 1, to = 0; // which of the top-level comments; to 0: up to the end
         bool replies = true;
-        int repliesEach = 0;        // 0: all of them
-        QString file;               // also written here, when given
+        int repliesEach = 0; // 0: all of them
+        QString file; // also written here, when given
     };
-    struct Work {
+    struct Work
+    {
         Video video;
         int comments = 0, replies = 0, wanted = 0, waiting = 0;
         bool active = false;
@@ -43,7 +50,7 @@ public:
     /// txt, md, csv or json, by the name of the file. Error, or empty.
     static QString write(const QString &file, const SavedComments &c);
     static QByteArray render(const QString &format, const SavedComments &c);
-    static qint64 number(const QString &likes);  // "1.2K"
+    static qint64 number(const QString &likes); // "1.2K"
     static qint64 ageSeconds(const QString &age); // "3 years ago", roughly
 
 Q_SIGNALS:
@@ -59,7 +66,12 @@ private:
     void nextReplies();
     void replies(int index, const QString &key, int tries = 0);
     void done(const QString &problem);
-    struct Job { Video video; Options options; QString key; };
+    struct Job
+    {
+        Video video;
+        Options options;
+        QString key;
+    };
     QList<Job> m_jobs;
     SavedComments m_now;
     QList<int> m_needReplies; // of the page that just came

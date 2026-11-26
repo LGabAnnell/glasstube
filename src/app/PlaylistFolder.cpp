@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "app/PlaylistFolder.h"
 
 #include "app/TabPage.h"
@@ -192,7 +195,7 @@ QString PlaylistFolder::lengthText() const
     if (total <= 0)
         return {};
     const bool all = m_end || !m_local.isEmpty();
-    QStringList l{all ? tr("%1 in all").arg(Sample::length(double(total))) : tr("%1 so far").arg(Sample::length(double(total)))};
+    QStringList l {all ? tr("%1 in all").arg(Sample::length(double(total))) : tr("%1 so far").arg(Sample::length(double(total)))};
     if (left < total - 60 && left > 0)
         l << tr("%1 left to watch").arg(Sample::length(left));
     if (unknown > 0 && all)
@@ -312,11 +315,12 @@ void PlaylistFolder::load()
             return;
         }
         if (m_list.title.isEmpty() && !m_list.listId.isEmpty()) // opened from a link: its name is with its first video
-            Engine::self().call(u"metadata"_s, {{u"videoId"_s, m_model->videos().first().id}, {u"playlistId"_s, m_list.listId}}, this, [this](const QJsonObject &o, const QString &) {
-                m_list.title = o["playlist"_L1].toObject()["title"_L1].toString();
-                m_view->setProperty("listTitle", title());
-                header();
-            });
+            Engine::self().call(u"metadata"_s, {{u"videoId"_s, m_model->videos().first().id}, {u"playlistId"_s, m_list.listId}}, this,
+                                [this](const QJsonObject &o, const QString &) {
+                                    m_list.title = o["playlist"_L1].toObject()["title"_L1].toString();
+                                    m_view->setProperty("listTitle", title());
+                                    header();
+                                });
         m_end = m_tail.isEmpty();
         header();
         if (!m_whenAll.empty() || m_view->verticalScrollBar()->maximum() < 600)
@@ -366,21 +370,24 @@ void PlaylistFolder::more()
     m_busyNow = true;
     m_busy->show();
     const int before = m_model->rowCount();
-    Engine::self().groups(u"more"_s, {{u"group"_s, std::exchange(m_tail, QString())}}, this, [this](const QList<FeedGroup> &groups) {
-        for (const FeedGroup &g : groups) {
-            add(g.items);
-            m_tail = g.more ? g.handle : QString();
-        }
-    }, [this, before](const QString &) {
-        m_busyNow = false;
-        m_busy->hide();
-        if (m_model->rowCount() == before)
-            m_tail.clear();
-        m_end = m_tail.isEmpty();
-        header();
-        if (!m_whenAll.empty())
-            more();
-    });
+    Engine::self().groups(
+        u"more"_s, {{u"group"_s, std::exchange(m_tail, QString())}}, this,
+        [this](const QList<FeedGroup> &groups) {
+            for (const FeedGroup &g : groups) {
+                add(g.items);
+                m_tail = g.more ? g.handle : QString();
+            }
+        },
+        [this, before](const QString &) {
+            m_busyNow = false;
+            m_busy->hide();
+            if (m_model->rowCount() == before)
+                m_tail.clear();
+            m_end = m_tail.isEmpty();
+            header();
+            if (!m_whenAll.empty())
+                more();
+        });
 }
 
 void PlaylistFolder::loadAll(std::function<void()> done)
@@ -420,7 +427,7 @@ void PlaylistFolder::play(const Video &v, bool newTab)
     Video x = v;
     if (!m_list.listId.isEmpty() && m_local.isEmpty()) {
         x.listId = m_list.listId;
-        lib.playList(title(), m_list.listId, FeedGroup{m_tail, title(), {}, !m_tail.isEmpty(), all}, v.id, true); // the rest follows as it plays
+        lib.playList(title(), m_list.listId, FeedGroup {m_tail, title(), {}, !m_tail.isEmpty(), all}, v.id, true); // the rest follows as it plays
     } else {
         lib.playAll(all, false);
         for (int i = 0; i < all.size(); ++i)
@@ -467,13 +474,16 @@ void PlaylistFolder::menu()
     auto *m = new QMenu(this);
     m->setAttribute(Qt::WA_DeleteOnClose);
     const auto save = m->addMenu(Glyphs::theme("folder"), tr("Save transcripts to"));
-    TranscriptMenu::groups(save, this, [this](const QString &group) {
-        loadAll([this, group] {
-            QList<Video> all = playable();
-            all.removeIf([](const Video &v) { return v.live || v.upcoming; });
-            TranscriptMenu::start(all, group);
-        });
-    }, title());
+    TranscriptMenu::groups(
+        save, this,
+        [this](const QString &group) {
+            loadAll([this, group] {
+                QList<Video> all = playable();
+                all.removeIf([](const Video &v) { return v.live || v.upcoming; });
+                TranscriptMenu::start(all, group);
+            });
+        },
+        title());
     if (m_local.isEmpty() && !m_list.listId.isEmpty()) {
         connect(m->addAction(Glyphs::theme("bookmark-new"), tr("Keep as a playlist here")), &QAction::triggered, this, [this] {
             loadAll([this] {
@@ -484,12 +494,10 @@ void PlaylistFolder::menu()
                 Q_EMIT Library::self().notice(tr("“%1” is in your playlists").arg(title()), {});
             });
         });
-        connect(m->addAction(Glyphs::theme("edit-copy"), tr("Copy link")), &QAction::triggered, this, [this] {
-            QGuiApplication::clipboard()->setText(u"https://www.youtube.com/playlist?list="_s + m_list.listId);
-        });
-        connect(m->addAction(Glyphs::theme("view-fullscreen"), tr("Open as a page")), &QAction::triggered, this, [this] {
-            m_host->goSection(u"Channel:VL%1|%2"_s.arg(m_list.listId, title()));
-        });
+        connect(m->addAction(Glyphs::theme("edit-copy"), tr("Copy link")), &QAction::triggered, this,
+                [this] { QGuiApplication::clipboard()->setText(u"https://www.youtube.com/playlist?list="_s + m_list.listId); });
+        connect(m->addAction(Glyphs::theme("view-fullscreen"), tr("Open as a page")), &QAction::triggered, this,
+                [this] { m_host->goSection(u"Channel:VL%1|%2"_s.arg(m_list.listId, title())); });
     }
     if (!m_local.isEmpty())
         connect(m->addAction(Glyphs::theme("edit-delete"), tr("Delete playlist")), &QAction::triggered, this, [this] {

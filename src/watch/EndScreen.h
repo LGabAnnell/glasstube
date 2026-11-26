@@ -1,5 +1,9 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include "data/Sample.h"
+
 #include <QMouseEvent>
 #include <QWidget>
 
@@ -28,7 +32,11 @@ protected:
     bool eventFilter(QObject *o, QEvent *e) override;
 
 private:
-    struct Spot { QRectF r; int what; }; // ≥0 card, -1 play now, -2 cancel, -3 replay
+    struct Spot
+    {
+        QRectF r;
+        int what;
+    }; // ≥0 card, -1 play now, -2 cancel, -3 replay
     void arrange();
     QList<Video> m_list;
     QList<Spot> m_spots;

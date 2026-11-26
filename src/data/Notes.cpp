@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "data/Notes.h"
 
 #include "services/YouTube.h"
@@ -16,6 +19,7 @@
 #include <QStandardPaths>
 #include <QTimer>
 #include <QUuid>
+
 #include <algorithm>
 using namespace Qt::StringLiterals;
 
@@ -74,13 +78,23 @@ void Notes::save()
     m_save->stop();
     QJsonArray a;
     for (const Note &n : std::as_const(m_all))
-        a << QJsonObject{{u"id"_s, n.id}, {u"time"_s, n.time}, {u"text"_s, n.text}, {u"tags"_s, QJsonArray::fromStringList(n.tags)}, {u"color"_s, n.color},
-                         {u"made"_s, n.made}, {u"changed"_s, n.changed},
-                         {u"video"_s, QJsonObject{{u"id"_s, n.video.id}, {u"title"_s, n.video.title}, {u"channel"_s, n.video.channel}, {u"channelId"_s, n.video.channelId}, {u"seconds"_s, n.video.seconds}}}};
+        a << QJsonObject {{u"id"_s, n.id},
+                          {u"time"_s, n.time},
+                          {u"text"_s, n.text},
+                          {u"tags"_s, QJsonArray::fromStringList(n.tags)},
+                          {u"color"_s, n.color},
+                          {u"made"_s, n.made},
+                          {u"changed"_s, n.changed},
+                          {u"video"_s,
+                           QJsonObject {{u"id"_s, n.video.id},
+                                        {u"title"_s, n.video.title},
+                                        {u"channel"_s, n.video.channel},
+                                        {u"channelId"_s, n.video.channelId},
+                                        {u"seconds"_s, n.video.seconds}}}};
     QDir().mkpath(QFileInfo(storePath()).path());
     QSaveFile f(storePath());
     if (f.open(QIODevice::WriteOnly)) {
-        f.write(QJsonDocument(QJsonObject{{u"version"_s, 1}, {u"notes"_s, a}}).toJson(QJsonDocument::Compact));
+        f.write(QJsonDocument(QJsonObject {{u"version"_s, 1}, {u"notes"_s, a}}).toJson(QJsonDocument::Compact));
         f.commit();
     }
 }
@@ -191,7 +205,8 @@ int Notes::colors()
 QColor Notes::color(int i)
 {
     // Chosen by the user to tell notes apart; legible as marks on any picture and in either theme.
-    static const QColor c[] = {QColor(0xf2c230), QColor(0xf08a3c), QColor(0xe5484d), QColor(0xe25fa8), QColor(0x9b6cf0), QColor(0x4a8ff0), QColor(0x2bb5a8), QColor(0x5cc05a)};
+    static const QColor c[]
+        = {QColor(0xf2c230), QColor(0xf08a3c), QColor(0xe5484d), QColor(0xe25fa8), QColor(0x9b6cf0), QColor(0x4a8ff0), QColor(0x2bb5a8), QColor(0x5cc05a)};
     return c[qBound(0, i, colors() - 1)];
 }
 
@@ -255,7 +270,7 @@ QString Notes::markdown(const QList<Note> &notes)
             const QString link = YouTube::isReal(v.id) ? u"[%1](https://www.youtube.com/watch?v=%2&t=%3s)"_s.arg(when, v.id).arg(int(n.time)) : when;
             QString text = n.text.trimmed();
             text.replace('\n'_L1, u"\n  "_s);
-            s += u"- **%1** · %2 — %3"_s.arg(link, colorName(n.color), text);
+            s += u"- **%1** · %2: %3"_s.arg(link, colorName(n.color), text);
             if (!n.tags.isEmpty())
                 s += u" `#"_s + n.tags.join(u"` `#"_s) + u"`"_s;
             s += '\n'_L1;
@@ -270,12 +285,12 @@ QString Notes::plain(const QList<Note> &notes)
     QString s;
     for (const auto &g : byVideo(notes)) {
         const Video &v = g.first().video;
-        s += (v.title.isEmpty() ? v.id : v.title) + (v.channel.isEmpty() ? QString() : u" — "_s + v.channel) + '\n'_L1;
+        s += (v.title.isEmpty() ? v.id : v.title) + (v.channel.isEmpty() ? QString() : u" · "_s + v.channel) + '\n'_L1;
         if (YouTube::isReal(v.id))
             s += YouTube::url(v.id) + '\n'_L1;
         for (const Note &n : g)
             s += u"  %1  [%2]%3  %4\n"_s.arg(Sample::duration(n.time), colorName(n.color), n.tags.isEmpty() ? QString() : u" #"_s + n.tags.join(u" #"_s),
-                                            QString(n.text.trimmed()).replace('\n'_L1, u"\n        "_s));
+                                             QString(n.text.trimmed()).replace('\n'_L1, u"\n        "_s));
         s += '\n'_L1;
     }
     return s;

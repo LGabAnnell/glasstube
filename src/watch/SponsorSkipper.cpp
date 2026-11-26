@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "watch/SponsorSkipper.h"
 
 #include "watch/PlayerOverlay.h"
@@ -19,8 +22,10 @@ void SponsorSkipper::setVideo(const QString &id)
     if (!SponsorBlock::enabled())
         return;
     if (!YouTube::isReal(id)) {
-        setSegments({{u"a"_s, u"sponsor"_s, u"skip"_s, 26, 36}, {u"b"_s, u"interaction"_s, u"skip"_s, 60, 66},
-                     {u"c"_s, u"poi_highlight"_s, u"poi"_s, 78, 78}, {u"d"_s, u"outro"_s, u"skip"_s, 112, 119}});
+        setSegments({{u"a"_s, u"sponsor"_s, u"skip"_s, 26, 36},
+                     {u"b"_s, u"interaction"_s, u"skip"_s, 60, 66},
+                     {u"c"_s, u"poi_highlight"_s, u"poi"_s, 78, 78},
+                     {u"d"_s, u"outro"_s, u"skip"_s, 112, 119}});
         return;
     }
     YouTube::segments(id, this, [this, id](const QList<Segment> &s) {

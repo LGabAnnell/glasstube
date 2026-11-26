@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "widgets/ChannelHeader.h"
 
 #include "app/PictureFolder.h"
@@ -87,7 +90,7 @@ void ChannelHeader::fitHeight()
 
 bool ChannelHeader::eventFilter(QObject *o, QEvent *e)
 {
-    if (o == parentWidget() && e->type() == QEvent::Resize)  {
+    if (o == parentWidget() && e->type() == QEvent::Resize) {
         fitHeight();
         arrange();
     }
@@ -177,7 +180,8 @@ void ChannelHeader::arrange()
         m_buttons->setGeometry(12, bottom + 6, qMin(b.width(), width() - 20), b.height());
         setFixedHeight(bottom + 6 + b.height() + 6);
     } else {
-        m_buttons->setGeometry(width() - 10 - b.width(), banner + qRound(8 * open) + 4 + qMax(0, (qMin(d, y - banner) - b.height()) / 2), b.width(), b.height());
+        m_buttons->setGeometry(width() - 10 - b.width(), banner + qRound(8 * open) + 4 + qMax(0, (qMin(d, y - banner) - b.height()) / 2), b.width(),
+                               b.height());
         setFixedHeight(bottom + 6);
     }
 }
@@ -253,6 +257,7 @@ void ChannelHeader::paintEvent(QPaintEvent *)
         p.drawEllipse(v);
         p.setPen(QPen(palette().color(QPalette::Window), qMax(1.4, s / 9.0), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         p.setBrush(Qt::NoBrush);
-        p.drawPolyline(QPolygonF{v.topLeft() + QPointF(s * 0.28, s * 0.52), v.topLeft() + QPointF(s * 0.44, s * 0.68), v.topLeft() + QPointF(s * 0.73, s * 0.34)});
+        p.drawPolyline(
+            QPolygonF {v.topLeft() + QPointF(s * 0.28, s * 0.52), v.topLeft() + QPointF(s * 0.44, s * 0.68), v.topLeft() + QPointF(s * 0.73, s * 0.34)});
     }
 }

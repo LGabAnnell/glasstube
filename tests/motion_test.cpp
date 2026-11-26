@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 // Motion and timed comments, measured.
 #include "app/MainWindow.h"
 #include "app/TabPage.h"
@@ -20,6 +23,7 @@
 #include <QTest>
 #include <QToolButton>
 #include <QWheelEvent>
+
 #include <clocale>
 using namespace Qt::StringLiterals;
 
@@ -28,7 +32,11 @@ class MotionTest : public QObject
     Q_OBJECT
     MainWindow *w = nullptr;
     QString shots = qEnvironmentVariable("GLASSTUBE_SHOTS");
-    void shot(const QString &n) { if (!shots.isEmpty()) w->grab().save(shots + u"/m_"_s + n + u".png"_s); }
+    void shot(const QString &n)
+    {
+        if (!shots.isEmpty())
+            w->grab().save(shots + u"/m_"_s + n + u".png"_s);
+    }
     VideoView *cards()
     {
         for (auto *v : w->page()->currentWidget()->findChildren<VideoView *>())

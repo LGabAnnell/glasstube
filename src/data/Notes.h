@@ -1,10 +1,15 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include "data/Sample.h"
+
 #include <QColor>
 #include <QObject>
 
 /// Something one wrote about a moment of a video.
-struct Note {
+struct Note
+{
     QString id;
     Video video;
     double time = 0;

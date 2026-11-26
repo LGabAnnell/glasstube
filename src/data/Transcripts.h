@@ -1,11 +1,16 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include "services/YouTube.h"
+
 #include <QDateTime>
 #include <QObject>
 #include <QRegularExpression>
 
 /// A transcript that was kept.
-struct SavedTranscript {
+struct SavedTranscript
+{
     Video video;
     QString language, languageName, note;
     QStringList tags;
@@ -15,7 +20,8 @@ struct SavedTranscript {
 };
 
 /// Transcripts kept together, in an order of their own (a playlist's, for example).
-struct TranscriptGroup {
+struct TranscriptGroup
+{
     QString id, name;
     QStringList keys;
 };
@@ -34,14 +40,22 @@ public:
     void setNote(const QString &key, const QString &note);
     void setTags(const QString &key, const QStringList &tags);
     /// Where all words of `text` occur: transcript and line. Empty text matches everything (line -1).
-    struct Hit { QString key; int line; };
+    struct Hit
+    {
+        QString key;
+        int line;
+    };
     QList<Hit> search(const QString &text) const;
     /// Gets and keeps the transcripts of videos that need not be open, one after the other.
     void fetch(const QList<Video> &videos, const QString &language = {}, const QString &group = {});
     /// Every video in the links of a text, playlists included. Returns how many links there were.
     int fetchLinks(const QString &text, const QString &language = {}, const QString &group = {});
     void stopFetching();
-    struct Work { int left = 0, done = 0, failed = 0; QString title; };
+    struct Work
+    {
+        int left = 0, done = 0, failed = 0;
+        QString title;
+    };
     Work work() const;
     bool fetching(const QString &video) const;
     QString anyKey(const QString &video) const; // of a kept transcript; empty if none
@@ -74,7 +88,12 @@ private:
     void readGroups();
     void writeGroups();
     QList<TranscriptGroup> m_groups;
-    struct Job { Video video; QString language, group; int tries = 0; };
+    struct Job
+    {
+        Video video;
+        QString language, group;
+        int tries = 0;
+    };
     void next();
     void finish(int ticket, const QString &error);
     void again(int ticket, const QString &error);

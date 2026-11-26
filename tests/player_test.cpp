@@ -1,53 +1,56 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 // Runs in a real (nested) compositor: needs OpenGL and GLASSTUBE_CLIP.
 #include "app/MainWindow.h"
 #include "app/TabPage.h"
 #include "data/Library.h"
+#include "data/Settings.h"
 #include "services/Engine.h"
+#include "services/Screenshot.h"
+#include "theme/Spring.h"
 #include "watch/CommentsPanel.h"
+#include "watch/PicturePanel.h"
+#include "watch/PlayerOverlay.h"
+#include "watch/SeekBar.h"
 #include "watch/SponsorSkipper.h"
 #include "watch/TranscriptPanel.h"
-#include "watch/PlayerOverlay.h"
-#include "services/Screenshot.h"
-#include "watch/PicturePanel.h"
-#include "watch/SeekBar.h"
 #include "watch/VideoSurface.h"
 #include "watch/WatchPage.h"
 #include "widgets/RichText.h"
 #include "widgets/TabStrip.h"
 
+#include <QAbstractScrollArea>
+#include <QAbstractTextDocumentLayout>
 #include <QApplication>
 #include <QDBusConnection>
 #include <QDBusInterface>
 #include <QDBusReply>
 #include <QDir>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
-#include <QRandomGenerator>
-#include <QTemporaryFile>
-#include <QFileInfo>
 #include <QLineEdit>
-#include <QAbstractScrollArea>
-#include <QSettings>
-#include <QSlider>
-#include <QRegularExpression>
-#include <cmath>
-#include <QTabWidget>
-#include "data/Settings.h"
-#include "theme/Spring.h"
 #include <QListWidget>
 #include <QProcess>
 #include <QPushButton>
-#include <QTemporaryDir>
-#include <QToolButton>
+#include <QRandomGenerator>
+#include <QRegularExpression>
+#include <QSettings>
 #include <QSignalSpy>
+#include <QSlider>
 #include <QTabWidget>
-#include <QAbstractTextDocumentLayout>
+#include <QTemporaryDir>
+#include <QTemporaryFile>
 #include <QTest>
 #include <QTextBlock>
 #include <QTextCursor>
 #include <QTextDocument>
+#include <QToolButton>
 #include <QWindow>
+
 #include <clocale>
+#include <cmath>
 using namespace Qt::StringLiterals;
 
 class Reporter : public QObject
@@ -68,8 +71,11 @@ class PlayerTest : public QObject
     void key(Qt::Key k, Qt::KeyboardModifiers m = {}) { QTest::keyClick(w->focusWidget() ? w->focusWidget() : w, k, m); }
 
 private Q_SLOTS:
-    void initTestCase() {
-        appSettings().remove("player/theaterShare"); std::setlocale(LC_NUMERIC, "C"); }
+    void initTestCase()
+    {
+        appSettings().remove("player/theaterShare");
+        std::setlocale(LC_NUMERIC, "C");
+    }
     void init()
     {
         w = new MainWindow(qEnvironmentVariable("GLASSTUBE_CLIP"), true);
@@ -91,7 +97,8 @@ private Q_SLOTS:
         m.resize(900, 600);
         m.show();
         QVERIFY(QTest::qWaitForWindowActive(&m));
-        struct Watch : QObject {
+        struct Watch : QObject
+        {
             QStringList seen;
             bool eventFilter(QObject *, QEvent *e) override
             {
@@ -232,8 +239,11 @@ private Q_SLOTS:
         QTemporaryFile f(QDir::tempPath() + u"/gtXXXXXX.js"_s);
         if (!f.open())
             return {};
-        f.write(u"workspace.windowList().forEach(w => { if (w.pid === %1 && w.caption === %2) { const g = w.frameGeometry; callDBus('glasstube.test', '/r', '', 'report', [g.x, g.y, g.width, g.height].map(Math.round).join(' ')); } });"_s
-                    .arg(QCoreApplication::applicationPid()).arg(QString::fromUtf8(QJsonDocument(QJsonArray{of->windowTitle()}).toJson(QJsonDocument::Compact)) + u"[0]"_s).toUtf8());
+        f.write(
+            u"workspace.windowList().forEach(w => { if (w.pid === %1 && w.caption === %2) { const g = w.frameGeometry; callDBus('glasstube.test', '/r', '', 'report', [g.x, g.y, g.width, g.height].map(Math.round).join(' ')); } });"_s
+                .arg(QCoreApplication::applicationPid())
+                .arg(QString::fromUtf8(QJsonDocument(QJsonArray {of->windowTitle()}).toJson(QJsonDocument::Compact)) + u"[0]"_s)
+                .toUtf8());
         f.close();
         QDBusInterface s(u"org.kde.KWin"_s, u"/Scripting"_s, u"org.kde.kwin.Scripting"_s);
         const QString name = u"gt%1"_s.arg(QRandomGenerator::global()->generate());
@@ -275,7 +285,10 @@ private Q_SLOTS:
         };
         const auto f = [this] { key(Qt::Key_F); };
         const auto esc = [this] { key(Qt::Key_Escape); };
-        const auto dbl = [this] { auto *o = w->watch()->overlay(); QTest::mouseDClick(o, Qt::LeftButton, {}, o->rect().center()); };
+        const auto dbl = [this] {
+            auto *o = w->watch()->overlay();
+            QTest::mouseDClick(o, Qt::LeftButton, {}, o->rect().center());
+        };
         kwin(u"w.frameGeometry = { x: 137, y: 91, width: 1010, height: 703 };"_s);
         round("F, Esc", f, esc);
         round("double-click", dbl, dbl);
@@ -522,7 +535,12 @@ private Q_SLOTS:
         c->composer()->begin(u"First!"_s);
         QTest::keyClick(c->composer()->edit(), Qt::Key_Return, Qt::ControlModifier);
         QCOMPARE(c->items().size(), before + 1);
-        auto find = [&](auto pred) { for (auto *i : c->items()) if (pred(i)) return i; return (CommentItem *)nullptr; };
+        auto find = [&](auto pred) {
+            for (auto *i : c->items())
+                if (pred(i))
+                    return i;
+            return (CommentItem *)nullptr;
+        };
         auto *item = find([](CommentItem *i) { return i->repliesToggle()->isVisibleTo(i); });
         QVERIFY(item);
         const int n = item->repliesToggle()->text().section(' '_L1, 0, 0).toInt();
@@ -619,14 +637,16 @@ private Q_SLOTS:
         QVERIFY(shown > 0 && shown < 24);
         Q_EMIT t->list()->itemClicked(t->list()->item(20));
         QTRY_VERIFY(qAbs(v()->position() - 100) < 1);
-        const QList<Cue> c = YouTube::parseVtt(u"WEBVTT\n\n00:01.000 --> 00:02.500 align:start\nHello <c>there</c>\n\n00:02.500 --> 00:04.000\nHello there\nfriend &amp; co\n"_s);
+        const QList<Cue> c = YouTube::parseVtt(
+            u"WEBVTT\n\n00:01.000 --> 00:02.500 align:start\nHello <c>there</c>\n\n00:02.500 --> 00:04.000\nHello there\nfriend &amp; co\n"_s);
         QCOMPARE(c.size(), 2);
         QCOMPARE(c[1].text, u"friend & co"_s);
         QCOMPARE(YouTube::render(c, YouTube::Srt).split('\n'_L1)[1], u"00:00:01,000 --> 00:00:02,500"_s);
     }
     void sections()
     {
-        for (const char *s : {"Home", "Subscriptions", "Shorts", "Explore", "Channels", "Playlists", "Playlist:Focus music", "History", "Queue", "Downloads", "Search:lathe", "Channel:Field Notes"}) {
+        for (const char *s : {"Home", "Subscriptions", "Shorts", "Explore", "Channels", "Playlists", "Playlist:Focus music", "History", "Queue", "Downloads",
+                              "Search:lathe", "Channel:Field Notes"}) {
             w->page()->goSection(QString::fromLatin1(s));
             QTest::qWait(60);
             QCOMPARE(w->page()->place().section, QString::fromLatin1(s));
@@ -644,7 +664,11 @@ private Q_SLOTS:
         v()->seek(50);
         QTest::qWait(900);
         w->watch()->overlay()->hide();
-        const auto at = [this] { QTest::qWait(400); const QImage i = v()->grabFramebuffer(); return i.pixelColor(i.width() / 8, i.height() / 4); };
+        const auto at = [this] {
+            QTest::qWait(400);
+            const QImage i = v()->grabFramebuffer();
+            return i.pixelColor(i.width() / 8, i.height() / 4);
+        };
         v()->setCornerRadius(0);
         const QColor plain = at();
         v()->setSubtitles(true);
@@ -682,7 +706,7 @@ private Q_SLOTS:
         t.show();
         QVERIFY(QTest::qWaitForWindowExposed(&t));
         QVERIFY(!t.text().contains(u"<b>bold"_s)); // markup is shown, not obeyed
-        QCOMPARE(RichText::times(t.plain(), 120), QList<double>{78});
+        QCOMPARE(RichText::times(t.plain(), 120), QList<double> {78});
         double sought = -1;
         QList<QPair<Link, bool>> opened;
         connect(&t, &RichText::seek, this, [&](double s) { sought = s; });
@@ -829,7 +853,11 @@ private Q_SLOTS:
         QCOMPARE(QDir(dir.path()).entryList(QDir::Files).size(), files.size()); // and nothing is left over
         if (const QString keep = qEnvironmentVariable("GLASSTUBE_SHOTS"); !keep.isEmpty()) {
             QProcess pr;
-            pr.start(u"sh"_s, {u"-c"_s, u"for f in \"$1\"/*; do echo \"$(basename \"$f\")\"; ffprobe -v error -show_entries stream=codec_name,codec_type,height -of csv=p=0 \"$f\" | tr '\\n' ' '; echo; done"_s, u"sh"_s, dir.path()});
+            pr.start(
+                u"sh"_s,
+                {u"-c"_s,
+                 u"for f in \"$1\"/*; do echo \"$(basename \"$f\")\"; ffprobe -v error -show_entries stream=codec_name,codec_type,height -of csv=p=0 \"$f\" | tr '\\n' ' '; echo; done"_s,
+                 u"sh"_s, dir.path()});
             pr.waitForFinished();
             qInfo().noquote() << pr.readAllStandardOutput();
         }

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "services/ShortsPool.h"
 
 #include "data/Library.h"
@@ -14,6 +17,7 @@
 #include <QNetworkReply>
 #include <QPointer>
 #include <QXmlStreamReader>
+
 #include <algorithm>
 #include <memory>
 using namespace Qt::StringLiterals;
@@ -80,21 +84,24 @@ void ShortsPool::warm()
     QJsonObject p;
     if (!m_token.isEmpty())
         p[u"token"_s] = m_token;
-    Engine::self().call(u"shortsFeed"_s, p, this, [this](const QJsonObject &o, const QString &error) {
-        m_asking = false;
-        if (error.isEmpty())
-            m_token = o["next"_L1].toString();
-        prepare();
-    }, [this](const QJsonValue &part) {
-        QList<Video> list;
-        for (const auto &x : part.toArray()) {
-            Video v = Engine::parseVideo(x.toObject());
-            v.kind = Video::Video_;
-            v.shorts = true;
-            list << v;
-        }
-        offer(list, false);
-    });
+    Engine::self().call(
+        u"shortsFeed"_s, p, this,
+        [this](const QJsonObject &o, const QString &error) {
+            m_asking = false;
+            if (error.isEmpty())
+                m_token = o["next"_L1].toString();
+            prepare();
+        },
+        [this](const QJsonValue &part) {
+            QList<Video> list;
+            for (const auto &x : part.toArray()) {
+                Video v = Engine::parseVideo(x.toObject());
+                v.kind = Video::Video_;
+                v.shorts = true;
+                list << v;
+            }
+            offer(list, false);
+        });
 }
 
 void ShortsPool::offer(const QList<Video> &list, bool personal)
@@ -248,7 +255,8 @@ void ShortsPool::subscriptions(int from, QObject *owner, std::function<void(QLis
             return;
         }
         const int next = from + batch < m_channels.size() ? from + batch : -1;
-        struct Work {
+        struct Work
+        {
             QList<QPair<QDateTime, Video>> found;
             int left = 0, arrived = 0;
             bool sent = false;

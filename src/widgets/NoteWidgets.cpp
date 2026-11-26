@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "widgets/NoteWidgets.h"
 
 #include "data/Library.h"
@@ -323,9 +326,8 @@ void NoteRow::menu(const QPoint &global)
             Notes::self().change(n);
         });
     }
-    connect(m->addAction(Glyphs::theme("edit-copy"), tr("Copy")), &QAction::triggered, this, [this] {
-        QGuiApplication::clipboard()->setText(u"%1  %2"_s.arg(Sample::duration(m_note.time), m_note.text));
-    });
+    connect(m->addAction(Glyphs::theme("edit-copy"), tr("Copy")), &QAction::triggered, this,
+            [this] { QGuiApplication::clipboard()->setText(u"%1  %2"_s.arg(Sample::duration(m_note.time), m_note.text)); });
     m->addSeparator();
     connect(m->addAction(Glyphs::theme("edit-delete"), tr("Delete")), &QAction::triggered, this, [n = m_note] { removeNote(n); });
     m->popup(global);

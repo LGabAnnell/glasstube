@@ -1,6 +1,10 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include <QObject>
 #include <QPointer>
+
 #include <functional>
 #include <vector>
 
@@ -10,9 +14,18 @@ class Spring
 {
 public:
     explicit Spring(double v = 0, double stiffness = 260, double damping = 26)
-        : value(v), target(v), k(stiffness), c(damping) {}
+        : value(v)
+        , target(v)
+        , k(stiffness)
+        , c(damping)
+    {
+    }
     double value, target, velocity = 0, k, c;
-    void snap(double v) { value = target = v; velocity = 0; }
+    void snap(double v)
+    {
+        value = target = v;
+        velocity = 0;
+    }
     bool done(double eps = 0.001) const { return qAbs(target - value) < eps && qAbs(velocity) < eps * 20; }
     /// Returns true while it still moves.
     bool step(double dt)
@@ -45,7 +58,8 @@ public:
 private:
     FrameClock();
     void fire();
-    struct Entry {
+    struct Entry
+    {
         QPointer<QObject> owner;
         std::function<bool(double)> tick;
     };

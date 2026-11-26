@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 // Every page and dialog at every size: nothing clipped, overlapping, cut off or unreachable.
 #include "app/MainWindow.h"
 #include "app/Shell.h"
@@ -20,6 +23,7 @@
 #include <QTabBar>
 #include <QTest>
 #include <QToolBar>
+
 #include <clocale>
 using namespace Qt::StringLiterals;
 
@@ -76,7 +80,8 @@ class LayoutTest : public QObject
                 if (!Qt::mightBeRichText(l->text()) && need > l->width() + 2 && !l->text().endsWith(u"…"_s))
                     out << u"cut off: %1 needs %2, has %3"_s.arg(describe(l)).arg(need).arg(l->width());
             }
-            if (auto *s = qobject_cast<QAbstractScrollArea *>(x); s && s->horizontalScrollBar()->maximum() > 4 && s->horizontalScrollBarPolicy() != Qt::ScrollBarAlwaysOff)
+            if (auto *s = qobject_cast<QAbstractScrollArea *>(x);
+                s && s->horizontalScrollBar()->maximum() > 4 && s->horizontalScrollBarPolicy() != Qt::ScrollBarAlwaysOff)
                 out << u"scrolls sideways: "_s + describe(x);
             bool passing = false; // Shorts before and after the one shown wait outside on purpose
             for (QWidget *p = x; p && p != top; p = p->parentWidget())
@@ -135,7 +140,8 @@ private Q_SLOTS:
         w->resize(W, H);
         QTRY_COMPARE_WITH_TIMEOUT(w->size(), QSize(W, H), 3000);
         QTRY_VERIFY(!FrameClock::self().running(w->findChild<Shell *>())); // the sidebar has settled
-        for (const char *s : {"Home", "Subscriptions", "Shorts", "Transcripts", "Comments", "Settings", "Explore", "Channels", "Playlists", "Playlist:Workshop ideas", "History", "Queue", "Downloads", "Search:lathe", "Channel:Field Notes"}) {
+        for (const char *s : {"Home", "Subscriptions", "Shorts", "Transcripts", "Comments", "Settings", "Explore", "Channels", "Playlists",
+                              "Playlist:Workshop ideas", "History", "Queue", "Downloads", "Search:lathe", "Channel:Field Notes"}) {
             w->page()->goSection(QString::fromLatin1(s));
             QTest::qWait(W == 360 || W == 1920 ? 60 : 25);
             check(QString::fromLatin1(s), w);

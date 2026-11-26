@@ -1,13 +1,18 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include "services/Storyboard.h"
 #include "services/YouTube.h"
 #include "watch/Captions.h"
 #include "watch/CommentsPanel.h"
+
 #include <QAbstractButton>
-#include <QPainterPath>
 #include <QElapsedTimer>
+#include <QPainterPath>
 #include <QTimer>
 #include <QVariantAnimation>
+
 #include <functional>
 
 class QMenu;
@@ -39,7 +44,11 @@ class OverlaySlider : public QWidget
     Q_OBJECT
 public:
     OverlaySlider(const qreal *fade, QWidget *parent);
-    void setValue(int v) { m_value = v; update(); }
+    void setValue(int v)
+    {
+        m_value = v;
+        update();
+    }
 Q_SIGNALS:
     void moved(int value);
 
@@ -76,7 +85,12 @@ public:
     class PicturePanel *picturePanel() const { return m_picture; }
     const QPainterPath &heatLine() const { return m_heatLine; }
     /// Where one wrote something, in its color.
-    struct Mark { double time; QColor color; QString text; };
+    struct Mark
+    {
+        double time;
+        QColor color;
+        QString text;
+    };
     void setMarks(const QList<Mark> &list);
     const QList<Mark> &marks() const { return m_marks; }
     void setStoryboard(const Storyboard &s) { m_board = s; }

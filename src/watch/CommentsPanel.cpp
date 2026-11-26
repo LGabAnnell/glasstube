@@ -1,12 +1,12 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "watch/CommentsPanel.h"
 
-#include "dialogs/CommentsDialog.h"
 #include "app/PictureFolder.h"
 #include "data/CommentArchive.h"
 #include "data/Library.h"
-#include <QFrame>
-#include <QLineEdit>
-#include <QUrl>
+#include "dialogs/CommentsDialog.h"
 #include "services/Engine.h"
 #include "theme/Glyphs.h"
 #include "widgets/Common.h"
@@ -15,26 +15,30 @@
 #include "widgets/VideoCards.h"
 
 #include <QClipboard>
-#include <QDateTime>
-#include <QGridLayout>
-#include <QMessageBox>
-#include <QScrollBar>
-#include <QWidgetAction>
 #include <QComboBox>
+#include <QDateTime>
+#include <QFrame>
+#include <QGridLayout>
 #include <QGuiApplication>
-#include <QJsonArray>
-#include <QPainter>
-#include <QPointer>
-#include <QTimer>
 #include <QHBoxLayout>
+#include <QJsonArray>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMenu>
+#include <QMessageBox>
+#include <QPainter>
+#include <QPointer>
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QScrollArea>
+#include <QScrollBar>
+#include <QTimer>
 #include <QToolButton>
+#include <QUrl>
 #include <QVBoxLayout>
+#include <QWidgetAction>
+
 #include <algorithm>
 #include <numeric>
 using namespace Qt::StringLiterals;
@@ -159,7 +163,9 @@ void Composer::emoji()
     auto *grid = new QGridLayout(box);
     grid->setContentsMargins(6, 6, 6, 6);
     grid->setSpacing(1);
-    static const QStringList all = u"😀 😂 🤣 😊 😍 🥰 😘 😎 🤩 🤔 😅 😭 😢 😡 🥺 😴 😱 🤯 🙄 😇 🤗 🤝 👍 👎 👏 🙏 💪 👀 🔥 ✨ 🎉 💯 ❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💔 ⭐ 🌙 ☀️ 🌹 🍿 🎵 🎮 ⚽ 🚀 🤖 💀 👻 🐱 🐶 ✅ ❌ ❓ ❗ 💡 📌"_s.split(' '_L1);
+    static const QStringList all
+        = u"😀 😂 🤣 😊 😍 🥰 😘 😎 🤩 🤔 😅 😭 😢 😡 🥺 😴 😱 🤯 🙄 😇 🤗 🤝 👍 👎 👏 🙏 💪 👀 🔥 ✨ 🎉 💯 ❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💔 ⭐ 🌙 ☀️ 🌹 🍿 🎵 🎮 ⚽ 🚀 🤖 💀 👻 🐱 🐶 ✅ ❌ ❓ ❗ 💡 📌"_s
+              .split(' '_L1);
     for (qsizetype i = 0; i < all.size(); ++i) {
         auto *b = new QToolButton;
         b->setText(all[i]);
@@ -263,15 +269,16 @@ static QString explain(const QString &error)
 
 void CommentActions::create(QObject *owner, const Video &v, const QString &parent, const QString &text, std::function<void(QString, QString)> done)
 {
-    QJsonObject p{{u"videoId"_s, v.id}, {u"text"_s, text}};
+    QJsonObject p {{u"videoId"_s, v.id}, {u"text"_s, text}};
     if (!parent.isEmpty())
         p[u"parentId"_s] = parent;
-    Engine::self().call(parent.isEmpty() ? u"commentCreate"_s : u"commentReply"_s, p, owner, [v, parent, text, done](const QJsonObject &o, const QString &error) {
-        const QString id = o["id"_L1].toString();
-        if (error.isEmpty() && !id.isEmpty())
-            Library::self().wrote({id, parent, text, v, QDateTime::currentSecsSinceEpoch()});
-        done(id, error.isEmpty() ? QString() : explain(error));
-    });
+    Engine::self().call(parent.isEmpty() ? u"commentCreate"_s : u"commentReply"_s, p, owner,
+                        [v, parent, text, done](const QJsonObject &o, const QString &error) {
+                            const QString id = o["id"_L1].toString();
+                            if (error.isEmpty() && !id.isEmpty())
+                                Library::self().wrote({id, parent, text, v, QDateTime::currentSecsSinceEpoch()});
+                            done(id, error.isEmpty() ? QString() : explain(error));
+                        });
 }
 
 void CommentActions::remove(QObject *owner, const QString &video, const QString &id, std::function<void(QString)> done)
@@ -284,11 +291,13 @@ void CommentActions::remove(QObject *owner, const QString &video, const QString 
     });
 }
 
-void CommentActions::replace(QWidget *owner, const Video &v, const QString &id, const QString &parent, const QString &text, std::function<void(QString, QString)> done)
+void CommentActions::replace(QWidget *owner, const Video &v, const QString &id, const QString &parent, const QString &text,
+                             std::function<void(QString, QString)> done)
 {
     // YouTube tells other programs no way to change a comment in place.
-    auto *q = new QMessageBox(QMessageBox::Question, QObject::tr("Replace the comment?"),
-                              QObject::tr("The new text is posted and the old comment is deleted. Its likes and replies are lost."), QMessageBox::Cancel, owner);
+    auto *q
+        = new QMessageBox(QMessageBox::Question, QObject::tr("Replace the comment?"),
+                          QObject::tr("The new text is posted and the old comment is deleted. Its likes and replies are lost."), QMessageBox::Cancel, owner);
     q->setAttribute(Qt::WA_DeleteOnClose);
     QPushButton *go = q->addButton(QObject::tr("Replace"), QMessageBox::AcceptRole);
     QObject::connect(go, &QPushButton::clicked, owner, [owner, v, id, parent, text, done] {
@@ -345,7 +354,8 @@ CommentItem::CommentItem(Comment *thread, int reply, const QString &channel, con
             if (u == photo)
                 m_pic->setPixmap(Thumbs::self().avatar(photo, letter, size, devicePixelRatioF()));
         });
-    PictureFolder::attach(m_pic, [this] { return PictureFolder::Person{data().photo, data().author, data().author.startsWith('@'_L1) ? data().author : QString()}; });
+    PictureFolder::attach(m_pic,
+                          [this] { return PictureFolder::Person {data().photo, data().author, data().author.startsWith('@'_L1) ? data().author : QString()}; });
     row->addWidget(m_pic, 0, Qt::AlignTop);
     auto *col = new QVBoxLayout;
     col->setSpacing(3);
@@ -359,7 +369,8 @@ CommentItem::CommentItem(Comment *thread, int reply, const QString &channel, con
         pin->setFont(f);
         col->addWidget(pin);
     }
-    const bool creator = !channel.isEmpty() && (c.author == channel || (c.author.startsWith('@'_L1) && c.author.mid(1).compare(QString(channel).remove(' '_L1), Qt::CaseInsensitive) == 0));
+    const bool creator = !channel.isEmpty()
+        && (c.author == channel || (c.author.startsWith('@'_L1) && c.author.mid(1).compare(QString(channel).remove(' '_L1), Qt::CaseInsensitive) == 0));
     auto *name = new QLabel(u"<b>%1</b>%2 <small>%3</small>"_s.arg(
         c.author.toHtmlEscaped(), creator ? u" <small>· %1 ·</small>"_s.arg(tr("creator")) : QString(), c.age.toHtmlEscaped()));
     col->addWidget(name);
@@ -636,25 +647,28 @@ void CommentItem::edit()
         m_editor = nullptr;
     };
     connect(m_editor, &Composer::canceled, this, close, Qt::QueuedConnection);
-    connect(m_editor, &Composer::posted, this, [this, close](const QString &t) {
-        if (m_live.isEmpty()) {
-            data().text = t;
-            refresh();
+    connect(
+        m_editor, &Composer::posted, this,
+        [this, close](const QString &t) {
+            if (m_live.isEmpty()) {
+                data().text = t;
+                refresh();
+                close();
+                return;
+            }
+            Video v;
+            v.id = m_live;
+            v.channel = m_channel;
+            v.title = m_title;
+            CommentActions::replace(this, v, data().id, m_index < 0 ? QString() : m_thread->id, t, [this, t](const QString &id, const QString &) {
+                data().id = id;
+                data().text = t;
+                data().likesText.clear();
+                refresh();
+            });
             close();
-            return;
-        }
-        Video v;
-        v.id = m_live;
-        v.channel = m_channel;
-        v.title = m_title;
-        CommentActions::replace(this, v, data().id, m_index < 0 ? QString() : m_thread->id, t, [this, t](const QString &id, const QString &) {
-            data().id = id;
-            data().text = t;
-            data().likesText.clear();
-            refresh();
-        });
-        close();
-    }, Qt::QueuedConnection);
+        },
+        Qt::QueuedConnection);
 }
 
 void CommentItem::expandReplies(bool on)
@@ -663,14 +677,19 @@ void CommentItem::expandReplies(bool on)
     const int n = int(m_thread->replies.size());
     const bool more = !m_live.isEmpty() && !m_thread->repliesText.isEmpty();
     m_toggle->setVisible(n > 0 || more);
-    m_toggle->setText(more && m_thread->repliesText.contains(QRegularExpression(u"\\d"_s)) ? m_thread->repliesText : n == 1 ? tr("1 reply") : tr("%1 replies").arg(n));
+    m_toggle->setText(more && m_thread->repliesText.contains(QRegularExpression(u"\\d"_s)) ? m_thread->repliesText
+                          : n == 1                                                         ? tr("1 reply")
+                                                                                           : tr("%1 replies").arg(n));
     m_toggle->setIcon(Glyphs::theme(on ? "arrow-up" : "arrow-down"));
 }
 
 int CommentItem::matches(const QStringList &words) const
 {
     const auto in = [&](const Comment &c) {
-        return std::all_of(words.begin(), words.end(), [&](const QString &w) { return w.startsWith('@'_L1) ? c.author.contains(w, Qt::CaseInsensitive) : c.text.contains(w, Qt::CaseInsensitive) || c.author.contains(w, Qt::CaseInsensitive); });
+        return std::all_of(words.begin(), words.end(), [&](const QString &w) {
+            return w.startsWith('@'_L1) ? c.author.contains(w, Qt::CaseInsensitive)
+                                        : c.text.contains(w, Qt::CaseInsensitive) || c.author.contains(w, Qt::CaseInsensitive);
+        });
     };
     if (in(*m_thread))
         return 2;
@@ -684,17 +703,23 @@ void CommentItem::addReply(int i, const ReplyTree &tree, QVBoxLayout *to, int de
     connect(r, &CommentItem::seek, this, &CommentItem::seek);
     connect(r, &CommentItem::seekLikely, this, &CommentItem::seekLikely);
     connect(r, &CommentItem::replyTo, this, &CommentItem::openReply);
-    connect(r, &CommentItem::removed, this, [this, i] {
-        const auto drop = [this, i] {
-            m_thread->replies.removeAt(i);
-            rebuildReplies();
-            Q_EMIT changed();
-        };
-        if (m_live.isEmpty())
-            drop();
-        else
-            CommentActions::remove(this, m_live, m_thread->replies[i].id, [drop](const QString &e) { if (e.isEmpty()) drop(); });
-    }, Qt::QueuedConnection); // the menu that asked belongs to what gets deleted
+    connect(
+        r, &CommentItem::removed, this,
+        [this, i] {
+            const auto drop = [this, i] {
+                m_thread->replies.removeAt(i);
+                rebuildReplies();
+                Q_EMIT changed();
+            };
+            if (m_live.isEmpty())
+                drop();
+            else
+                CommentActions::remove(this, m_live, m_thread->replies[i].id, [drop](const QString &e) {
+                    if (e.isEmpty())
+                        drop();
+                });
+        },
+        Qt::QueuedConnection); // the menu that asked belongs to what gets deleted
     to->addWidget(r);
     const QList<int> below = tree.under.value(i);
     if (below.isEmpty())
@@ -720,7 +745,9 @@ void CommentItem::addReply(int i, const ReplyTree &tree, QVBoxLayout *to, int de
     inner->setContentsMargins(0, 0, 0, 0);
     inner->setSpacing(0);
     line->addLayout(inner, 1);
-    const QString names = who.size() == 1 ? who.first() : who.size() == 2 ? tr("%1 and %2").arg(who[0], who[1]) : tr("%1, %2 and %3 more").arg(who.value(0), who.value(1)).arg(who.size() - 2);
+    const QString names = who.size() == 1 ? who.first()
+        : who.size() == 2                 ? tr("%1 and %2").arg(who[0], who[1])
+                                          : tr("%1, %2 and %3 more").arg(who.value(0), who.value(1)).arg(who.size() - 2);
     const QString words = n == 1 ? tr("1 reply · %1").arg(names) : tr("%1 replies · %2").arg(n).arg(names);
     auto *toggle = flatButton("arrow-down", words);
     toggle->setObjectName(u"thread"_s);
@@ -972,7 +999,9 @@ void CommentsPanel::arrange()
     const auto how = m_sort->currentIndex();
     const auto value = [how](const CommentItem *i) -> qint64 {
         const Comment &c = *i->thread();
-        return how == Oldest ? CommentArchive::ageSeconds(c.age) : how == Liked ? qMax<qint64>(c.likes, CommentArchive::number(c.likesText)) : qMax<qint64>(c.replies.size(), CommentArchive::number(c.repliesText));
+        return how == Oldest ? CommentArchive::ageSeconds(c.age)
+            : how == Liked   ? qMax<qint64>(c.likes, CommentArchive::number(c.likesText))
+                             : qMax<qint64>(c.replies.size(), CommentArchive::number(c.repliesText));
     };
     QHash<const CommentItem *, qint64> v;
     for (auto *i : std::as_const(all))
@@ -1037,7 +1066,7 @@ void CommentsPanel::collectTimed()
     for (auto *i : all)
         for (double t : i->times())
             if (t > 0)
-                out << TimedComment{t, i->author(), i->photo(), i->text()->plain()};
+                out << TimedComment {t, i->author(), i->photo(), i->text()->plain()};
     std::sort(out.begin(), out.end(), [](const TimedComment &a, const TimedComment &b) { return a.time < b.time; });
     m_moments = out;
     m_timed->setVisible(!out.isEmpty());
@@ -1112,13 +1141,16 @@ void CommentsPanel::addItem(Comment *c, int at)
 {
     auto *item = new CommentItem(c, -1, m_video.channel, m_video.id, m_duration, nullptr, m_video.title);
     connect(item, &CommentItem::seek, this, &CommentsPanel::seek);
-        connect(item, &CommentItem::seekLikely, this, &CommentsPanel::seekLikely);
-    connect(item, &CommentItem::removed, this, [this, c, item] {
-        CommentActions::remove(item, m_video.id, c->id, [item](const QString &e) {
-            if (e.isEmpty())
-                item->hide();
-        });
-    }, Qt::QueuedConnection);
+    connect(item, &CommentItem::seekLikely, this, &CommentsPanel::seekLikely);
+    connect(
+        item, &CommentItem::removed, this,
+        [this, c, item] {
+            CommentActions::remove(item, m_video.id, c->id, [item](const QString &e) {
+                if (e.isEmpty())
+                    item->hide();
+            });
+        },
+        Qt::QueuedConnection);
     m_col->insertWidget(at >= 0 ? at : m_col->count() - 2, item); // before the button and the stretch
 }
 
@@ -1181,10 +1213,13 @@ void CommentsPanel::rebuild()
         connect(item, &CommentItem::seek, this, &CommentsPanel::seek);
         connect(item, &CommentItem::seekLikely, this, &CommentsPanel::seekLikely);
         connect(item, &CommentItem::changed, this, &CommentsPanel::count);
-        connect(item, &CommentItem::removed, this, [this, i] {
-            Library::self().comments(m_video).removeAt(i);
-            rebuild();
-        }, Qt::QueuedConnection);
+        connect(
+            item, &CommentItem::removed, this,
+            [this, i] {
+                Library::self().comments(m_video).removeAt(i);
+                rebuild();
+            },
+            Qt::QueuedConnection);
         col->addWidget(item);
     }
     col->addStretch();

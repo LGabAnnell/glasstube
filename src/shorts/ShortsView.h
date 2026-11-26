@@ -1,6 +1,10 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include "data/Sample.h"
 #include "theme/Spring.h"
+
 #include <QImage>
 #include <QPixmap>
 #include <QWidget>
@@ -22,7 +26,11 @@ public:
     const Video &video() const { return m_video; }
     VideoSurface *surface() const { return m_surface; }
     bool ready() const { return m_ready; } // a picture is there
-    void forget() { m_index = -1; m_video = {}; }
+    void forget()
+    {
+        m_index = -1;
+        m_video = {};
+    }
     void setSpeedNow(double s);
     void flash(); // play/pause symbol
 
@@ -110,7 +118,7 @@ private:
     int m_feedRound = 0, m_from = 0;
     void chooseSource(bool subscriptions);
     void got(const QList<Video> &list);
-    Spring m_pos{0, 260, 30}, m_panel{0, 260, 30};
+    Spring m_pos {0, 260, 30}, m_panel {0, 260, 30};
     QWidget *m_actions;
     QToolButton *m_like, *m_dislike, *m_talk, *m_save, *m_share, *m_more;
     QToolButton *m_channel;

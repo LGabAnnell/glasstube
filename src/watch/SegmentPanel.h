@@ -1,5 +1,9 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include "services/SponsorContrib.h"
+
 #include <QWidget>
 class QLabel;
 class QLineEdit;
@@ -35,9 +39,9 @@ protected:
     void paintEvent(QPaintEvent *) override;
     void mousePressEvent(QMouseEvent *e) override;
     void mouseMoveEvent(QMouseEvent *e) override;
-    void mouseDoubleClickEvent(QMouseEvent *) override {}
+    void mouseDoubleClickEvent(QMouseEvent *) override { }
     void wheelEvent(QWheelEvent *e) override;
-    void contextMenuEvent(QContextMenuEvent *) override {}
+    void contextMenuEvent(QContextMenuEvent *) override { }
 
 private:
     void fill();

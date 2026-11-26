@@ -1,9 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include <QList>
 #include <QPixmap>
 #include <QString>
 
-struct Video {
+struct Video
+{
     enum Kind { Video_, Channel, List };
     QString id, title, channel, views, age;
     int seconds = 0;
@@ -18,11 +22,13 @@ struct Video {
     int startSeconds = 0;
     double linkSeconds = -1; // from a link with t=
 };
-struct Chapter {
+struct Chapter
+{
     double start;
     QString title, image = {};
 };
-struct Comment {
+struct Comment
+{
     QString author, text, age;
     int likes = 0;
     int vote = 0; // 1 liked, -1 disliked

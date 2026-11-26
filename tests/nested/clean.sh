@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+# SPDX-License-Identifier: MIT
 # stop only processes whose environment points at this test's private config dir
 for p in /proc/[0-9]*; do
   [ -O $p ] || continue

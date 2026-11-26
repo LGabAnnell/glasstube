@@ -1,6 +1,8 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "watch/VideoSurface.h"
 
-#include <QOpenGLContext>
 #include "services/MediaCache.h"
 #include "services/StreamResolver.h"
 
@@ -8,6 +10,7 @@
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QImage>
+#include <QOpenGLContext>
 #include <QOpenGLExtraFunctions>
 #include <QOpenGLFramebufferObject>
 #include <QOpenGLFunctions>
@@ -19,10 +22,9 @@
 #include <QVarLengthArray>
 #include <QVector2D>
 
+#include <cmath>
 #include <mpv/client.h>
 #include <mpv/render_gl.h>
-
-#include <cmath>
 using namespace Qt::StringLiterals;
 
 static void *getProc(void *, const char *name)
@@ -63,11 +65,23 @@ void VideoSurface::start()
     if (!m_mpv)
         qFatal("mpv_create failed (is LC_NUMERIC set to C?)");
     const std::pair<const char *, const char *> options[] = {
-        {"vo", "libmpv"}, {"hwdec", "nvdec,vaapi,nvdec-copy,vaapi-copy"}, {"hwdec-codecs", "all"}, {"keep-open", "yes"}, {"keep-open-pause", "no"}, {"background", "color"},
-        {"background-color", "#000000"}, {"sub-visibility", "no"}, {"osd-level", "0"},
-        {"ytdl", "yes"}, {"sid", "no"},
-        {"cache", "yes"}, {"demuxer-max-bytes", "150MiB"}, {"demuxer-max-back-bytes", "50MiB"},
-        {"cache-secs", "90"}, {"cache-pause-wait", "0.3"}, {"demuxer-lavf-probe-info", "nostreams"},
+        {"vo", "libmpv"},
+        {"hwdec", "nvdec,vaapi,nvdec-copy,vaapi-copy"},
+        {"hwdec-codecs", "all"},
+        {"keep-open", "yes"},
+        {"keep-open-pause", "no"},
+        {"background", "color"},
+        {"background-color", "#000000"},
+        {"sub-visibility", "no"},
+        {"osd-level", "0"},
+        {"ytdl", "yes"},
+        {"sid", "no"},
+        {"cache", "yes"},
+        {"demuxer-max-bytes", "150MiB"},
+        {"demuxer-max-back-bytes", "50MiB"},
+        {"cache-secs", "90"},
+        {"cache-pause-wait", "0.3"},
+        {"demuxer-lavf-probe-info", "nostreams"},
     };
     for (const auto &[k, v] : options)
         mpv_set_option_string(m_mpv, k, v);
@@ -137,7 +151,8 @@ QString VideoSurface::gpuDecoder() const
 
 QString VideoSurface::videoFacts() const
 {
-    return u"%1 %2x%3 %4 fps"_s.arg(property("video-format"), property("video-params/w"), property("video-params/h"), QString::number(property("container-fps").toDouble(), 'f', 0));
+    return u"%1 %2x%3 %4 fps"_s.arg(property("video-format"), property("video-params/w"), property("video-params/h"),
+                                    QString::number(property("container-fps").toDouble(), 'f', 0));
 }
 
 void VideoSurface::beginLoading()
@@ -380,10 +395,13 @@ void VideoSurface::screenshot(const QString &file, std::function<void(bool)> don
         }
         QThreadPool::globalInstance()->start([guard = QPointer(this), img, file, done] { // a large PNG takes a moment
             const bool ok = img.save(file, "PNG", 60);
-            QMetaObject::invokeMethod(qApp, [guard, done, ok] {
-                if (guard)
-                    done(ok);
-            }, Qt::QueuedConnection);
+            QMetaObject::invokeMethod(
+                qApp,
+                [guard, done, ok] {
+                    if (guard)
+                        done(ok);
+                },
+                Qt::QueuedConnection);
         });
     });
 }
@@ -400,7 +418,7 @@ QImage VideoSurface::renderOnce(const QSize &size)
         if (target.isValid()) {
             f->glDisable(GL_BLEND);
             f->glBlendFunc(GL_ONE, GL_ZERO);
-            mpv_opengl_fbo fbo{int(target.handle()), size.width(), size.height(), 0};
+            mpv_opengl_fbo fbo {int(target.handle()), size.width(), size.height(), 0};
             int flip = 1, wait = 0;
             mpv_render_param params[] = {
                 {MPV_RENDER_PARAM_OPENGL_FBO, &fbo},
@@ -518,7 +536,7 @@ void VideoSurface::initializeGL()
     const bool first = !m_mpv;
     if (first)
         start();
-    mpv_opengl_init_params gl{getProc, nullptr};
+    mpv_opengl_init_params gl {getProc, nullptr};
     mpv_render_param params[] = {
         {MPV_RENDER_PARAM_API_TYPE, const_cast<char *>(MPV_RENDER_API_TYPE_OPENGL)},
         {MPV_RENDER_PARAM_OPENGL_INIT_PARAMS, &gl},
@@ -579,7 +597,7 @@ void VideoSurface::paintGL()
     f->glBlendFunc(GL_ONE, GL_ZERO);
     if (m_render) {
         const qreal dpr = devicePixelRatioF();
-        mpv_opengl_fbo fbo{int(defaultFramebufferObject()), qRound(width() * dpr), qRound(height() * dpr), 0};
+        mpv_opengl_fbo fbo {int(defaultFramebufferObject()), qRound(width() * dpr), qRound(height() * dpr), 0};
         int flip = 1;
         mpv_render_param params[] = {
             {MPV_RENDER_PARAM_OPENGL_FBO, &fbo},

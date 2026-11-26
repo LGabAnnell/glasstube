@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "data/Library.h"
 
 #include "services/Engine.h"
@@ -10,11 +13,11 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRandomGenerator>
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QTimer>
 
-#include <QRandomGenerator>
 #include <algorithm>
 using namespace Qt::StringLiterals;
 
@@ -31,8 +34,8 @@ static QString storePath()
 
 static QJsonObject toJson(const Video &v)
 {
-    return {{u"id"_s, v.id}, {u"title"_s, v.title}, {u"channel"_s, v.channel}, {u"channelId"_s, v.channelId}, {u"views"_s, v.views},
-            {u"age"_s, v.age}, {u"seconds"_s, v.seconds}, {u"live"_s, v.live}};
+    return {{u"id"_s, v.id},       {u"title"_s, v.title}, {u"channel"_s, v.channel}, {u"channelId"_s, v.channelId},
+            {u"views"_s, v.views}, {u"age"_s, v.age},     {u"seconds"_s, v.seconds}, {u"live"_s, v.live}};
 }
 
 static Video fromJson(const QJsonObject &o)
@@ -88,9 +91,9 @@ void Library::load()
     }
     const auto lists = o["playlists"_L1].toArray();
     for (const auto &l : lists)
-        m_playlists << Playlist{l.toObject()["name"_L1].toString(), listFromJson(l.toObject()["videos"_L1])};
+        m_playlists << Playlist {l.toObject()["name"_L1].toString(), listFromJson(l.toObject()["videos"_L1])};
     if (m_playlists.isEmpty())
-        m_playlists << Playlist{tr("Watch later"), {}};
+        m_playlists << Playlist {tr("Watch later"), {}};
     const auto marks = o["progress"_L1].toArray();
     for (const auto &m : marks) {
         const QJsonObject x = m.toObject();
@@ -99,7 +102,7 @@ void Library::load()
     }
     for (const auto &w : o["written"_L1].toArray()) {
         const QJsonObject x = w.toObject();
-        m_written << Written{x["comment"_L1].toString(), x["parent"_L1].toString(), x["text"_L1].toString(), fromJson(x), qint64(x["when"_L1].toDouble())};
+        m_written << Written {x["comment"_L1].toString(), x["parent"_L1].toString(), x["text"_L1].toString(), fromJson(x), qint64(x["when"_L1].toDouble())};
     }
     const auto drafts = o["drafts"_L1].toObject();
     for (auto it = drafts.begin(); it != drafts.end(); ++it)
@@ -122,7 +125,7 @@ void Library::save() const
             days[today.addDays(-d - 1).toString(Qt::ISODate)] = toJson(m_earlier[d]);
     QJsonArray lists;
     for (const Playlist &p : m_playlists)
-        lists << QJsonObject{{u"name"_s, p.name}, {u"videos"_s, toJson(p.videos)}};
+        lists << QJsonObject {{u"name"_s, p.name}, {u"videos"_s, toJson(p.videos)}};
     QList<Mark> marks = m_marks.values();
     std::sort(marks.begin(), marks.end(), [](const Mark &a, const Mark &b) { return a.when > b.when; });
     QJsonArray progress, written, downloads;
@@ -150,9 +153,16 @@ void Library::save() const
     QSaveFile f(storePath());
     if (f.open(QIODevice::WriteOnly)) {
         f.setPermissions(QFile::ReadOwner | QFile::WriteOwner);
-        f.write(QJsonDocument(QJsonObject{{u"queue"_s, toJson(m_queue)}, {u"queueAt"_s, m_queueAt}, {u"history"_s, days},
-                                          {u"historyPaused"_s, m_historyPaused}, {u"playlists"_s, lists}, {u"progress"_s, progress},
-                                          {u"written"_s, written}, {u"drafts"_s, drafts}, {u"downloads"_s, downloads}}).toJson(QJsonDocument::Compact));
+        f.write(QJsonDocument(QJsonObject {{u"queue"_s, toJson(m_queue)},
+                                           {u"queueAt"_s, m_queueAt},
+                                           {u"history"_s, days},
+                                           {u"historyPaused"_s, m_historyPaused},
+                                           {u"playlists"_s, lists},
+                                           {u"progress"_s, progress},
+                                           {u"written"_s, written},
+                                           {u"drafts"_s, drafts},
+                                           {u"downloads"_s, downloads}})
+                    .toJson(QJsonDocument::Compact));
         f.commit();
     }
 }
@@ -186,8 +196,8 @@ Library::Library()
                    {u"Focus music"_s, Sample::section(u"focus"_s, 5)}};
     m_subscriptions = Sample::channels().mid(0, 5);
     const auto dl = Sample::section(u"downloads"_s, 5);
-    const std::pair<Download::State, double> states[] = {
-        {Download::Active, 0.35}, {Download::Paused, 0.6}, {Download::Failed, 0.1}, {Download::Done, 1}, {Download::Done, 1}};
+    const std::pair<Download::State, double> states[]
+        = {{Download::Active, 0.35}, {Download::Paused, 0.6}, {Download::Failed, 0.1}, {Download::Done, 1}, {Download::Done, 1}};
     for (int i = 0; i < 5; ++i) {
         auto *d = new Download(dl[i], {}, this);
         d->setSample(states[i].first == Download::Active ? Download::Paused : states[i].first, states[i].second);
@@ -259,7 +269,7 @@ QList<Library::Seen> Library::seen() const
 {
     QList<Seen> out;
     for (const Mark &m : m_marks)
-        out << Seen{m.video, m.of > 0 ? qBound(0.0, m.at / m.of, 1.0) : 0, m.when};
+        out << Seen {m.video, m.of > 0 ? qBound(0.0, m.at / m.of, 1.0) : 0, m.when};
     std::sort(out.begin(), out.end(), [](const Seen &a, const Seen &b) { return a.when > b.when; });
     return out;
 }
@@ -399,24 +409,27 @@ void Library::extendList()
         return;
     m_extending = true;
     const QString id = m_listId;
-    Engine::self().groups(u"more"_s, {{u"group"_s, std::exchange(m_listMore, QString())}}, this, [this, id](const QList<FeedGroup> &groups) {
-        if (id != m_listId)
-            return;
-        QSet<QString> have;
-        for (const Video &v : std::as_const(m_queue))
-            have.insert(v.id);
-        for (const FeedGroup &g : groups) {
-            for (Video v : g.items)
-                if (!v.id.isEmpty() && !have.contains(v.id)) {
-                    have.insert(v.id);
-                    v.kind = Video::Video_;
-                    v.listId = id;
-                    m_queue << v;
-                }
-            m_listMore = g.more ? g.handle : QString();
-        }
-        Q_EMIT queueChanged();
-    }, [this](const QString &) { m_extending = false; });
+    Engine::self().groups(
+        u"more"_s, {{u"group"_s, std::exchange(m_listMore, QString())}}, this,
+        [this, id](const QList<FeedGroup> &groups) {
+            if (id != m_listId)
+                return;
+            QSet<QString> have;
+            for (const Video &v : std::as_const(m_queue))
+                have.insert(v.id);
+            for (const FeedGroup &g : groups) {
+                for (Video v : g.items)
+                    if (!v.id.isEmpty() && !have.contains(v.id)) {
+                        have.insert(v.id);
+                        v.kind = Video::Video_;
+                        v.listId = id;
+                        m_queue << v;
+                    }
+                m_listMore = g.more ? g.handle : QString();
+            }
+            Q_EMIT queueChanged();
+        },
+        [this](const QString &) { m_extending = false; });
 }
 
 void Library::enqueue(const Video &v, bool next)
@@ -551,7 +564,7 @@ const Playlist *Library::playlist(const QString &name) const
 void Library::createPlaylist(const QString &name)
 {
     if (!name.trimmed().isEmpty() && !playlist(name.trimmed())) {
-        m_playlists << Playlist{name.trimmed(), {}};
+        m_playlists << Playlist {name.trimmed(), {}};
         Q_EMIT playlistsChanged();
     }
 }

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "data/Sample.h"
 
 #include <QHash>
@@ -6,6 +9,7 @@
 #include <QPainterPath>
 #include <QPixmapCache>
 #include <QRandomGenerator>
+
 #include <cmath>
 using namespace Qt::StringLiterals;
 
@@ -19,17 +23,23 @@ quint32 seedOf(const QString &s)
     return h;
 }
 
-const QStringList titles{
-    u"Building a tiny synth from spare parts"_s, u"Night walk through the old harbour"_s,
-    u"How bridges carry more than they weigh"_s, u"Three-hour focus mix for rainy days"_s,
-    u"Restoring a seized lathe, part 4: the spindle finally turns and everything makes sense"_s,
-    u"The quiet maths behind card shuffling"_s, u"Slow bread, no mixer, one bowl"_s,
-    u"Mapping a cave with a laser and a lot of rope"_s, u"Why desert roads sing"_s,
-    u"Live: mountain weather camera"_s, u"Repairing a film projector in an afternoon"_s,
-    u"What a lighthouse keeper's logbook tells us"_s, u"Fixing the worst keyboard I have ever owned"_s,
-    u"Ten small tools I use every week"_s, u"Drawing perspective without a ruler"_s};
-const QStringList channelNames{u"Workbench North"_s, u"Slow Atlas"_s, u"Plain Physics"_s, u"Low Tide Audio"_s,
-                           u"Field Notes"_s, u"Copper & Pine"_s, u"Long Exposure"_s};
+const QStringList titles {u"Building a tiny synth from spare parts"_s,
+                          u"Night walk through the old harbour"_s,
+                          u"How bridges carry more than they weigh"_s,
+                          u"Three-hour focus mix for rainy days"_s,
+                          u"Restoring a seized lathe, part 4: the spindle finally turns and everything makes sense"_s,
+                          u"The quiet maths behind card shuffling"_s,
+                          u"Slow bread, no mixer, one bowl"_s,
+                          u"Mapping a cave with a laser and a lot of rope"_s,
+                          u"Why desert roads sing"_s,
+                          u"Live: mountain weather camera"_s,
+                          u"Repairing a film projector in an afternoon"_s,
+                          u"What a lighthouse keeper's logbook tells us"_s,
+                          u"Fixing the worst keyboard I have ever owned"_s,
+                          u"Ten small tools I use every week"_s,
+                          u"Drawing perspective without a ruler"_s};
+const QStringList channelNames {u"Workbench North"_s, u"Slow Atlas"_s,    u"Plain Physics"_s, u"Low Tide Audio"_s,
+                                u"Field Notes"_s,     u"Copper & Pine"_s, u"Long Exposure"_s};
 
 Video make(const QString &key, int i)
 {
@@ -83,14 +93,16 @@ QList<Chapter> Sample::chapters()
 
 QList<Comment> Sample::comments(const Video &v)
 {
-    const QStringList text{u"The part at 1:18 is worth the whole video."_s,
-                           u"I tried this on a much older model and the same trick works, though you need a longer lever and about twice the patience. "
-                           "The first attempt slipped, the second bent the pin, and on the third it simply let go as if nothing had ever been wrong with it. "
-                           "I have since done two more and both came apart on the first try, so I suspect the trick is mostly confidence."_s,
-                           u"More of this please."_s, u"Could you list the tools in the description? I could not read the label on the second one."_s,
-                           u"Came for the title, stayed for the sound."_s, u"0:45 is where it gets good."_s};
-    const QStringList answers{u"Same here, took me three tries."_s, u"Good catch, I have added them to the description."_s,
-                              u"Agreed. The explanation at 0:45 finally made it click."_s, u"What size did you use?"_s};
+    const QStringList text {u"The part at 1:18 is worth the whole video."_s,
+                            u"I tried this on a much older model and the same trick works, though you need a longer lever and about twice the patience. "
+                            "The first attempt slipped, the second bent the pin, and on the third it simply let go as if nothing had ever been wrong with it. "
+                            "I have since done two more and both came apart on the first try, so I suspect the trick is mostly confidence."_s,
+                            u"More of this please."_s,
+                            u"Could you list the tools in the description? I could not read the label on the second one."_s,
+                            u"Came for the title, stayed for the sound."_s,
+                            u"0:45 is where it gets good."_s};
+    const QStringList answers {u"Same here, took me three tries."_s, u"Good catch, I have added them to the description."_s,
+                               u"Agreed. The explanation at 0:45 finally made it click."_s, u"What size did you use?"_s};
     QList<Comment> out;
     QRandomGenerator r(seedOf(v.id));
     for (int i = 0; i < 18; ++i) {

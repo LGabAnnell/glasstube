@@ -1,6 +1,10 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include "services/ChannelInfo.h"
 #include "theme/Spring.h"
+
 #include <QWidget>
 class QLabel;
 class QPushButton;
@@ -43,7 +47,7 @@ private:
     void words();
     ChannelInfo m_info;
     bool m_compact = false;
-    Spring m_open{1, 260, 30};
+    Spring m_open {1, 260, 30};
     QLabel *m_name, *m_numbers, *m_text;
     QPushButton *m_sub;
     QToolButton *m_bell, *m_more;

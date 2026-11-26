@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "watch/NotesPanel.h"
 
 #include "data/Library.h"
@@ -50,8 +53,8 @@ NotesPanel::NotesPanel(QWidget *parent)
     });
     connect(m->addAction(Glyphs::theme("document-export"), tr("Export these notes…")), &QAction::triggered, this, [this] {
         const QString dir = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
-        const QString path = QFileDialog::getSaveFileName(this, tr("Export notes"), dir + u"/"_s + QString(m_video.title).replace('/'_L1, '_'_L1) + u" notes.md"_s,
-                                                          tr("Markdown (*.md);;Text (*.txt)"));
+        const QString path = QFileDialog::getSaveFileName(
+            this, tr("Export notes"), dir + u"/"_s + QString(m_video.title).replace('/'_L1, '_'_L1) + u" notes.md"_s, tr("Markdown (*.md);;Text (*.txt)"));
         if (path.isEmpty())
             return;
         const auto list = Notes::self().of(m_video.id);
@@ -96,12 +99,15 @@ NotesPanel::NotesPanel(QWidget *parent)
     m_stack->addWidget(new EmptyState(u"document-edit"_s, tr("No notes yet"), tr("Press N while watching to write one at that moment.")));
     col->addWidget(m_stack, 1);
     connect(m_filter, &QLineEdit::textChanged, this, &NotesPanel::apply);
-    connect(&Notes::self(), &Notes::changed, this, [this] {
-        if (std::any_of(m_rows.begin(), m_rows.end(), [](NoteRow *r) { return r->editing(); }))
-            m_dirty = true; // not under the hands of someone writing
-        else
-            fill();
-    }, Qt::QueuedConnection);
+    connect(
+        &Notes::self(), &Notes::changed, this,
+        [this] {
+            if (std::any_of(m_rows.begin(), m_rows.end(), [](NoteRow *r) { return r->editing(); }))
+                m_dirty = true; // not under the hands of someone writing
+            else
+                fill();
+        },
+        Qt::QueuedConnection);
 }
 
 void NotesPanel::setVideo(const Video &v, std::function<double()> now)

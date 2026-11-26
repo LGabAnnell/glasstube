@@ -1,15 +1,19 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include <QColor>
 #include <QLabel>
 #include <QObject>
 
 /// What a piece of text points at.
-struct Link {
+struct Link
+{
     enum Kind { None, Seek, Video, List, Channel, Handle, Tag, Web };
     Kind kind = None;
-    QString id;          // video, playlist or channel id, handle, tag
+    QString id; // video, playlist or channel id, handle, tag
     double seconds = -1; // for Seek, and Video with a time
-    QString url;         // the real address, for showing and copying
+    QString url; // the real address, for showing and copying
     bool isShort = false;
 
     /// Understands an address, unwrapping YouTube's redirects. None unless it is safe to open.

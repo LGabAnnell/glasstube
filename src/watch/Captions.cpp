@@ -1,9 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "watch/Captions.h"
 
 #include <QGuiApplication>
 #include <QPainterPath>
 #include <QSettings>
 #include <QTextLayout>
+
 #include <algorithm>
 #include <cmath>
 using namespace Qt::StringLiterals;
@@ -129,7 +133,14 @@ QRectF Captions::paint(QPainter *p, const QRectF &pic, double floor, double time
         // Thousands of colored letters can be on the picture: drawn once, then kept until they change.
         const qreal dpr = p->device()->devicePixelRatioF();
         const QPointF moved = m_style.place - CaptionStyle().place;
-        const QString key = u"%1 %2 %3 %4 %5 %6 %7 %8"_s.arg(m_timed.key(time)).arg(pic.width()).arg(pic.height()).arg(dpr).arg(int(floor - pic.top())).arg(moved.x()).arg(moved.y()).arg(m_revision);
+        const QString key = u"%1 %2 %3 %4 %5 %6 %7 %8"_s.arg(m_timed.key(time))
+                                .arg(pic.width())
+                                .arg(pic.height())
+                                .arg(dpr)
+                                .arg(int(floor - pic.top()))
+                                .arg(moved.x())
+                                .arg(moved.y())
+                                .arg(m_revision);
         if (key != m_cacheKey) {
             m_cacheKey = key;
             m_cacheBox = {};
@@ -159,7 +170,8 @@ QRectF Captions::paint(QPainter *p, const QRectF &pic, double floor, double time
     const QFontMetricsF fm(f);
     const double maxW = pic.width() * 0.86, padX = fm.height() * 0.42, padY = fm.height() * 0.14, gap = fm.height() * 0.12;
 
-    struct Line {
+    struct Line
+    {
         QString text;
         double w;
         int cue;
@@ -179,7 +191,7 @@ QRectF Captions::paint(QPainter *p, const QRectF &pic, double floor, double time
                 l.setLineWidth(maxW);
                 const QString t = part.mid(l.textStart(), l.textLength()).trimmed();
                 const qsizetype lead = part.mid(l.textStart(), l.textLength()).indexOf(t);
-                lines << Line{t, fm.horizontalAdvance(t), i, from + l.textStart() + lead};
+                lines << Line {t, fm.horizontalAdvance(t), i, from + l.textStart() + lead};
             }
             tl.endLayout();
             from += part.size() + 1;
@@ -242,7 +254,8 @@ QRectF Captions::paint(QPainter *p, const QRectF &pic, double floor, double time
                 if (pos < l.from || pos >= l.from + l.text.size())
                     continue;
                 const double start = c.words[k].first, next = k + 1 < c.words.size() ? c.words[k + 1].first : qMin(c.end, start + 0.5);
-                const double a = fm.horizontalAdvance(l.text.left(pos - l.from)), b = fm.horizontalAdvance(l.text.left(qMin(l.text.size(), pos - l.from + word.size())));
+                const double a = fm.horizontalAdvance(l.text.left(pos - l.from)),
+                             b = fm.horizontalAdvance(l.text.left(qMin(l.text.size(), pos - l.from + word.size())));
                 if (time >= start)
                     lit = a + (b - a) * qBound(0.0, (time - start) / qMax(0.06, qMin(0.28, next - start)), 1.0);
             }

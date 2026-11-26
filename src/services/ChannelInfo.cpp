@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "services/ChannelInfo.h"
 
 #include <QDateTime>
@@ -9,6 +12,7 @@
 #include <QNetworkReply>
 #include <QRegularExpression>
 #include <QUrl>
+
 #include <algorithm>
 using namespace Qt::StringLiterals;
 
@@ -46,13 +50,17 @@ void ask(const QJsonObject &what, QObject *owner, std::function<void(QByteArray,
     q.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
     q.setTransferTimeout(15000);
     QJsonObject body = what;
-    body[u"context"_s] = QJsonObject{{u"client"_s, QJsonObject{{u"clientName"_s, u"WEB"_s}, {u"clientVersion"_s, u"2.20260901.00.00"_s}, {u"hl"_s, u"en"_s}}}};
+    body[u"context"_s]
+        = QJsonObject {{u"client"_s, QJsonObject {{u"clientName"_s, u"WEB"_s}, {u"clientVersion"_s, u"2.20260901.00.00"_s}, {u"hl"_s, u"en"_s}}}};
     auto *r = net()->post(q, QJsonDocument(body).toJson(QJsonDocument::Compact));
     QObject::connect(r, &QNetworkReply::finished, r, &QObject::deleteLater);
-    QObject::connect(r, &QNetworkReply::finished, owner, [r, done] { done(r->error() == QNetworkReply::NoError ? r->readAll() : QByteArray(), r->error() == QNetworkReply::NoError ? QString() : r->errorString()); });
+    QObject::connect(r, &QNetworkReply::finished, owner, [r, done] {
+        done(r->error() == QNetworkReply::NoError ? r->readAll() : QByteArray(), r->error() == QNetworkReply::NoError ? QString() : r->errorString());
+    });
 }
 
-struct Kept {
+struct Kept
+{
     ChannelInfo info;
     qint64 when;
 };

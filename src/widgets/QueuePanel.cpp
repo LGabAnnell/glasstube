@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "widgets/QueuePanel.h"
 
 #include "data/Library.h"
@@ -73,7 +76,9 @@ void QueuePanel::refresh()
     int total = 0;
     for (const Video &v : q)
         total += v.seconds;
-    m_count->setText(q.isEmpty() ? QString() : (lib.listTitle().isEmpty() ? QString() : u"<b>%1</b><br>"_s.arg(lib.listTitle().toHtmlEscaped())) + tr("%1 videos · %2").arg(q.size()).arg(Sample::duration(total)));
+    m_count->setText(q.isEmpty() ? QString()
+                                 : (lib.listTitle().isEmpty() ? QString() : u"<b>%1</b><br>"_s.arg(lib.listTitle().toHtmlEscaped()))
+                             + tr("%1 videos · %2").arg(q.size()).arg(Sample::duration(total)));
     m_stack->setCurrentIndex(q.isEmpty());
     for (auto *b : {m_shuffle, m_save, m_clear})
         b->setEnabled(!q.isEmpty());

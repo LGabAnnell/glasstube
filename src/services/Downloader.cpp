@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "services/Downloader.h"
 
 #include "data/Settings.h"
@@ -9,6 +12,7 @@
 #include <QJsonObject>
 #include <QProcess>
 #include <QTimer>
+
 #include <utility>
 using namespace Qt::StringLiterals;
 
@@ -28,10 +32,23 @@ QString DownloadOptions::outputName() const
 
 QStringList DownloadOptions::arguments(const QString &id) const
 {
-    QStringList a{u"--newline"_s, u"--no-playlist"_s, u"--no-warnings"_s, u"--no-colors"_s, u"--progress"_s,
-                  u"--progress-template"_s, u"download:GT|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s"_s,
-                  u"--print"_s, u"before_dl:FILE|%(filename)s"_s, u"--print"_s, u"after_move:DONE|%(filepath)s"_s, u"--no-simulate"_s,
-                  u"-P"_s, folder, u"-o"_s, outputName()};
+    QStringList a {
+        u"--newline"_s,
+        u"--no-playlist"_s,
+        u"--no-warnings"_s,
+        u"--no-colors"_s,
+        u"--progress"_s,
+        u"--progress-template"_s,
+        u"download:GT|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s"_s,
+        u"--print"_s,
+        u"before_dl:FILE|%(filename)s"_s,
+        u"--print"_s,
+        u"after_move:DONE|%(filepath)s"_s,
+        u"--no-simulate"_s,
+        u"-P"_s,
+        folder,
+        u"-o"_s,
+        outputName()};
     if (audioOnly) {
         // Take the stream that already is the wanted format when there is one.
         const QString ext = audioFormat == "m4a"_L1 ? u"m4a"_s : u"webm"_s;
@@ -50,7 +67,7 @@ QStringList DownloadOptions::arguments(const QString &id) const
         a << u"-f"_s << (container == "webm"_L1 ? u"bv*%1[ext=webm]+ba[ext=webm]/bv*%1+ba/b%1/b"_s.arg(cap) : u"bv*%1+ba/b%1/b"_s.arg(cap));
         if (!sort.isEmpty())
             a << u"-S"_s << sort.join(','_L1);
-        a << u"--merge-output-format"_s << (container == "webm"_L1 ? u"webm/mkv"_s : container) ;
+        a << u"--merge-output-format"_s << (container == "webm"_L1 ? u"webm/mkv"_s : container);
         if (container != "webm"_L1)
             a << u"--remux-video"_s << container;
         if (!subtitles.isEmpty()) {
@@ -186,16 +203,37 @@ bool Download::missing() const
     return m_state == Done && !m_file.isEmpty() && !QFileInfo::exists(m_file);
 }
 
-qint64 Download::speedLimit() { return appSettings().value("downloads/limit", 0).toLongLong(); }
-void Download::setSpeedLimit(qint64 v) { appSettings().setValue("downloads/limit", v); }
-int Download::atOnce() { return qBound(1, appSettings().value("downloads/atOnce", 2).toInt(), 8); }
-void Download::setAtOnce(int n) { appSettings().setValue("downloads/atOnce", n); }
+qint64 Download::speedLimit()
+{
+    return appSettings().value("downloads/limit", 0).toLongLong();
+}
+void Download::setSpeedLimit(qint64 v)
+{
+    appSettings().setValue("downloads/limit", v);
+}
+int Download::atOnce()
+{
+    return qBound(1, appSettings().value("downloads/atOnce", 2).toInt(), 8);
+}
+void Download::setAtOnce(int n)
+{
+    appSettings().setValue("downloads/atOnce", n);
+}
 
 QJsonObject DownloadOptions::toJson() const
 {
-    return {{u"audioOnly"_s, audioOnly}, {u"height"_s, height}, {u"codec"_s, codec}, {u"container"_s, container}, {u"audioFormat"_s, audioFormat},
-            {u"subtitles"_s, QJsonArray::fromStringList(subtitles)}, {u"embedSubtitles"_s, embedSubtitles}, {u"metadata"_s, metadata},
-            {u"thumbnail"_s, thumbnail}, {u"thumbnailFile"_s, thumbnailFile}, {u"removeSponsors"_s, removeSponsors}, {u"folder"_s, folder}};
+    return {{u"audioOnly"_s, audioOnly},
+            {u"height"_s, height},
+            {u"codec"_s, codec},
+            {u"container"_s, container},
+            {u"audioFormat"_s, audioFormat},
+            {u"subtitles"_s, QJsonArray::fromStringList(subtitles)},
+            {u"embedSubtitles"_s, embedSubtitles},
+            {u"metadata"_s, metadata},
+            {u"thumbnail"_s, thumbnail},
+            {u"thumbnailFile"_s, thumbnailFile},
+            {u"removeSponsors"_s, removeSponsors},
+            {u"folder"_s, folder}};
 }
 
 DownloadOptions DownloadOptions::fromJson(const QJsonObject &o)
@@ -219,9 +257,20 @@ DownloadOptions DownloadOptions::fromJson(const QJsonObject &o)
 
 QJsonObject Download::toJson() const
 {
-    return {{u"id"_s, m_video.id}, {u"title"_s, m_video.title}, {u"channel"_s, m_video.channel}, {u"channelId"_s, m_video.channelId}, {u"seconds"_s, m_video.seconds},
-            {u"options"_s, m_options.toJson()}, {u"state"_s, int(m_state)}, {u"progress"_s, m_progress}, {u"total"_s, m_total}, {u"file"_s, m_file},
-            {u"error"_s, m_state == Failed ? m_detail : QString()}, {u"added"_s, m_added}, {u"finished"_s, m_finished}, {u"partial"_s, QJsonArray::fromStringList(m_partial)}};
+    return {{u"id"_s, m_video.id},
+            {u"title"_s, m_video.title},
+            {u"channel"_s, m_video.channel},
+            {u"channelId"_s, m_video.channelId},
+            {u"seconds"_s, m_video.seconds},
+            {u"options"_s, m_options.toJson()},
+            {u"state"_s, int(m_state)},
+            {u"progress"_s, m_progress},
+            {u"total"_s, m_total},
+            {u"file"_s, m_file},
+            {u"error"_s, m_state == Failed ? m_detail : QString()},
+            {u"added"_s, m_added},
+            {u"finished"_s, m_finished},
+            {u"partial"_s, QJsonArray::fromStringList(m_partial)}};
 }
 
 Download *Download::fromJson(const QJsonObject &o, QObject *parent)
@@ -301,8 +350,9 @@ void Download::read()
             m_file = l.mid(5);
         } else if (l.startsWith("ERROR"_L1)) {
             m_error = l.mid(l.indexOf(':'_L1, 6) + 1).trimmed();
-        } else if (m_state == Active && (l.startsWith("[Merger]"_L1) || l.startsWith("[ExtractAudio]"_L1) || l.startsWith("[VideoRemuxer]"_L1)
-                                         || l.startsWith("[Embed"_L1) || l.startsWith("[Metadata]"_L1) || l.startsWith("[ModifyChapters]"_L1))) {
+        } else if (m_state == Active
+                   && (l.startsWith("[Merger]"_L1) || l.startsWith("[ExtractAudio]"_L1) || l.startsWith("[VideoRemuxer]"_L1) || l.startsWith("[Embed"_L1)
+                       || l.startsWith("[Metadata]"_L1) || l.startsWith("[ModifyChapters]"_L1))) {
             set(Working, tr("Finishing…"));
         }
     }

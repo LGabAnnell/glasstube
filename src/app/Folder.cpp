@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "app/Folder.h"
 
 #include "app/TabPage.h"
@@ -31,8 +34,10 @@ protected:
         p.fillPath(round, palette().color(QPalette::Window));
         if (behind && !behind->isNull()) {
             p.setRenderHint(QPainter::SmoothPixmapTransform);
-            p.drawPixmap(QRectF(rect()), *behind, QRectF(QPointF(pos()) / parentWidget()->width() * behind->width(),
-                                                          QSizeF(width() * behind->width() / double(parentWidget()->width()), height() * behind->height() / double(parentWidget()->height()))));
+            p.drawPixmap(
+                QRectF(rect()), *behind,
+                QRectF(QPointF(pos()) / parentWidget()->width() * behind->width(),
+                       QSizeF(width() * behind->width() / double(parentWidget()->width()), height() * behind->height() / double(parentWidget()->height()))));
         }
         QColor c = palette().color(QPalette::Window);
         c.setAlphaF(0.80f);
@@ -100,7 +105,9 @@ void Folder::backdrop()
     if (page.isNull())
         return;
     const QSize small = QSize(qMax(1, m_host->width() / 14), qMax(1, m_host->height() / 14));
-    m_behind = page.scaled(small * 3, Qt::IgnoreAspectRatio, Qt::SmoothTransformation).scaled(small, Qt::IgnoreAspectRatio, Qt::SmoothTransformation).scaled(small * 4, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    m_behind = page.scaled(small * 3, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+                   .scaled(small, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+                   .scaled(small * 4, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
     m_behind.setDevicePixelRatio(1);
 }
 
@@ -182,7 +189,8 @@ void Folder::paintEvent(QPaintEvent *)
     const double v = m_open.value;
     const QRectF to = m_box->geometry();
     const auto mix = [v](double a, double b) { return a + (b - a) * v; };
-    const QRectF r(mix(m_origin.x(), to.x()), mix(m_origin.y(), to.y()), qMax(8.0, mix(m_origin.width(), to.width())), qMax(8.0, mix(m_origin.height(), to.height())));
+    const QRectF r(mix(m_origin.x(), to.x()), mix(m_origin.y(), to.y()), qMax(8.0, mix(m_origin.width(), to.width())),
+                   qMax(8.0, mix(m_origin.height(), to.height())));
     p.setOpacity(qBound(0.0, t * 2.2, 1.0));
     p.drawPixmap(r, m_shot, QRectF(QPointF(), QSizeF(m_shot.size())));
 }
@@ -221,4 +229,3 @@ bool Folder::eventFilter(QObject *o, QEvent *e)
         });
     return QWidget::eventFilter(o, e);
 }
-

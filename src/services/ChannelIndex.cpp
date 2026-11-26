@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "services/ChannelIndex.h"
 
 #include "data/CommentArchive.h"
@@ -11,6 +14,7 @@
 #include <QPointer>
 #include <QProcess>
 #include <QTimer>
+
 #include <algorithm>
 using namespace Qt::StringLiterals;
 
@@ -24,8 +28,11 @@ static QString ago(qint64 when)
 {
     const qint64 d = (QDateTime::currentSecsSinceEpoch() - when) / 86400;
     const auto say = [](qint64 n, const char *one, const char *many) { return n == 1 ? QObject::tr(one) : QObject::tr(many).arg(n); };
-    return d < 1 ? QObject::tr("today") : d < 14 ? say(d, "1 day ago", "%1 days ago") : d < 60 ? say(d / 7, "1 week ago", "%1 weeks ago")
-        : d < 365 ? say(d / 30, "1 month ago", "%1 months ago") : say(d / 365, "1 year ago", "%1 years ago");
+    return d < 1  ? QObject::tr("today")
+        : d < 14  ? say(d, "1 day ago", "%1 days ago")
+        : d < 60  ? say(d / 7, "1 week ago", "%1 weeks ago")
+        : d < 365 ? say(d / 30, "1 month ago", "%1 months ago")
+                  : say(d / 365, "1 year ago", "%1 years ago");
 }
 
 bool ChannelIndex::parse(const QString &line, Entry *e)
@@ -53,7 +60,7 @@ bool ChannelIndex::parse(const QString &line, Entry *e)
 
 ChannelIndex::Entry ChannelIndex::from(const Video &v)
 {
-    Entry e{v, -1, 0};
+    Entry e {v, -1, 0};
     if (v.views.contains("view"_L1))
         e.views = CommentArchive::number(v.views);
     const double days = Recommender::ageDays(v.age);
@@ -105,15 +112,24 @@ QList<Video> ChannelIndex::arrange(const QList<Entry> &all, Sort sort, const Fil
         });
     };
     switch (sort) {
-    case Latest: break;
-    case Popular: by([](const Entry &e) { return e.views; }, true); break;
+    case Latest:
+        break;
+    case Popular:
+        by([](const Entry &e) { return e.views; }, true);
+        break;
     case Oldest:
         std::reverse(list.begin(), list.end()); // they come newest first; those of one day stay in order
         by([](const Entry &e) { return e.when; }, false);
         break;
-    case Longest: by([](const Entry &e) { return qint64(e.video.seconds); }, true); break;
-    case Shortest: by([](const Entry &e) { return qint64(e.video.seconds); }, false); break;
-    case Title: std::stable_sort(list.begin(), list.end(), [](const Entry *a, const Entry *b) { return a->video.title.localeAwareCompare(b->video.title) < 0; }); break;
+    case Longest:
+        by([](const Entry &e) { return qint64(e.video.seconds); }, true);
+        break;
+    case Shortest:
+        by([](const Entry &e) { return qint64(e.video.seconds); }, false);
+        break;
+    case Title:
+        std::stable_sort(list.begin(), list.end(), [](const Entry *a, const Entry *b) { return a->video.title.localeAwareCompare(b->video.title) < 0; });
+        break;
     }
     QList<Video> out;
     for (const Entry *e : std::as_const(list))
@@ -125,10 +141,13 @@ void ChannelIndex::get(const QString &listId, QObject *owner, std::function<void
 {
     const qint64 now = QDateTime::currentSecsSinceEpoch();
     if (m_kept.contains(listId) && now - m_kept[listId].at < 1800) {
-        QMetaObject::invokeMethod(owner, [part, done, list = m_kept[listId].list] {
-            part(list);
-            done({});
-        }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(
+            owner,
+            [part, done, list = m_kept[listId].list] {
+                part(list);
+                done({});
+            },
+            Qt::QueuedConnection);
         return;
     }
     if (YouTube::program().isEmpty()) {
@@ -182,6 +201,8 @@ void ChannelIndex::get(const QString &listId, QObject *owner, std::function<void
             error = QString::fromUtf8(p->readAllStandardError()).section(u"ERROR:"_s, 1).trimmed().left(160);
         done(code == 0 || !list->isEmpty() ? QString() : error.isEmpty() ? tr("The list could not be read.") : error);
     });
-    p->start(YouTube::program(), {u"--flat-playlist"_s, u"--no-warnings"_s, u"--lazy-playlist"_s, u"--extractor-args"_s, u"youtubetab:approximate_date"_s, u"--print"_s,
-                                  u"%(id)s\t%(title)s\t%(duration)s\t%(view_count)s\t%(timestamp)s\t%(live_status)s"_s, u"--"_s, u"https://www.youtube.com/playlist?list="_s + listId});
+    p->start(YouTube::program(),
+             {u"--flat-playlist"_s, u"--no-warnings"_s, u"--lazy-playlist"_s, u"--extractor-args"_s, u"youtubetab:approximate_date"_s, u"--print"_s,
+              u"%(id)s\t%(title)s\t%(duration)s\t%(view_count)s\t%(timestamp)s\t%(live_status)s"_s, u"--"_s,
+              u"https://www.youtube.com/playlist?list="_s + listId});
 }

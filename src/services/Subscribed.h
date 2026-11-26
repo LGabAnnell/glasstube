@@ -1,7 +1,12 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include "data/Sample.h"
+
 #include <QHash>
 #include <QObject>
+
 #include <functional>
 #include <memory>
 

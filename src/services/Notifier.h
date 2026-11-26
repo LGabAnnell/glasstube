@@ -1,18 +1,24 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include "data/Sample.h"
+
 #include <QJsonObject>
 #include <QObject>
 #include <QSet>
 #include <QTime>
+
 #include <functional>
 
 /// What to notify about; kept in the settings file.
-struct NotifyOptions {
+struct NotifyOptions
+{
     bool videos = true, live = true, premieres = false, shorts = false, bell = true;
     int minutes = 10;
     QStringList muted; // channel names
     bool quiet = false;
-    QTime quietFrom{23, 0}, quietTo{7, 0};
+    QTime quietFrom {23, 0}, quietTo {7, 0};
     static NotifyOptions load();
     void save() const;
     bool quietAt(const QTime &t) const;
@@ -24,7 +30,11 @@ class Notifier : public QObject
 {
     Q_OBJECT
 public:
-    struct News { enum Kind { NewVideo, Live, Premiere, Short, Bell } kind; Video video; };
+    struct News
+    {
+        enum Kind { NewVideo, Live, Premiere, Short, Bell } kind;
+        Video video;
+    };
 
     static Notifier &self();
     /// The service: on, off, whether it is. An error is returned as text.
@@ -34,7 +44,7 @@ public:
     static QString unitText(const QString &program);
     static std::function<bool(const QStringList &)> systemctl; // replaceable for tests
 
-    void startInApp();        // checks while the app is open, if turned on
+    void startInApp(); // checks while the app is open, if turned on
     void startInBackground(); // the service; leaves the work to the app while that is open
     void check(std::function<void(int told, QString error)> done = {});
     bool checking() const { return m_checking; }

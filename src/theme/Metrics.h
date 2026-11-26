@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include <QSize>
 #include <QString>
@@ -10,7 +13,10 @@ namespace Metrics
 enum Class { Mini, Compact, Medium, Wide, Ultra };
 /// How much larger than usual the interface font is.
 double unit();
-inline int px(double v) { return int(v * unit() + 0.5); }
+inline int px(double v)
+{
+    return int(v * unit() + 0.5);
+}
 /// `was` gives a little stickiness, so nothing flickers at an edge.
 Class classify(int width, Class was);
 const char *name(Class c);

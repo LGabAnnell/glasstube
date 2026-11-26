@@ -1,16 +1,19 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "pages/Pages.h"
-#include "pages/SettingsPage.h"
-#include "pages/ToolPages.h"
-#include "shorts/ShortsView.h"
 
 #include "app/PlaylistFolder.h"
-#include "widgets/ChannelHeader.h"
 #include "data/Library.h"
+#include "pages/SettingsPage.h"
+#include "pages/ToolPages.h"
 #include "services/Engine.h"
+#include "shorts/ShortsView.h"
 #include "theme/Glyphs.h"
 #include "theme/Metrics.h"
-#include "widgets/FlowLayout.h"
+#include "widgets/ChannelHeader.h"
 #include "widgets/Common.h"
+#include "widgets/FlowLayout.h"
 #include "widgets/QueuePanel.h"
 #include "widgets/VideoCards.h"
 
@@ -34,6 +37,7 @@
 #include <QToolButton>
 #include <QUrl>
 #include <QVBoxLayout>
+
 #include <algorithm>
 using namespace Qt::StringLiterals;
 
@@ -91,7 +95,7 @@ void Page::resizeEvent(QResizeEvent *e)
         const auto o = narrow ? Qt::Vertical : Qt::Horizontal;
         if (s->orientation() != o) {
             s->setOrientation(o);
-            s->setSizes(narrow ? QList<int>{small, qMax(100, height() - small)} : QList<int>{240, qMax(200, width() - 240)});
+            s->setSizes(narrow ? QList<int> {small, qMax(100, height() - small)} : QList<int> {240, qMax(200, width() - 240)});
         }
     }
 }
@@ -247,7 +251,8 @@ public:
                     || (l == 2 && (x.seconds < 240 || x.seconds > 1200)) || (l == 3 && x.seconds <= 1200);
             });
             if (const int s = sort->currentIndex())
-                std::stable_sort(list.begin(), list.end(), [s](const Video &a, const Video &b) { return s == 1 ? a.seconds > b.seconds : a.seconds < b.seconds; });
+                std::stable_sort(list.begin(), list.end(),
+                                 [s](const Video &a, const Video &b) { return s == 1 ? a.seconds > b.seconds : a.seconds < b.seconds; });
             modelOf(v)->setVideos(list);
             v->setVisible(!list.isEmpty());
             empty->setVisible(list.isEmpty());
@@ -296,7 +301,10 @@ public:
             fill();
         });
         connect(m_strip, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem *i) { Q_EMIT openSection(u"Channel:"_s + i->text()); });
-        connect(&Library::self(), &Library::subscriptionsChanged, this, [this] { channels(); fill(); });
+        connect(&Library::self(), &Library::subscriptionsChanged, this, [this] {
+            channels();
+            fill();
+        });
         channels();
         fill();
     }
@@ -333,9 +341,8 @@ private:
             }
             n += per;
             const QString f = m_chips->current();
-            videos.removeIf([&](const Video &v) {
-                return (f == tr("Videos") && v.live) || (f == tr("Live") && !v.live) || (f == tr("Unwatched") && v.watched > 0);
-            });
+            videos.removeIf(
+                [&](const Video &v) { return (f == tr("Videos") && v.live) || (f == tr("Live") && !v.live) || (f == tr("Unwatched") && v.watched > 0); });
             if (!videos.isEmpty())
                 addVideoView(m_list->add(day, videos, VideoView::Grid));
         }
@@ -607,7 +614,9 @@ private:
             qint64 total = 0;
             for (const Video &v : p.videos)
                 total += qMax(0, v.seconds);
-            const QString facts = total > 0 ? (p.videos.size() == 1 ? tr("1 video") : tr("%1 videos").arg(p.videos.size())) + u" · "_s + Sample::length(double(total)) : (p.videos.size() == 1 ? tr("1 video") : tr("%1 videos").arg(p.videos.size()));
+            const QString facts = total > 0
+                ? (p.videos.size() == 1 ? tr("1 video") : tr("%1 videos").arg(p.videos.size())) + u" · "_s + Sample::length(double(total))
+                : (p.videos.size() == 1 ? tr("1 video") : tr("%1 videos").arg(p.videos.size()));
             auto *i = new QListWidgetItem(QIcon(cover(p, {224, 134}, devicePixelRatioF(), palette())), p.name + '\n'_L1 + facts, m_list);
             i->setData(Qt::UserRole, p.name);
             i->setTextAlignment(Qt::AlignHCenter);
@@ -681,7 +690,7 @@ private:
     void fill()
     {
         const Playlist *p = Library::self().playlist(m_name);
-        const Playlist none{m_name, {}};
+        const Playlist none {m_name, {}};
         if (!p)
             p = &none;
         m_model->setVideos(p->videos);
@@ -794,9 +803,22 @@ QString Page::title(const QString &section)
 
 const char *Page::icon(const QString &s)
 {
-    const std::pair<const char *, const char *> icons[] = {
-        {"Home", "go-home"}, {"Subscriptions", "rss"}, {"Shorts", "media-playback-start"}, {"Explore", "compass"}, {"Channel", "im-user"},
-        {"Playlist", "view-media-playlist"}, {"List", "view-media-playlist"}, {"Notifications", "notifications"}, {"History", "document-open-recent"}, {"Queue", "media-playlist-append"}, {"Downloads", "folder-download"}, {"Transcripts", "view-list-text"}, {"Comments", "dialog-messages"}, {"Notes", "document-edit"}, {"Settings", "configure"}, {"Search", "search"}};
+    const std::pair<const char *, const char *> icons[] = {{"Home", "go-home"},
+                                                           {"Subscriptions", "rss"},
+                                                           {"Shorts", "media-playback-start"},
+                                                           {"Explore", "compass"},
+                                                           {"Channel", "im-user"},
+                                                           {"Playlist", "view-media-playlist"},
+                                                           {"List", "view-media-playlist"},
+                                                           {"Notifications", "notifications"},
+                                                           {"History", "document-open-recent"},
+                                                           {"Queue", "media-playlist-append"},
+                                                           {"Downloads", "folder-download"},
+                                                           {"Transcripts", "view-list-text"},
+                                                           {"Comments", "dialog-messages"},
+                                                           {"Notes", "document-edit"},
+                                                           {"Settings", "configure"},
+                                                           {"Search", "search"}};
     for (const auto &[name, icon] : icons)
         if (s.startsWith(QLatin1String(name)))
             return icon;
@@ -809,17 +831,29 @@ Page *Page::create(const QString &s)
     if (Engine::live())
         if (Page *p = createLive(s))
             return p;
-    if (s == "Subscriptions"_L1) return new SubscriptionsPage;
-    if (s == "Shorts"_L1 || s.startsWith("Short:"_L1)) return new ShortsPage(s == "Shorts"_L1);
-    if (s == "Explore"_L1) return new ChipsPage(s, {tr("Trending"), tr("Music"), tr("Gaming"), tr("News"), tr("Sports"), tr("Live"), tr("Kids")}, VideoView::Grid, u"explore"_s);
-    if (s == "Channels"_L1) return new ChannelsPage;
-    if (s.startsWith("Channel:"_L1)) return new ChannelPage(arg);
-    if (s == "Playlists"_L1) return new PlaylistsPage;
-    if (s.startsWith("Playlist:"_L1)) return new PlaylistPage(arg);
-    if (s == "History"_L1) return new HistoryPage;
-    if (s == "Queue"_L1) return new QueuePage;
-    if (Page *p = createToolPage(s)) return p;
-    if (s == "Settings"_L1) return createSettingsPage();
-    if (s.startsWith("Search:"_L1)) return new SearchPage(arg);
+    if (s == "Subscriptions"_L1)
+        return new SubscriptionsPage;
+    if (s == "Shorts"_L1 || s.startsWith("Short:"_L1))
+        return new ShortsPage(s == "Shorts"_L1);
+    if (s == "Explore"_L1)
+        return new ChipsPage(s, {tr("Trending"), tr("Music"), tr("Gaming"), tr("News"), tr("Sports"), tr("Live"), tr("Kids")}, VideoView::Grid, u"explore"_s);
+    if (s == "Channels"_L1)
+        return new ChannelsPage;
+    if (s.startsWith("Channel:"_L1))
+        return new ChannelPage(arg);
+    if (s == "Playlists"_L1)
+        return new PlaylistsPage;
+    if (s.startsWith("Playlist:"_L1))
+        return new PlaylistPage(arg);
+    if (s == "History"_L1)
+        return new HistoryPage;
+    if (s == "Queue"_L1)
+        return new QueuePage;
+    if (Page *p = createToolPage(s))
+        return p;
+    if (s == "Settings"_L1)
+        return createSettingsPage();
+    if (s.startsWith("Search:"_L1))
+        return new SearchPage(arg);
     return new ChipsPage(s, {tr("All"), tr("Music"), tr("Gaming"), tr("Live"), tr("News"), tr("Workshop"), tr("Watched")}, VideoView::Grid, u"Home"_s);
 }

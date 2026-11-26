@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "watch/SegmentPanel.h"
 
 #include "data/Library.h"
@@ -326,7 +329,8 @@ void SegmentPanel::fillMine()
         });
     }
     if (m_drafts.isEmpty()) {
-        auto *none = new QLabel(tr("Press ; where a sponsor, intro or other part starts, and again where it ends. Check it here, then submit it for everyone."));
+        auto *none
+            = new QLabel(tr("Press ; where a sponsor, intro or other part starts, and again where it ends. Check it here, then submit it for everyone."));
         none->setWordWrap(true);
         none->setForegroundRole(QPalette::PlaceholderText);
         m_mine->addWidget(none);
@@ -354,9 +358,13 @@ void SegmentPanel::fillTheirs()
         what->setIcon(dot(c.color));
         what->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
         const QString when = s.action == "poi"_L1 ? timeText(s.start) : timeText(s.start) + u" – "_s + timeText(s.end);
-        what->setText(c.name + u"  "_s + when + (SponsorContrib::isMine(s.id) ? tr("  (yours)") : QString()) + (s.action == "mute"_L1 ? tr("  muted") : QString()));
+        what->setText(c.name + u"  "_s + when + (SponsorContrib::isMine(s.id) ? tr("  (yours)") : QString())
+                      + (s.action == "mute"_L1 ? tr("  muted") : QString()));
         what->setToolTip(tr("Play from just before it"));
-        connect(what, &QToolButton::clicked, this, [this, s] { m_video->seek(qMax(0.0, s.start - 2)); m_video->setPaused(false); });
+        connect(what, &QToolButton::clicked, this, [this, s] {
+            m_video->seek(qMax(0.0, s.start - 2));
+            m_video->setPaused(false);
+        });
         rl->addWidget(what, 1, Qt::AlignLeft);
         const bool real = !s.id.isEmpty() && s.id.size() > 8;
         const int mine = SponsorContrib::myVote(s.id);
@@ -409,7 +417,10 @@ void SegmentPanel::changed()
     for (int k = 0; k < m_drafts.size(); ++k) {
         const auto &d = m_drafts[k];
         const bool open = d.end < 0 && d.action != "poi"_L1;
-        shown << Segment{u"draft:%1"_s.arg(k), d.category, d.action, open ? qMin(d.start, pos) : d.start, open ? qMax(d.start, pos) : d.action == "poi"_L1 ? d.start : d.end};
+        shown << Segment {u"draft:%1"_s.arg(k), d.category, d.action, open ? qMin(d.start, pos) : d.start,
+                          open                       ? qMax(d.start, pos)
+                              : d.action == "poi"_L1 ? d.start
+                                                     : d.end};
         ready = ready && SponsorContrib::problem(d, duration).isEmpty();
     }
     m_skipper->setDrafts(shown);

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "watch/ChatPanel.h"
 
 #include "app/PictureFolder.h"
@@ -25,6 +28,7 @@
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
+
 #include <cmath>
 #include <memory>
 using namespace Qt::StringLiterals;
@@ -33,7 +37,8 @@ namespace
 {
 constexpr int pic = 28, gap = 9, pad = 5;
 
-struct Message {
+struct Message
+{
     QString id, author, photo, role, amount, note, channelId;
     QStringList badges;
     QJsonArray runs;
@@ -191,7 +196,8 @@ public:
             p->drawRoundedRect(QRectF(o.rect).adjusted(2, 1, -2, -1), 7, 7);
         }
         const QString letter = x.author.startsWith('@'_L1) ? x.author.mid(1) : x.author;
-        p->drawPixmap(o.rect.left() + pad, o.rect.top() + pad + (x.ground.isValid() ? 3 : 0), Thumbs::self().avatar(x.photo, letter, pic, p->device()->devicePixelRatioF()));
+        p->drawPixmap(o.rect.left() + pad, o.rect.top() + pad + (x.ground.isValid() ? 3 : 0),
+                      Thumbs::self().avatar(x.photo, letter, pic, p->device()->devicePixelRatioF()));
         const QRect r = words(o.rect).translated(0, x.ground.isValid() ? 3 : 0);
         QTextDocument *d = document(i, r.width(), o);
         p->translate(r.left(), r.top() + qMax(0.0, (pic - d->size().height()) / 2));
@@ -249,7 +255,10 @@ ChatPanel::ChatPanel(QWidget *parent)
         if (m_follow)
             bar->setValue(bar->maximum());
     });
-    connect(&Thumbs::self(), &Thumbs::arrived, this, [this](const QString &u) { if (isVisible()) m_model->arrived(u); });
+    connect(&Thumbs::self(), &Thumbs::arrived, this, [this](const QString &u) {
+        if (isVisible())
+            m_model->arrived(u);
+    });
     connect(&Engine::self(), &Engine::chat, this, [this](const QJsonObject &o) {
         if (m_open && o["key"_L1].toString() == m_key)
             add(o);
@@ -277,7 +286,7 @@ void ChatPanel::add(const QJsonObject &o)
     x.plain = o["text"_L1].toString();
     x.runs = o["runs"_L1].toArray();
     if (x.runs.isEmpty() && !x.plain.isEmpty())
-        x.runs = {QJsonObject{{u"t"_s, x.plain}}};
+        x.runs = {QJsonObject {{u"t"_s, x.plain}}};
     for (const auto &b : o["badges"_L1].toArray())
         x.badges << b.toString();
     if (o.contains("color"_L1)) {
@@ -320,10 +329,15 @@ bool ChatPanel::eventFilter(QObject *o, QEvent *e)
         } else if (m->button() == Qt::RightButton && i.isValid()) {
             auto *menu = new QMenu(this);
             menu->setAttribute(Qt::WA_DeleteOnClose);
-            connect(menu->addAction(Glyphs::theme("edit-copy"), tr("Copy message")), &QAction::triggered, this, [t = m_delegate->at(i).plain] { QGuiApplication::clipboard()->setText(t); });
+            connect(menu->addAction(Glyphs::theme("edit-copy"), tr("Copy message")), &QAction::triggered, this,
+                    [t = m_delegate->at(i).plain] { QGuiApplication::clipboard()->setText(t); });
             if (const Message &x = m_delegate->at(i); !x.channelId.isEmpty())
-                connect(menu->addAction(Glyphs::theme("im-user"), tr("Open %1").arg(x.author)), &QAction::triggered, this, [this, s = u"Channel:%1|%2"_s.arg(x.channelId, x.author)] { Q_EMIT openSection(s); });
-            connect(menu->addAction(Glyphs::theme("view-preview", "im-user"), tr("View picture")), &QAction::triggered, this, [this, photo = m_delegate->at(i).photo, name = m_delegate->at(i).author, id = m_delegate->at(i).channelId] { PictureFolder::open(this, photo, name, id); });
+                connect(menu->addAction(Glyphs::theme("im-user"), tr("Open %1").arg(x.author)), &QAction::triggered, this,
+                        [this, s = u"Channel:%1|%2"_s.arg(x.channelId, x.author)] { Q_EMIT openSection(s); });
+            connect(menu->addAction(Glyphs::theme("view-preview", "im-user"), tr("View picture")), &QAction::triggered, this,
+                    [this, photo = m_delegate->at(i).photo, name = m_delegate->at(i).author, id = m_delegate->at(i).channelId] {
+                        PictureFolder::open(this, photo, name, id);
+                    });
             menu->popup(m->globalPosition().toPoint());
         } else if (person && m->button() == Qt::LeftButton) {
             Q_EMIT openSection(u"Channel:%1|%2"_s.arg(m_delegate->at(i).channelId, m_delegate->at(i).author));

@@ -1,43 +1,44 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 // Pages fed by SmartTube's engine.
-#include "pages/Pages.h"
 #include "app/PlaylistFolder.h"
+#include "data/Library.h"
+#include "data/Settings.h"
+#include "dialogs/SignInDialog.h"
 #include "dialogs/TranscriptMenu.h"
 #include "pages/ChannelVideos.h"
+#include "pages/Pages.h"
 #include "services/ChannelIndex.h"
 #include "services/ChannelInfo.h"
-#include <QActionGroup>
-#include <QShortcut>
-#include "services/Notifier.h"
-#include "theme/Hero.h"
-#include "theme/Metrics.h"
-#include "widgets/ChannelHeader.h"
-#include "widgets/RichText.h"
-#include <QClipboard>
-#include <QGuiApplication>
-#include <QMenu>
-
-#include "data/Library.h"
-#include "dialogs/SignInDialog.h"
 #include "services/Engine.h"
-#include "data/Settings.h"
+#include "services/Notifier.h"
 #include "services/Recommender.h"
 #include "services/ShortsPool.h"
 #include "services/Subscribed.h"
 #include "services/YouTube.h"
 #include "theme/Glyphs.h"
+#include "theme/Hero.h"
+#include "theme/Metrics.h"
+#include "widgets/ChannelHeader.h"
 #include "widgets/Common.h"
 #include "widgets/FlowLayout.h"
+#include "widgets/RichText.h"
 #include "widgets/Shelf.h"
 #include "widgets/VideoCards.h"
 
+#include <QActionGroup>
+#include <QClipboard>
 #include <QComboBox>
 #include <QDateTime>
+#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QInputDialog>
 #include <QJsonArray>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QMenu>
 #include <QMessageBox>
 #include <QPointer>
 #include <QProgressBar>
@@ -45,11 +46,13 @@
 #include <QRegularExpression>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QShortcut>
 #include <QSplitter>
 #include <QStackedWidget>
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
+
 #include <memory>
 using namespace Qt::StringLiterals;
 
@@ -127,33 +130,36 @@ public:
             askToSignIn(tr("Sign in to see this"), tr("This page comes from your YouTube account."));
             return;
         }
-        m_request = e.groups(m_method, m_params, this, [this](const QList<FeedGroup> &g) { add(g); }, [this](const QString &error) {
-            m_busy->hide();
-            if (!m_videos.isEmpty())
-                return;
-            if (afterFailure) {
-                std::exchange(afterFailure, nullptr)();
-                afterFirst = nullptr;
-                if (!Engine::self().signedIn()) { // a word about signing in, above what there is without it
-                    auto *b = flatButton("user-identity", tr("Sign in for YouTube’s own recommendations"));
-                    connect(b, &QToolButton::clicked, this, [this] { (new SignInDialog(window()))->open(); });
-                    m_list->addWidget(b);
-                }
-                return;
-            }
-            if (!error.isEmpty() && error != "Nothing here."_L1) {
-                m_state->set(u"dialog-warning"_s, tr("Could not load this"), error);
-                m_state->setAction(tr("Try again"), [this] { reload(); });
-            } else {
-                m_state->set(u"view-media-playlist"_s, emptyTitle, emptyHint);
-                m_state->setAction({}, {});
-                if (m_method == "section"_L1 && m_params["name"_L1] == "home"_L1 && !Engine::self().signedIn()) {
-                    askToSignIn(tr("No recommendations yet"), tr("YouTube only recommends videos here when you are signed in. Explore and search work without an account."));
+        m_request = e.groups(
+            m_method, m_params, this, [this](const QList<FeedGroup> &g) { add(g); },
+            [this](const QString &error) {
+                m_busy->hide();
+                if (!m_videos.isEmpty())
+                    return;
+                if (afterFailure) {
+                    std::exchange(afterFailure, nullptr)();
+                    afterFirst = nullptr;
+                    if (!Engine::self().signedIn()) { // a word about signing in, above what there is without it
+                        auto *b = flatButton("user-identity", tr("Sign in for YouTube’s own recommendations"));
+                        connect(b, &QToolButton::clicked, this, [this] { (new SignInDialog(window()))->open(); });
+                        m_list->addWidget(b);
+                    }
                     return;
                 }
-            }
-            m_stack->setCurrentIndex(1);
-        });
+                if (!error.isEmpty() && error != "Nothing here."_L1) {
+                    m_state->set(u"dialog-warning"_s, tr("Could not load this"), error);
+                    m_state->setAction(tr("Try again"), [this] { reload(); });
+                } else {
+                    m_state->set(u"view-media-playlist"_s, emptyTitle, emptyHint);
+                    m_state->setAction({}, {});
+                    if (m_method == "section"_L1 && m_params["name"_L1] == "home"_L1 && !Engine::self().signedIn()) {
+                        askToSignIn(tr("No recommendations yet"),
+                                    tr("YouTube only recommends videos here when you are signed in. Explore and search work without an account."));
+                        return;
+                    }
+                }
+                m_stack->setCurrentIndex(1);
+            });
     }
 
     const QList<Video> &videos() const { return m_videos; }
@@ -198,7 +204,10 @@ private:
         VideoView *v = m_list->add(title, {}, m_layout, removable);
         m_page->addVideoView(v);
         if (removable)
-            connect(v, &VideoView::removeRequested, this, [this, v](int row) { if (onRemove) onRemove(v, row); });
+            connect(v, &VideoView::removeRequested, this, [this, v](int row) {
+                if (onRemove)
+                    onRemove(v, row);
+            });
         m_views[title] = v;
         return v;
     }
@@ -206,10 +215,14 @@ private:
     static QString day(const Video &v)
     {
         // The engine only gives words ("3 hours ago"); anything unrecognized stays in one group.
-        static const QRegularExpression today(u"\\b(second|minute|hour)s?\\b"_s), one(u"\\b1 day\\b"_s), days(u"\\bdays\\b"_s), older(u"\\b(week|month|year)s?\\b"_s);
+        static const QRegularExpression today(u"\\b(second|minute|hour)s?\\b"_s), one(u"\\b1 day\\b"_s), days(u"\\bdays\\b"_s),
+            older(u"\\b(week|month|year)s?\\b"_s);
         const QString t = v.age + ' '_L1 + v.views;
-        return v.live || v.upcoming || t.contains(today) ? tr("Today") : t.contains(one) ? tr("Yesterday") : t.contains(days) ? tr("This week")
-            : t.contains(older) ? tr("Earlier") : QString();
+        return v.live || v.upcoming || t.contains(today) ? tr("Today")
+            : t.contains(one)                            ? tr("Yesterday")
+            : t.contains(days)                           ? tr("This week")
+            : t.contains(older)                          ? tr("Earlier")
+                                                         : QString();
     }
 
     void row(const FeedGroup &g)
@@ -217,7 +230,9 @@ private:
         const auto all = [&](auto f) { return std::all_of(g.items.begin(), g.items.end(), f); };
         if (g.title.isEmpty() && std::none_of(g.items.begin(), g.items.end(), [](const Video &v) { return v.kind == Video::Video_; }))
             return; // links to the channel's own pages
-        const auto layout = all([](const Video &x) { return x.shorts; }) ? VideoView::Portrait : all([](const Video &x) { return x.kind == Video::Channel; }) ? VideoView::People : m_layout;
+        const auto layout = all([](const Video &x) { return x.shorts; })   ? VideoView::Portrait
+            : all([](const Video &x) { return x.kind == Video::Channel; }) ? VideoView::People
+                                                                           : m_layout;
         auto *s = shelf(g.title, layout);
         s->setVideos(g.items);
         if (!g.more)
@@ -227,16 +242,19 @@ private:
             if (handle->isEmpty() || s->count() > 300)
                 return;
             const int before = s->count();
-            Engine::self().groups(u"more"_s, {{u"group"_s, std::exchange(*handle, QString())}}, s, [this, s, handle](const QList<FeedGroup> &more) {
-                for (const FeedGroup &m : more) {
-                    s->append(m.items);
-                    m_videos += m.items;
-                    *handle = m.more ? m.handle : QString();
-                }
-            }, [s, handle, before](const QString &error) {
-                if (!error.isEmpty() || s->count() == before)
-                    handle->clear();
-            });
+            Engine::self().groups(
+                u"more"_s, {{u"group"_s, std::exchange(*handle, QString())}}, s,
+                [this, s, handle](const QList<FeedGroup> &more) {
+                    for (const FeedGroup &m : more) {
+                        s->append(m.items);
+                        m_videos += m.items;
+                        *handle = m.more ? m.handle : QString();
+                    }
+                },
+                [s, handle, before](const QString &error) {
+                    if (!error.isEmpty() || s->count() == before)
+                        handle->clear();
+                });
         });
     }
 
@@ -270,18 +288,21 @@ private:
                     m_list->addWidget(b);
                     connect(b, &QToolButton::clicked, this, [this, v, b, handle = std::make_shared<QString>(g.handle)] {
                         b->setEnabled(false);
-                        Engine::self().groups(u"more"_s, {{u"group"_s, *handle}}, b, [this, v, b, handle](const QList<FeedGroup> &more) {
-                            for (const FeedGroup &m : more) {
-                                static_cast<VideoModel *>(v->model())->append(m.items);
-                                m_videos += m.items;
-                                *handle = m.handle;
-                                b->setVisible(m.more && !m.items.isEmpty());
-                            }
-                        }, [b](const QString &error) {
-                            b->setEnabled(true);
-                            if (!error.isEmpty())
-                                b->hide();
-                        });
+                        Engine::self().groups(
+                            u"more"_s, {{u"group"_s, *handle}}, b,
+                            [this, v, b, handle](const QList<FeedGroup> &more) {
+                                for (const FeedGroup &m : more) {
+                                    static_cast<VideoModel *>(v->model())->append(m.items);
+                                    m_videos += m.items;
+                                    *handle = m.handle;
+                                    b->setVisible(m.more && !m.items.isEmpty());
+                                }
+                            },
+                            [b](const QString &error) {
+                                b->setEnabled(true);
+                                if (!error.isEmpty())
+                                    b->hide();
+                            });
                     });
                 }
             } else {
@@ -304,12 +325,14 @@ private:
         m_busy->show();
         const QString from = std::exchange(m_tail, QString());
         const qsizetype before = m_videos.size();
-        m_request = Engine::self().groups(u"more"_s, {{u"group"_s, from}}, this, [this](const QList<FeedGroup> &g) { add(g); }, [this, before](const QString &error) {
-            m_loadingMore = false;
-            m_busy->hide();
-            if (!error.isEmpty() || m_videos.size() == before)
-                m_tail.clear(); // the end
-        });
+        m_request = Engine::self().groups(
+            u"more"_s, {{u"group"_s, from}}, this, [this](const QList<FeedGroup> &g) { add(g); },
+            [this, before](const QString &error) {
+                m_loadingMore = false;
+                m_busy->hide();
+                if (!error.isEmpty() || m_videos.size() == before)
+                    m_tail.clear(); // the end
+            });
     }
 
     Page *m_page;
@@ -406,7 +429,8 @@ private:
         m_token.clear();
         if (on("home/continue")) {
             m_continue = shelf(tr("Continue watching"), VideoView::Grid);
-            connect(m_continue->view(), &VideoView::removeRequested, this, [this](int row) { Library::self().forgetProgress(m_continue->model()->videos().value(row).id); });
+            connect(m_continue->view(), &VideoView::removeRequested, this,
+                    [this](int row) { Library::self().forgetProgress(m_continue->model()->videos().value(row).id); });
             refreshContinue();
         }
         const auto &lib = Library::self();
@@ -437,20 +461,23 @@ private:
         QJsonObject p;
         if (!m_token.isEmpty())
             p[u"token"_s] = m_token;
-        Engine::self().call(u"shortsFeed"_s, p, m_shorts, [this](const QJsonObject &o, const QString &) {
-            m_asking = false;
-            m_token = o["next"_L1].toString();
-        }, [this](const QJsonValue &part) {
-            QList<Video> list;
-            for (const auto &x : part.toArray()) {
-                Video v = Engine::parseVideo(x.toObject());
-                v.kind = Video::Video_;
-                v.shorts = true;
-                list << v;
-            }
-            ShortsPool::self().offer(list, false);
-            add(m_shorts, list);
-        });
+        Engine::self().call(
+            u"shortsFeed"_s, p, m_shorts,
+            [this](const QJsonObject &o, const QString &) {
+                m_asking = false;
+                m_token = o["next"_L1].toString();
+            },
+            [this](const QJsonValue &part) {
+                QList<Video> list;
+                for (const auto &x : part.toArray()) {
+                    Video v = Engine::parseVideo(x.toObject());
+                    v.kind = Video::Video_;
+                    v.shorts = true;
+                    list << v;
+                }
+                ShortsPool::self().offer(list, false);
+                add(m_shorts, list);
+            });
     }
     /// "Because you watched X", and the best of the channels watched most.
     void picks()
@@ -476,12 +503,15 @@ private:
         }
         if (Engine::self().signedIn()) {
             auto *row = shelf(tr("New from channels you watch"), VideoView::Grid);
-            Engine::self().groups(u"section"_s, {{u"name"_s, u"subscriptions"_s}}, row, [row, seen, now](const QList<FeedGroup> &groups) {
-                QList<Video> all;
-                for (const FeedGroup &g : groups)
-                    all += g.items;
-                add(row, Recommender::rank(all, seen, now, 18));
-            }, [](const QString &) {});
+            Engine::self().groups(
+                u"section"_s, {{u"name"_s, u"subscriptions"_s}}, row,
+                [row, seen, now](const QList<FeedGroup> &groups) {
+                    QList<Video> all;
+                    for (const FeedGroup &g : groups)
+                        all += g.items;
+                    add(row, Recommender::rank(all, seen, now, 18));
+                },
+                [](const QString &) { });
         }
     }
     void different()
@@ -489,13 +519,16 @@ private:
         static const char *const places[] = {"gaming", "music", "news", "sports"};
         auto *row = shelf(tr("Something different"), VideoView::Grid);
         const auto seen = Library::self().seen();
-        Engine::self().groups(u"section"_s, {{u"name"_s, QLatin1String(places[QDate::currentDate().dayOfYear() % 4])}}, row, [row, seen](const QList<FeedGroup> &groups) {
-            QList<Video> all;
-            for (const FeedGroup &g : groups)
-                all += g.items;
-            if (row->count() < 18)
-                add(row, Recommender::different(all, seen, 18));
-        }, [](const QString &) {});
+        Engine::self().groups(
+            u"section"_s, {{u"name"_s, QLatin1String(places[QDate::currentDate().dayOfYear() % 4])}}, row,
+            [row, seen](const QList<FeedGroup> &groups) {
+                QList<Video> all;
+                for (const FeedGroup &g : groups)
+                    all += g.items;
+                if (row->count() < 18)
+                    add(row, Recommender::different(all, seen, 18));
+            },
+            [](const QString &) { });
     }
     FeedView *m_feed;
     QPointer<Shelf> m_continue, m_shorts, m_next;
@@ -509,8 +542,8 @@ public:
     ExplorePage()
         : Page(tr("Explore"))
     {
-        const QStringList names{tr("Music"), tr("Gaming"), tr("Live"), tr("News"), tr("Sports"), tr("Kids")};
-        const QStringList keys{u"music"_s, u"gaming"_s, u"live"_s, u"news"_s, u"sports"_s, u"kids"_s};
+        const QStringList names {tr("Music"), tr("Gaming"), tr("Live"), tr("News"), tr("Sports"), tr("Kids")};
+        const QStringList keys {u"music"_s, u"gaming"_s, u"live"_s, u"news"_s, u"sports"_s, u"kids"_s};
         auto *chips = new ChipBar(names);
         body()->addWidget(chips);
         auto *feed = new FeedView(this, VideoView::Grid, FeedView::Titles);
@@ -564,15 +597,18 @@ private:
     void playlists(const QString &query)
     {
         const int round = ++m_round;
-        Engine::self().groups(u"search"_s, {{u"query"_s, query}, {u"options"_s, 1 << 10}}, this, [this, round](const QList<FeedGroup> &groups) {
-            if (round != m_round || !m_lists.isEmpty())
-                return;
-            for (const FeedGroup &g : groups)
-                for (const Video &v : g.items)
-                    if (v.kind == Video::List && !v.listId.isEmpty() && m_lists.size() < 12)
-                        m_lists << v;
-            mixIn();
-        }, [](const QString &) {});
+        Engine::self().groups(
+            u"search"_s, {{u"query"_s, query}, {u"options"_s, 1 << 10}}, this,
+            [this, round](const QList<FeedGroup> &groups) {
+                if (round != m_round || !m_lists.isEmpty())
+                    return;
+                for (const FeedGroup &g : groups)
+                    for (const Video &v : g.items)
+                        if (v.kind == Video::List && !v.listId.isEmpty() && m_lists.size() < 12)
+                            m_lists << v;
+                mixIn();
+            },
+            [](const QString &) { });
         m_lists.clear();
         m_feed->onGroups = [this](const QList<FeedGroup> &) { mixIn(); };
     }
@@ -586,7 +622,9 @@ private:
         for (const Video &v : model->videos())
             if (v.kind == Video::List)
                 have.insert(v.listId);
-        int row = 2, added = int(std::count_if(model->videos().begin(), model->videos().begin() + qMin<qsizetype>(14, model->videos().size()), [](const Video &v) { return v.kind == Video::List; }));
+        int row = 2,
+            added = int(std::count_if(model->videos().begin(), model->videos().begin() + qMin<qsizetype>(14, model->videos().size()),
+                                      [](const Video &v) { return v.kind == Video::List; }));
         for (const Video &v : std::exchange(m_lists, {})) {
             if (added >= 4 || row > model->rowCount())
                 break;
@@ -630,9 +668,8 @@ public:
         feed->emptyHint = tr("Subscribe to a channel and its videos show up here.");
         body()->addWidget(feed, 1);
         feed->load(u"section"_s, {{u"name"_s, u"subscriptions"_s}});
-        connect(m_strip, &QListWidget::itemClicked, this, [this](QListWidgetItem *i) {
-            Q_EMIT openSection(u"Channel:%1|%2"_s.arg(i->data(Qt::UserRole).toString(), i->text()));
-        });
+        connect(m_strip, &QListWidget::itemClicked, this,
+                [this](QListWidgetItem *i) { Q_EMIT openSection(u"Channel:%1|%2"_s.arg(i->data(Qt::UserRole).toString(), i->text())); });
         connect(&Thumbs::self(), &Thumbs::arrived, this, [this] { icons(); });
         if (Engine::self().signedIn())
             Subscribed::self().get(false, this, [this](const QList<Video> &list, const QString &) {
@@ -785,8 +822,8 @@ public:
         m_head->setInfo(m_info);
         m_head->setSubscribed(isSubscribed);
         bell();
-        const QStringList tabs{tr("Home"), tr("Videos"), tr("Shorts"), tr("Live"), tr("Playlists"), tr("About")};
-        m_tabs->setNames(id.startsWith("UC"_L1) ? tabs : QStringList{tr("Home")});
+        const QStringList tabs {tr("Home"), tr("Videos"), tr("Shorts"), tr("Live"), tr("Playlists"), tr("About")};
+        m_tabs->setNames(id.startsWith("UC"_L1) ? tabs : QStringList {tr("Home")});
         m_tab = tr("Home");
         m_asked_.clear();
         m_searching = false;
@@ -807,8 +844,9 @@ public:
                 bell();
                 if (c.tabs.isEmpty())
                     return;
-                QStringList have{tr("Home")}; // only what this channel has
-                const QList<QPair<QString, QString>> known{{u"Videos"_s, tr("Videos")}, {u"Shorts"_s, tr("Shorts")}, {u"Live"_s, tr("Live")}, {u"Playlists"_s, tr("Playlists")}};
+                QStringList have {tr("Home")}; // only what this channel has
+                const QList<QPair<QString, QString>> known {
+                    {u"Videos"_s, tr("Videos")}, {u"Shorts"_s, tr("Shorts")}, {u"Live"_s, tr("Live")}, {u"Playlists"_s, tr("Playlists")}};
                 for (const auto &[theirs, ours] : known)
                     if (c.tabs.contains(theirs))
                         have << ours;
@@ -927,7 +965,9 @@ private:
     {
         if (m_stack->currentWidget() != of)
             return;
-        m_count->setText(reading ? tr("%1 of %2 so far…").arg(shown).arg(known) : shown == known ? tr("%1 videos").arg(shown) : tr("%1 of %2 videos").arg(shown).arg(known));
+        m_count->setText(reading              ? tr("%1 of %2 so far…").arg(shown).arg(known)
+                             : shown == known ? tr("%1 videos").arg(shown)
+                                              : tr("%1 of %2 videos").arg(shown).arg(known));
         m_count->adjustSize();
         m_tools->updateGeometry();
     }
@@ -994,17 +1034,42 @@ private:
                     connect(a, &QAction::triggered, this, [this, with] { setFilter(with); });
                 }
             };
-            const auto length = [](int from, int to) { return [from, to](F &f) { f.shortest = from; f.longest = to; }; };
-            const auto age = [](int from, int to) { return [from, to](F &f) { f.youngest = from; f.oldest = to; }; };
+            const auto length = [](int from, int to) {
+                return [from, to](F &f) {
+                    f.shortest = from;
+                    f.longest = to;
+                };
+            };
+            const auto age = [](int from, int to) {
+                return [from, to](F &f) {
+                    f.youngest = from;
+                    f.oldest = to;
+                };
+            };
             if (m_tab != tr("Shorts"))
-                choice(tr("Length"), {{tr("Any length"), length(0, 0)}, {tr("Under 4 minutes"), length(0, 239)}, {tr("4–20 minutes"), length(240, 1200)}, {tr("20–60 minutes"), length(1200, 3600)}, {tr("Over an hour"), length(3601, 0)}},
+                choice(tr("Length"),
+                       {{tr("Any length"), length(0, 0)},
+                        {tr("Under 4 minutes"), length(0, 239)},
+                        {tr("4–20 minutes"), length(240, 1200)},
+                        {tr("20–60 minutes"), length(1200, 3600)},
+                        {tr("Over an hour"), length(3601, 0)}},
                        [](const F &a, const F &b) { return a.shortest == b.shortest && a.longest == b.longest; });
-            choice(tr("Uploaded"), {{tr("Any time"), age(0, 0)}, {tr("This week"), age(0, 7)}, {tr("This month"), age(0, 31)}, {tr("This year"), age(0, 365)}, {tr("1–5 years ago"), age(365, 5 * 365)}, {tr("Over 5 years ago"), age(5 * 365, 0)}},
+            choice(tr("Uploaded"),
+                   {{tr("Any time"), age(0, 0)},
+                    {tr("This week"), age(0, 7)},
+                    {tr("This month"), age(0, 31)},
+                    {tr("This year"), age(0, 365)},
+                    {tr("1–5 years ago"), age(365, 5 * 365)},
+                    {tr("Over 5 years ago"), age(5 * 365, 0)}},
                    [](const F &a, const F &b) { return a.youngest == b.youngest && a.oldest == b.oldest; });
             const auto views = [](qint64 n) { return [n](F &f) { f.views = n; }; };
-            choice(tr("Views"), {{tr("Any number"), views(0)}, {tr("Over 10K"), views(10000)}, {tr("Over 100K"), views(100000)}, {tr("Over 1M"), views(1000000)}}, [](const F &a, const F &b) { return a.views == b.views; });
+            choice(tr("Views"),
+                   {{tr("Any number"), views(0)}, {tr("Over 10K"), views(10000)}, {tr("Over 100K"), views(100000)}, {tr("Over 1M"), views(1000000)}},
+                   [](const F &a, const F &b) { return a.views == b.views; });
             const auto seen = [](F::Watched w) { return [w](F &f) { f.watched = w; }; };
-            choice(tr("Watched here"), {{tr("All"), seen(F::Any)}, {tr("Not watched"), seen(F::Not)}, {tr("Started"), seen(F::Started)}, {tr("Watched"), seen(F::Done)}}, [](const F &a, const F &b) { return a.watched == b.watched; });
+            choice(tr("Watched here"),
+                   {{tr("All"), seen(F::Any)}, {tr("Not watched"), seen(F::Not)}, {tr("Started"), seen(F::Started)}, {tr("Watched"), seen(F::Done)}},
+                   [](const F &a, const F &b) { return a.watched == b.watched; });
         });
         return m;
     }
@@ -1076,9 +1141,10 @@ private:
             Video all;
             all.kind = Video::List;
             all.listId = u"UULF"_s + m_id.mid(2);
-            all.title = tr("%1 – Videos").arg(m_info.name);
+            all.title = tr("%1: Videos").arg(m_info.name);
             all.channel = m_info.name;
-            connect(m->addAction(Glyphs::theme("media-playback-start"), tr("All videos as a playlist")), &QAction::triggered, this, [this, all] { PlaylistFolder::open(this, all); });
+            connect(m->addAction(Glyphs::theme("media-playback-start"), tr("All videos as a playlist")), &QAction::triggered, this,
+                    [this, all] { PlaylistFolder::open(this, all); });
             connect(m->addAction(Glyphs::theme("view-list-text"), tr("Save transcripts of the videos shown…")), &QAction::triggered, this, [this] {
                 QList<Video> v;
                 QList<Video> shown;
@@ -1087,15 +1153,16 @@ private:
                 else if (const auto *c = qobject_cast<ChannelVideos *>(m_stack->currentWidget()))
                     shown = c->videos();
                 for (const Video &x : std::as_const(shown))
-                        if (x.kind == Video::Video_ && !x.id.isEmpty() && !x.live && !x.upcoming)
-                            v << x;
+                    if (x.kind == Video::Video_ && !x.id.isEmpty() && !x.live && !x.upcoming)
+                        v << x;
                 if (!v.isEmpty())
                     TranscriptMenu::askAll(window(), v, m_info.name);
             });
             m->addSeparator();
         }
         connect(m->addAction(Glyphs::theme("edit-copy"), tr("Copy link")), &QAction::triggered, this, [this] {
-            QGuiApplication::clipboard()->setText(m_info.handle.isEmpty() ? u"https://www.youtube.com/channel/"_s + m_id : u"https://www.youtube.com/"_s + m_info.handle);
+            QGuiApplication::clipboard()->setText(m_info.handle.isEmpty() ? u"https://www.youtube.com/channel/"_s + m_id
+                                                                          : u"https://www.youtube.com/"_s + m_info.handle);
         });
         m->popup(m_head->more()->mapToGlobal(QPoint(0, m_head->more()->height())));
     }
@@ -1103,7 +1170,8 @@ private:
     {
         for (const FeedGroup &g : groups) {
             for (const Video &v : g.items)
-                if (v.kind == Video::List && !v.listId.isEmpty() && std::none_of(m_playlists.begin(), m_playlists.end(), [&](const Video &x) { return x.listId == v.listId; }))
+                if (v.kind == Video::List && !v.listId.isEmpty()
+                    && std::none_of(m_playlists.begin(), m_playlists.end(), [&](const Video &x) { return x.listId == v.listId; }))
                     m_playlists << v;
             if (g.more && !g.items.isEmpty() && std::all_of(g.items.begin(), g.items.end(), [](const Video &v) { return v.kind == Video::List; }))
                 m_playlistsMore = g.handle;
@@ -1283,12 +1351,18 @@ Page *Page::createLive(const QString &s)
     if (s == "Home"_L1) {
         return new LiveHomePage;
     }
-    if (s == "Explore"_L1) return new ExplorePage;
-    if (s == "Subscriptions"_L1) return new LiveSubscriptionsPage;
-    if (s == "Channels"_L1) return new LiveChannelsPage;
-    if (s.startsWith("Channel:"_L1) && arg.contains('|'_L1)) return new LiveChannelPage(arg.section('|'_L1, 0, 0), arg.section('|'_L1, 1));
-    if (s.startsWith("List:"_L1)) return new ListPage(arg.section('|'_L1, 0, 0), arg.section('|'_L1, 1));
-    if (s.startsWith("Search:"_L1)) return new LiveSearchPage(arg);
+    if (s == "Explore"_L1)
+        return new ExplorePage;
+    if (s == "Subscriptions"_L1)
+        return new LiveSubscriptionsPage;
+    if (s == "Channels"_L1)
+        return new LiveChannelsPage;
+    if (s.startsWith("Channel:"_L1) && arg.contains('|'_L1))
+        return new LiveChannelPage(arg.section('|'_L1, 0, 0), arg.section('|'_L1, 1));
+    if (s.startsWith("List:"_L1))
+        return new ListPage(arg.section('|'_L1, 0, 0), arg.section('|'_L1, 1));
+    if (s.startsWith("Search:"_L1))
+        return new LiveSearchPage(arg);
     if (s == "Notifications"_L1) {
         auto *p = new FeedPage(tr("Notifications"), u"notifications"_s, VideoView::Compact, FeedView::Flat, true);
         p->feed->emptyTitle = tr("No notifications");
@@ -1320,7 +1394,8 @@ Page *Page::createLive(const QString &s)
                     m->removeAt(row);
             });
         };
-        auto *pause = flatButton("media-playback-pause", Library::self().historyPaused() ? tr("Paused") : tr("Pause"), tr("Stop recording what you watch, on all your devices"));
+        auto *pause = flatButton("media-playback-pause", Library::self().historyPaused() ? tr("Paused") : tr("Pause"),
+                                 tr("Stop recording what you watch, on all your devices"));
         pause->setCheckable(true);
         pause->setChecked(Library::self().historyPaused());
         p->addHeader(pause);
@@ -1332,12 +1407,18 @@ Page *Page::createLive(const QString &s)
         auto *clear = flatButton("edit-clear-history", tr("Clear…"));
         p->addHeader(clear);
         connect(clear, &QToolButton::clicked, p, [p] {
-            auto *q = new QMessageBox(QMessageBox::Warning, tr("Clear watch history?"),
-                                      tr("This clears the watch history of your YouTube account on every device. It cannot be undone."), QMessageBox::Cancel, p);
+            auto *q
+                = new QMessageBox(QMessageBox::Warning, tr("Clear watch history?"),
+                                  tr("This clears the watch history of your YouTube account on every device. It cannot be undone."), QMessageBox::Cancel, p);
             q->setAttribute(Qt::WA_DeleteOnClose);
             QPushButton *go = q->addButton(tr("Clear history"), QMessageBox::DestructiveRole);
             q->setDefaultButton(QMessageBox::Cancel);
-            connect(go, &QPushButton::clicked, p, [p] { Engine::self().act(u"historyClear"_s, {}, [f = QPointer<QWidget>(p->feed), feed = p->feed](const QString &) { if (f) feed->reload(); }); });
+            connect(go, &QPushButton::clicked, p, [p] {
+                Engine::self().act(u"historyClear"_s, {}, [f = QPointer<QWidget>(p->feed), feed = p->feed](const QString &) {
+                    if (f)
+                        feed->reload();
+                });
+            });
             q->open();
         });
         return p;

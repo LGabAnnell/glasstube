@@ -1,0 +1,27 @@
+# Checks that keep the code easy to read. Run tools/lint.sh; nothing here is enforced by the build.
+Checks: >
+  -*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-narrowing-conversions,
+  readability-function-size,
+  readability-function-cognitive-complexity,
+  readability-else-after-return,
+  readability-inconsistent-declaration-parameter-name,
+  readability-redundant-*,
+  readability-simplify-boolean-expr,
+  readability-container-size-empty,
+  modernize-use-override,
+  modernize-use-nullptr,
+  performance-unnecessary-copy-initialization,
+  performance-for-range-copy
+CheckOptions:
+  - key: readability-function-size.LineThreshold
+    value: 60
+  - key: readability-function-size.NestingThreshold
+    value: 4
+  - key: readability-function-cognitive-complexity.Threshold
+    value: 25
+  - key: readability-function-cognitive-complexity.IgnoreMacros
+    value: true
+HeaderFilterRegex: 'src/.*'

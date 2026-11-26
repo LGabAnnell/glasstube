@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "widgets/RichText.h"
 
 #include "services/YouTube.h"
@@ -124,7 +127,8 @@ Link Link::fromHref(const QString &href)
 
 namespace
 {
-struct Piece {
+struct Piece
+{
     qsizetype at, length;
     QString href;
     double seconds = -1;
@@ -144,11 +148,12 @@ QList<Piece> pieces(const QString &text, double duration)
     for (auto it = re.globalMatch(text); it.hasNext();) {
         const auto m = it.next();
         QString s = m.captured();
-        Piece p{m.capturedStart(), 0, {}};
+        Piece p {m.capturedStart(), 0, {}};
         if (!m.captured(u"url"_s).isEmpty()) {
             // Punctuation after an address belongs to the sentence; closing brackets only when unopened.
-            while (!s.isEmpty() && (u".,!?:;'\"…»”"_s.contains(s.back()) || (s.back() == ')'_L1 && s.count(')'_L1) > s.count('('_L1))
-                                    || (s.back() == ']'_L1 && s.count(']'_L1) > s.count('['_L1))))
+            while (!s.isEmpty()
+                   && (u".,!?:;'\"…»”"_s.contains(s.back()) || (s.back() == ')'_L1 && s.count(')'_L1) > s.count('('_L1))
+                       || (s.back() == ']'_L1 && s.count(']'_L1) > s.count('['_L1))))
                 s.chop(1);
             if (Link::fromUrl(s).kind == Link::None)
                 continue;
@@ -217,9 +222,7 @@ RichText::RichText(QWidget *parent)
     setWordWrap(true);
     setTextFormat(Qt::RichText);
     setTextInteractionFlags(Qt::TextBrowserInteraction); // selectable, and links reachable with Tab
-    connect(this, &QLabel::linkActivated, this, [this](const QString &href) {
-        activate(href, QGuiApplication::keyboardModifiers() & Qt::ControlModifier);
-    });
+    connect(this, &QLabel::linkActivated, this, [this](const QString &href) { activate(href, QGuiApplication::keyboardModifiers() & Qt::ControlModifier); });
     connect(this, &QLabel::linkHovered, this, [this](const QString &href) {
         m_hover = href;
         const Link l = Link::fromHref(href);
@@ -283,16 +286,19 @@ void RichText::contextMenuEvent(QContextMenuEvent *e)
     const QString href = m_hover;
     const Link l = Link::fromHref(href);
     if (l.kind != Link::None) {
-        connect(m->addAction(l.kind == Link::Seek ? tr("Go to %1").arg(Sample::duration(l.seconds)) : tr("Open")), &QAction::triggered, this, [this, href] { activate(href, false); });
+        connect(m->addAction(l.kind == Link::Seek ? tr("Go to %1").arg(Sample::duration(l.seconds)) : tr("Open")), &QAction::triggered, this,
+                [this, href] { activate(href, false); });
         if (l.kind != Link::Seek) {
             if (l.kind != Link::Web)
                 connect(m->addAction(Glyphs::theme("tab-new"), tr("Open in new tab")), &QAction::triggered, this, [this, href] { activate(href, true); });
-            connect(m->addAction(Glyphs::theme("edit-copy"), tr("Copy link")), &QAction::triggered, this, [l] { QGuiApplication::clipboard()->setText(l.url); });
+            connect(m->addAction(Glyphs::theme("edit-copy"), tr("Copy link")), &QAction::triggered, this,
+                    [l] { QGuiApplication::clipboard()->setText(l.url); });
         }
         m->addSeparator();
     }
     if (hasSelectedText())
-        connect(m->addAction(Glyphs::theme("edit-copy"), tr("Copy selection")), &QAction::triggered, this, [t = selectedText()] { QGuiApplication::clipboard()->setText(t); });
+        connect(m->addAction(Glyphs::theme("edit-copy"), tr("Copy selection")), &QAction::triggered, this,
+                [t = selectedText()] { QGuiApplication::clipboard()->setText(t); });
     connect(m->addAction(Glyphs::theme("edit-copy"), tr("Copy text")), &QAction::triggered, this, [t = m_plain] { QGuiApplication::clipboard()->setText(t); });
     m->popup(e->globalPos());
 }

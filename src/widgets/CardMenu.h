@@ -1,9 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include "data/Sample.h"
+
 #include <QAbstractButton>
 #include <QPersistentModelIndex>
-#include <QPointer>
 #include <QPixmap>
+#include <QPointer>
 class QMenu;
 class QTimer;
 class QToolButton;

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "dialogs/TranscriptMenu.h"
 
 #include "data/Library.h"
@@ -12,10 +15,10 @@
 #include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QGuiApplication>
-#include <QInputDialog>
-#include <QLineEdit>
 #include <QHBoxLayout>
+#include <QInputDialog>
 #include <QLabel>
+#include <QLineEdit>
 #include <QLocale>
 #include <QMenu>
 #include <QPlainTextEdit>
@@ -30,7 +33,7 @@ QComboBox *languages()
 {
     auto *box = new QComboBox;
     box->addItem(QObject::tr("Written or spoken language"), QString());
-    QStringList codes{QLocale().name().left(2), u"en"_s, u"ar"_s};
+    QStringList codes {QLocale().name().left(2), u"en"_s, u"ar"_s};
     for (const char *c : {"fr", "de", "es", "pt", "it", "tr", "ru", "hi", "ur", "fa", "id", "ja", "ko", "zh"})
         codes << QString::fromLatin1(c);
     codes.removeDuplicates();
@@ -43,7 +46,8 @@ QComboBox *languages()
 }
 
 /// `group`: chosen at first. `suggested`: the name a new group would get; it is then the first choice.
-QDialog *dialog(QWidget *parent, const QString &title, QWidget *top, const QString &group, const QString &suggested, std::function<bool(const QString &language, const QString &group)> go)
+QDialog *dialog(QWidget *parent, const QString &title, QWidget *top, const QString &group, const QString &suggested,
+                std::function<bool(const QString &language, const QString &group)> go)
 {
     auto *d = new QDialog(parent);
     d->setAttribute(Qt::WA_DeleteOnClose);
@@ -120,16 +124,18 @@ void TranscriptMenu::add(QMenu *m, const Video &v, QWidget *owner, std::function
 
 void TranscriptMenu::groups(QMenu *m, QWidget *parent, std::function<void(const QString &)> chosen, const QString &suggested)
 {
-    QObject::connect(m->addAction(Glyphs::theme("folder-new", "list-add"), QObject::tr("New group…")), &QAction::triggered, parent, [parent, chosen, suggested] {
-        bool ok = false;
-        const QString n = QInputDialog::getText(parent->window(), QObject::tr("New group"), QObject::tr("Name:"), QLineEdit::Normal, suggested, &ok);
-        if (ok && !n.trimmed().isEmpty())
-            chosen(Transcripts::self().createGroup(n));
-    });
+    QObject::connect(
+        m->addAction(Glyphs::theme("folder-new", "list-add"), QObject::tr("New group…")), &QAction::triggered, parent, [parent, chosen, suggested] {
+            bool ok = false;
+            const QString n = QInputDialog::getText(parent->window(), QObject::tr("New group"), QObject::tr("Name:"), QLineEdit::Normal, suggested, &ok);
+            if (ok && !n.trimmed().isEmpty())
+                chosen(Transcripts::self().createGroup(n));
+        });
     if (!Transcripts::self().groups().isEmpty())
         m->addSeparator();
     for (const auto &g : Transcripts::self().groups())
-        QObject::connect(m->addAction(Glyphs::theme("folder"), QString(g.name).replace('&'_L1, u"&&"_s)), &QAction::triggered, parent, [chosen, id = g.id] { chosen(id); });
+        QObject::connect(m->addAction(Glyphs::theme("folder"), QString(g.name).replace('&'_L1, u"&&"_s)), &QAction::triggered, parent,
+                         [chosen, id = g.id] { chosen(id); });
 }
 
 void TranscriptMenu::askLinks(QWidget *parent, const QString &group)

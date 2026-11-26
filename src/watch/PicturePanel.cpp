@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "watch/PicturePanel.h"
 
 #include "theme/Glyphs.h"
@@ -14,6 +17,7 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QWheelEvent>
+
 #include <cmath>
 using namespace Qt::StringLiterals;
 
@@ -45,9 +49,19 @@ PicturePanel::PicturePanel(VideoSurface *video, QWidget *overlay)
     grid->setHorizontalSpacing(8);
     grid->setVerticalSpacing(2);
     col->addLayout(grid);
-    const struct { const char *name; QString text; int from, to; } rows[] = {
-        {"zoom", tr("Zoom"), 0, 300}, {"x", tr("Left–right"), -100, 100}, {"y", tr("Up–down"), -100, 100}, {"contrast", tr("Contrast"), -100, 100},
-        {"brightness", tr("Brightness"), -100, 100}, {"saturation", tr("Color"), -100, 100}, {"gamma", tr("Gamma"), -100, 100}, {"hue", tr("Hue"), -100, 100}};
+    const struct
+    {
+        const char *name;
+        QString text;
+        int from, to;
+    } rows[] = {{"zoom", tr("Zoom"), 0, 300},
+                {"x", tr("Left–right"), -100, 100},
+                {"y", tr("Up–down"), -100, 100},
+                {"contrast", tr("Contrast"), -100, 100},
+                {"brightness", tr("Brightness"), -100, 100},
+                {"saturation", tr("Color"), -100, 100},
+                {"gamma", tr("Gamma"), -100, 100},
+                {"hue", tr("Hue"), -100, 100}};
     int n = 0;
     for (const auto &r : rows) {
         auto *s = new QSlider(Qt::Horizontal);
@@ -97,7 +111,8 @@ void PicturePanel::sync()
     m_syncing = true;
     const VideoSurface::Look l = m_video->look();
     const double most = qMax(0.0001, VideoSurface::mostPan(l.zoom));
-    const int values[] = {qRound(l.zoom * 100), qRound(l.panX / most * 100), qRound(l.panY / most * 100), l.contrast, l.brightness, l.saturation, l.gamma, l.hue};
+    const int values[]
+        = {qRound(l.zoom * 100), qRound(l.panX / most * 100), qRound(l.panY / most * 100), l.contrast, l.brightness, l.saturation, l.gamma, l.hue};
     for (int i = 0; i < m_sliders.size(); ++i) {
         m_sliders[i]->setValue(values[i]);
         m_values[i]->setText(i == 0 ? u"%1%"_s.arg(qRound(std::exp2(l.zoom) * 100)) : QString::number(m_sliders[i]->value()));

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 package com.localebro.okhttpprofiler;
 
 public class OkHttpProfilerInterceptor implements okhttp3.Interceptor {

@@ -1,60 +1,63 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "app/MainWindow.h"
 
-#include "app/Shell.h"
-#include "app/TabPage.h"
-#include "services/YouTube.h"
 #include "app/BellMenu.h"
 #include "app/PlaylistFolder.h"
-#include "services/ShortsPool.h"
-#include "shorts/ShortsView.h"
-#include "theme/Metrics.h"
+#include "app/Shell.h"
+#include "app/TabPage.h"
 #include "data/Library.h"
 #include "dialogs/SignInDialog.h"
 #include "pages/Pages.h"
 #include "services/Engine.h"
+#include "services/ShortsPool.h"
 #include "services/StreamResolver.h"
+#include "services/YouTube.h"
+#include "shorts/ShortsView.h"
 #include "theme/Glass.h"
 #include "theme/Glyphs.h"
 #include "theme/Hero.h"
-#include "widgets/SideList.h"
+#include "theme/Metrics.h"
 #include "watch/PlayerOverlay.h"
 #include "watch/VideoSurface.h"
 #include "watch/WatchPage.h"
 #include "widgets/Common.h"
 #include "widgets/RichText.h"
+#include "widgets/SideList.h"
 #include "widgets/TabStrip.h"
 #include "widgets/VideoCards.h"
 
 #include <QAbstractSlider>
 #include <QAction>
+#include <QActionGroup>
 #include <QApplication>
 #include <QCloseEvent>
-#include <QActionGroup>
 #include <QComboBox>
-#include <QDesktopServices>
-#include <QOpenGLWidget>
-#include <QRegularExpression>
-#include <QUrl>
 #include <QCompleter>
-#include <QJsonArray>
-#include <QMessageBox>
-#include <QPushButton>
-#include <QStringListModel>
-#include <QTimer>
+#include <QDesktopServices>
 #include <QHBoxLayout>
-#include <QLabel>
+#include <QJsonArray>
 #include <QJsonObject>
+#include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMenu>
+#include <QMessageBox>
 #include <QMimeData>
+#include <QOpenGLWidget>
 #include <QPlainTextEdit>
+#include <QPushButton>
+#include <QRegularExpression>
 #include <QSettings>
 #include <QSlider>
 #include <QSplitter>
+#include <QStringListModel>
 #include <QTextEdit>
+#include <QTimer>
 #include <QToolBar>
 #include <QToolButton>
+#include <QUrl>
 #include <QVBoxLayout>
 #include <QWidgetAction>
 using namespace Qt::StringLiterals;
@@ -108,7 +111,10 @@ MainWindow::MainWindow(const QString &clip, bool glass)
     Thumbs::self().connectAhead();
     qApp->installEventFilter(this);
     for (int s : {6, 600}) // once the first page is there, and again after a while
-        QTimer::singleShot(s * 1000, this, [this] { if (isVisible()) ShortsPool::self().warm(); });
+        QTimer::singleShot(s * 1000, this, [this] {
+            if (isVisible())
+                ShortsPool::self().warm();
+        });
     setAcceptDrops(true);
     connect(&Links::self(), &Links::opened, this, &MainWindow::follow);
     connect(tabs(), &TabBar::muteRequested, this, [this](int id) {
@@ -289,7 +295,7 @@ void MainWindow::syncTab(TabPage *p)
         w->setTheater(m_theater);
     m_back->setEnabled(p->canBack());
     m_forward->setEnabled(p->canForward());
-    setWindowTitle(p->title() + u" – GlassTube"_s);
+    setWindowTitle(p->title() + u" - GlassTube"_s);
     const QSignalBlocker b(m_sections);
     QListWidgetItem *here = nullptr;
     if (!p->onVideo())
@@ -356,7 +362,8 @@ void MainWindow::togglePip()
 static Link linkIn(const QString &text)
 {
     const QString t = text.trimmed();
-    static const QRegularExpression address(u"^(https?://|www\\.|youtu\\.be/|(m\\.|music\\.)?youtube\\.com/)\\S+$"_s, QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression address(u"^(https?://|www\\.|youtu\\.be/|(m\\.|music\\.)?youtube\\.com/)\\S+$"_s,
+                                            QRegularExpression::CaseInsensitiveOption);
     return address.match(t).hasMatch() ? Link::fromUrl(t) : Link();
 }
 
@@ -412,10 +419,16 @@ QJsonObject MainWindow::session() const
         const auto &place = p->place();
         if (p->onVideo() && YouTube::isReal(place.video.id)) {
             const Video &v = place.video;
-            list << QJsonObject{{u"id"_s, v.id}, {u"title"_s, v.title}, {u"channel"_s, v.channel}, {u"channelId"_s, v.channelId}, {u"seconds"_s, v.seconds}, {u"list"_s, v.listId},
-                                {u"at"_s, p->player() && !p->asleep() ? p->player()->surface()->position() : double(v.startSeconds)}, {u"current"_s, i == tabs()->currentIndex()}};
+            list << QJsonObject {{u"id"_s, v.id},
+                                 {u"title"_s, v.title},
+                                 {u"channel"_s, v.channel},
+                                 {u"channelId"_s, v.channelId},
+                                 {u"seconds"_s, v.seconds},
+                                 {u"list"_s, v.listId},
+                                 {u"at"_s, p->player() && !p->asleep() ? p->player()->surface()->position() : double(v.startSeconds)},
+                                 {u"current"_s, i == tabs()->currentIndex()}};
         } else if (!p->onVideo() && !place.section.startsWith("List:"_L1) && !place.section.startsWith("Short:"_L1)) { // those name things only this run knows
-            list << QJsonObject{{u"section"_s, place.section}, {u"current"_s, i == tabs()->currentIndex()}};
+            list << QJsonObject {{u"section"_s, place.section}, {u"current"_s, i == tabs()->currentIndex()}};
         }
     }
     return {{u"tabs"_s, list}, {u"geometry"_s, QString::fromLatin1(saveGeometry().toBase64())}};
@@ -493,8 +506,8 @@ void MainWindow::tabMenu(int id, const QPoint &global)
     });
     if (p->player()) {
         const bool muted = p->player()->surface()->muted();
-        connect(m->addAction(Glyphs::theme(muted ? "audio-volume-high" : "audio-volume-muted"), muted ? tr("Unmute tab") : tr("Mute tab")),
-                &QAction::triggered, this, [this, id, muted] {
+        connect(m->addAction(Glyphs::theme(muted ? "audio-volume-high" : "audio-volume-muted"), muted ? tr("Unmute tab") : tr("Mute tab")), &QAction::triggered,
+                this, [this, id, muted] {
                     if (TabPage *t = m_pages.value(id); t && t->player())
                         t->player()->surface()->setMuted(!muted);
                 });
@@ -589,45 +602,59 @@ void MainWindow::follow(const Link &l, bool inNewTab)
             PlaylistFolder::open(page(), list);
             break;
         }
-        section(u"Channel:VL%1|%2"_s.arg(l.id, tr("Playlist"))); break;
-    case Link::Channel: section(u"Channel:%1|%2"_s.arg(l.id, tr("Channel"))); break;
-    case Link::Tag: section(u"Search:"_s + l.id); break;
-    case Link::Web: QDesktopServices::openUrl(QUrl(l.url)); break;
+        section(u"Channel:VL%1|%2"_s.arg(l.id, tr("Playlist")));
+        break;
+    case Link::Channel:
+        section(u"Channel:%1|%2"_s.arg(l.id, tr("Channel")));
+        break;
+    case Link::Tag:
+        section(u"Search:"_s + l.id);
+        break;
+    case Link::Web:
+        QDesktopServices::openUrl(QUrl(l.url));
+        break;
     case Link::Handle:
         if (!Engine::live()) {
             section(u"Search:"_s + l.id);
             break;
         }
         // The engine has no lookup by handle; a channel search finds the one that carries it.
-        Engine::self().groups(u"search"_s, {{u"query"_s, l.id}, {u"options"_s, 1 << 9}}, this, [this, l, inNewTab](const QList<FeedGroup> &groups) {
-            Video hit;
-            for (const FeedGroup &g : groups)
-                for (const Video &v : g.items)
-                    if (hit.channelId.isEmpty() && v.kind == Video::Channel && v.handleName.compare(l.id, Qt::CaseInsensitive) == 0)
-                        hit = v;
-            if (!page())
-                return;
-            TabPage *t = inNewTab ? newTab(false) : page();
-            if (hit.channelId.isEmpty())
-                t->goSection(u"Search:"_s + l.id);
-            else
-                t->goSection(u"Channel:%1|%2"_s.arg(hit.channelId, hit.title));
-        }, [](const QString &error) {
-            if (!error.isEmpty())
-                Q_EMIT Library::self().notice(error, {});
-        });
+        Engine::self().groups(
+            u"search"_s, {{u"query"_s, l.id}, {u"options"_s, 1 << 9}}, this,
+            [this, l, inNewTab](const QList<FeedGroup> &groups) {
+                Video hit;
+                for (const FeedGroup &g : groups)
+                    for (const Video &v : g.items)
+                        if (hit.channelId.isEmpty() && v.kind == Video::Channel && v.handleName.compare(l.id, Qt::CaseInsensitive) == 0)
+                            hit = v;
+                if (!page())
+                    return;
+                TabPage *t = inNewTab ? newTab(false) : page();
+                if (hit.channelId.isEmpty())
+                    t->goSection(u"Search:"_s + l.id);
+                else
+                    t->goSection(u"Channel:%1|%2"_s.arg(hit.channelId, hit.title));
+            },
+            [](const QString &error) {
+                if (!error.isEmpty())
+                    Q_EMIT Library::self().notice(error, {});
+            });
         break;
     case Link::Seek:
-    case Link::None: break;
+    case Link::None:
+        break;
     }
 }
 
 void MainWindow::playerAction(const QString &text, const QList<QKeySequence> &keys, std::function<void(PlayerOverlay *)> f, bool repeat)
 {
-    action(text, keys, [this, f] {
-        if (WatchPage *w = activePlayer())
-            f(w->overlay());
-    }, repeat);
+    action(
+        text, keys,
+        [this, f] {
+            if (WatchPage *w = activePlayer())
+                f(w->overlay());
+        },
+        repeat);
 }
 
 void MainWindow::buildActions()
@@ -673,25 +700,34 @@ void MainWindow::buildActions()
     m_escape->setEnabled(false);
     action(tr("Picture in picture"), {K(Qt::Key_P), K(Qt::Key_I)}, [this] { togglePip(); });
     playerAction(tr("Skip segment"), {K(Qt::Key_Return), K(Qt::Key_Enter)}, [](auto *o) { o->takeOffer(); });
-    action(tr("Next video"), {K(Qt::SHIFT | Qt::Key_N)}, [this] { if (watch()) watch()->playNext(); });
-    action(tr("Previous video"), {K(Qt::SHIFT | Qt::Key_P)}, [this] { if (watch()) page()->back(); });
+    action(tr("Next video"), {K(Qt::SHIFT | Qt::Key_N)}, [this] {
+        if (watch())
+            watch()->playNext();
+    });
+    action(tr("Previous video"), {K(Qt::SHIFT | Qt::Key_P)}, [this] {
+        if (watch())
+            page()->back();
+    });
     action(tr("Search"), {K(Qt::CTRL | Qt::Key_L), K(Qt::Key_Slash)}, [this] {
         if (isFullScreen())
             toggleFullscreen();
         openSearch(true);
     });
-    action(tr("Side panel"), {K(Qt::Key_F10)}, [this] { if (watch()) watch()->setPanelShown(!watch()->panelShown()); });
+    action(tr("Side panel"), {K(Qt::Key_F10)}, [this] {
+        if (watch())
+            watch()->setPanelShown(!watch()->panelShown());
+    });
 
     action(tr("New tab"), {K(Qt::CTRL | Qt::Key_T)}, [this] { newTab(); });
     action(tr("Close tab"), {K(Qt::CTRL | Qt::Key_W), K(Qt::CTRL | Qt::Key_F4)}, [this] { closeTab(idOf(page())); });
     action(tr("Reopen closed tab"), {K(Qt::CTRL | Qt::SHIFT | Qt::Key_T)}, [this] { reopenTab(); });
     action(tr("Next tab"), {K(Qt::CTRL | Qt::Key_Tab), K(Qt::CTRL | Qt::Key_PageDown)}, [this] { cycle(1); }, true);
-    action(tr("Previous tab"), {K(Qt::CTRL | Qt::SHIFT | Qt::Key_Backtab), K(Qt::CTRL | Qt::SHIFT | Qt::Key_Tab), K(Qt::CTRL | Qt::Key_PageUp)},
-           [this] { cycle(-1); }, true);
+    action(
+        tr("Previous tab"), {K(Qt::CTRL | Qt::SHIFT | Qt::Key_Backtab), K(Qt::CTRL | Qt::SHIFT | Qt::Key_Tab), K(Qt::CTRL | Qt::Key_PageUp)},
+        [this] { cycle(-1); }, true);
     for (int n = 1; n <= 9; ++n)
-        action(tr("Tab %1").arg(n), {K(Qt::CTRL | Qt::Key(Qt::Key_0 + n))}, [this, n] {
-            tabs()->setCurrentIndex(n == 9 ? tabs()->count() - 1 : qMin(n - 1, tabs()->count() - 1));
-        });
+        action(tr("Tab %1").arg(n), {K(Qt::CTRL | Qt::Key(Qt::Key_0 + n))},
+               [this, n] { tabs()->setCurrentIndex(n == 9 ? tabs()->count() - 1 : qMin(n - 1, tabs()->count() - 1)); });
 }
 
 bool MainWindow::eventFilter(QObject *o, QEvent *e)
@@ -709,11 +745,11 @@ bool MainWindow::eventFilter(QObject *o, QEvent *e)
         const bool function = k->key() >= Qt::Key_F1 && k->key() <= Qt::Key_F35;
         if (w && w->window() == this && plain && !function) {
             const bool text = qobject_cast<QLineEdit *>(w) || qobject_cast<QTextEdit *>(w) || qobject_cast<QPlainTextEdit *>(w);
-            const bool navigates = qobject_cast<QAbstractItemView *>(w) || qobject_cast<QAbstractSlider *>(w)
-                || qobject_cast<QTabBar *>(w) || qobject_cast<QComboBox *>(w);
+            const bool navigates
+                = qobject_cast<QAbstractItemView *>(w) || qobject_cast<QAbstractSlider *>(w) || qobject_cast<QTabBar *>(w) || qobject_cast<QComboBox *>(w);
             const bool enter = k->key() == Qt::Key_Return || k->key() == Qt::Key_Enter;
             const bool presses = qobject_cast<QAbstractButton *>(w) && k->key() == Qt::Key_Space;
-            static const QSet<int> nav{Qt::Key_Left, Qt::Key_Right, Qt::Key_Up, Qt::Key_Down, Qt::Key_Home, Qt::Key_End};
+            static const QSet<int> nav {Qt::Key_Left, Qt::Key_Right, Qt::Key_Up, Qt::Key_Down, Qt::Key_Home, Qt::Key_End};
             if ((text && k->key() != Qt::Key_Escape) || presses || (navigates && (enter || nav.contains(k->key())))) {
                 e->accept();
                 return true;
@@ -889,8 +925,8 @@ void MainWindow::buildAccount()
             connect(none, &QAction::triggered, this, [] { Engine::self().select(-1); });
             menu->addSeparator();
         }
-        connect(menu->addAction(Glyphs::theme("list-add-user", "list-add"), e.accounts().isEmpty() ? tr("Sign in…") : tr("Add account…")), &QAction::triggered, this,
-                [this] { (new SignInDialog(this))->open(); });
+        connect(menu->addAction(Glyphs::theme("list-add-user", "list-add"), e.accounts().isEmpty() ? tr("Sign in…") : tr("Add account…")), &QAction::triggered,
+                this, [this] { (new SignInDialog(this))->open(); });
         if (e.signedIn()) {
             const Account a = e.current();
             connect(menu->addAction(Glyphs::theme("system-log-out"), tr("Sign out %1").arg(a.name)), &QAction::triggered, this, [this, a] {
@@ -1022,12 +1058,24 @@ QWidget *MainWindow::buildSidebar()
     seeThrough(m_sections);
     m_sections->setIconSize({22, 22});
     m_sections->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    const struct { const char *ic; const char *text; } rows[] = {
-        {"go-home", "Home"}, {"rss", "Subscriptions"}, {"media-playback-start", "Shorts"}, {"compass", "Explore"},
+    const struct
+    {
+        const char *ic;
+        const char *text;
+    } rows[] = {
+        {"go-home", "Home"},
+        {"rss", "Subscriptions"},
+        {"media-playback-start", "Shorts"},
+        {"compass", "Explore"},
         {nullptr, "You"},
-        {"im-user", "Channels"}, {"view-media-playlist", "Playlists"}, {"document-open-recent", "History"}, // Fluent's view-history is a magnifier
-        {"media-playlist-append", "Queue"}, {"folder-download", "Downloads"},
-        {"view-list-text", "Transcripts"}, {"dialog-messages", "Comments"}, {"document-edit", "Notes"},
+        {"im-user", "Channels"},
+        {"view-media-playlist", "Playlists"},
+        {"document-open-recent", "History"}, // Fluent's view-history is a magnifier
+        {"media-playlist-append", "Queue"},
+        {"folder-download", "Downloads"},
+        {"view-list-text", "Transcripts"},
+        {"dialog-messages", "Comments"},
+        {"document-edit", "Notes"},
     };
     for (const auto &r : rows) {
         auto *it = new QListWidgetItem(tr(r.text), m_sections);

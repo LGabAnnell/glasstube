@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "shorts/ShortsView.h"
 
 #include "data/Library.h"
@@ -5,8 +8,8 @@
 #include "dialogs/CommentsDialog.h"
 #include "dialogs/DownloadDialog.h"
 #include "dialogs/SaveMenu.h"
-#include "dialogs/TranscriptMenu.h"
 #include "dialogs/SignInDialog.h"
+#include "dialogs/TranscriptMenu.h"
 #include "services/Engine.h"
 #include "services/MediaCache.h"
 #include "services/ShortsPool.h"
@@ -23,10 +26,10 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QDateTime>
+#include <QElapsedTimer>
 #include <QGuiApplication>
 #include <QJsonArray>
 #include <QKeyEvent>
-#include <QElapsedTimer>
 #include <QLabel>
 #include <QMenu>
 #include <QMouseEvent>
@@ -39,16 +42,29 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QWheelEvent>
+
 #include <cmath>
 using namespace Qt::StringLiterals;
 
 static QString s_clip;
 static QPair<QList<Video>, int> s_handed;
 
-void ShortsView::setSampleClip(const QString &f) { s_clip = f; }
-QString ShortsView::sampleClip() { return s_clip; }
-void ShortsView::hand(const QList<Video> &list, int at) { s_handed = {list, at}; }
-QPair<QList<Video>, int> ShortsView::take() { return std::exchange(s_handed, {}); }
+void ShortsView::setSampleClip(const QString &f)
+{
+    s_clip = f;
+}
+QString ShortsView::sampleClip()
+{
+    return s_clip;
+}
+void ShortsView::hand(const QList<Video> &list, int at)
+{
+    s_handed = {list, at};
+}
+QPair<QList<Video>, int> ShortsView::take()
+{
+    return std::exchange(s_handed, {});
+}
 
 // ---------------------------------------------------------------- one Short
 
@@ -192,7 +208,10 @@ ShortCell::ShortCell(QWidget *parent)
             Q_EMIT unplayable();
         }
     });
-    connect(&Thumbs::self(), &Thumbs::arrived, m_face, [this] { if (m_poster > 0) m_face->update(); });
+    connect(&Thumbs::self(), &Thumbs::arrived, m_face, [this] {
+        if (m_poster > 0)
+            m_face->update();
+    });
 }
 
 void ShortCell::resizeEvent(QResizeEvent *e)
@@ -373,7 +392,10 @@ ShortsView::ShortsView(QWidget *parent)
     m_comments = new CommentsPanel;
     sc->addWidget(m_comments, 1);
     m_sheet->hide();
-    connect(m_comments, &CommentsPanel::seek, this, [this](double s) { if (current()) current()->surface()->seek(s); });
+    connect(m_comments, &CommentsPanel::seek, this, [this](double s) {
+        if (current())
+            current()->surface()->seek(s);
+    });
 
     m_release = new QTimer(this);
     m_release->setSingleShot(true);
@@ -497,48 +519,54 @@ void ShortsView::more()
     }
     m_loading = true;
     if (m_isFeed && m_subs) {
-        ShortsPool::self().subscriptions(m_from, this, [this, round = m_feedRound](const QList<Video> &list) {
-            if (round == m_feedRound)
-                got(list);
-        }, [this, round = m_feedRound](int next, const QString &error) {
-            if (round != m_feedRound)
-                return;
-            m_loading = false;
-            m_from = next;
-            m_endless = next >= 0;
-            if (m_items.isEmpty() && m_endless)
-                more();
-            else if (m_items.isEmpty())
-                m_state->setText(error.isEmpty() ? tr("None of your channels has Shorts.") : error);
-        });
+        ShortsPool::self().subscriptions(
+            m_from, this,
+            [this, round = m_feedRound](const QList<Video> &list) {
+                if (round == m_feedRound)
+                    got(list);
+            },
+            [this, round = m_feedRound](int next, const QString &error) {
+                if (round != m_feedRound)
+                    return;
+                m_loading = false;
+                m_from = next;
+                m_endless = next >= 0;
+                if (m_items.isEmpty() && m_endless)
+                    more();
+                else if (m_items.isEmpty())
+                    m_state->setText(error.isEmpty() ? tr("None of your channels has Shorts.") : error);
+            });
         return;
     }
     QJsonObject p;
     if (!m_token.isEmpty())
         p[u"token"_s] = m_token;
-    Engine::self().call(u"shortsFeed"_s, p, this, [this, round = m_feedRound](const QJsonObject &o, const QString &error) {
-        if (round != m_feedRound)
-            return;
-        m_loading = false;
-        m_token = o["next"_L1].toString();
-        if (!error.isEmpty() && m_items.isEmpty())
-            m_state->setText(error);
-        m_endless = error.isEmpty() && !m_token.isEmpty();
-        fillCells();
-        if (m_endless && m_items.size() - m_at < 5)
-            more();
-    }, [this, round = m_feedRound](const QJsonValue &part) {
-        if (round != m_feedRound)
-            return;
-        QList<Video> list;
-        for (const auto &x : part.toArray()) {
-            Video v = Engine::parseVideo(x.toObject());
-            v.kind = Video::Video_;
-            v.shorts = true;
-            list << v;
-        }
-        got(list);
-    });
+    Engine::self().call(
+        u"shortsFeed"_s, p, this,
+        [this, round = m_feedRound](const QJsonObject &o, const QString &error) {
+            if (round != m_feedRound)
+                return;
+            m_loading = false;
+            m_token = o["next"_L1].toString();
+            if (!error.isEmpty() && m_items.isEmpty())
+                m_state->setText(error);
+            m_endless = error.isEmpty() && !m_token.isEmpty();
+            fillCells();
+            if (m_endless && m_items.size() - m_at < 5)
+                more();
+        },
+        [this, round = m_feedRound](const QJsonValue &part) {
+            if (round != m_feedRound)
+                return;
+            QList<Video> list;
+            for (const auto &x : part.toArray()) {
+                Video v = Engine::parseVideo(x.toObject());
+                v.kind = Video::Video_;
+                v.shorts = true;
+                list << v;
+            }
+            got(list);
+        });
 }
 
 /// What is before, here and next gets a player each; they are reused as one moves on.
@@ -609,7 +637,8 @@ void ShortsView::arrived()
         m_subscribe->setText(tr("Subscribe"));
         m_channelId = current()->video().channelId;
         m_channelImage.clear();
-        m_channel->setIcon(QIcon(Thumbs::self().avatar({}, current()->video().channel.isEmpty() ? u"?"_s : current()->video().channel, 40, devicePixelRatioF())));
+        m_channel->setIcon(
+            QIcon(Thumbs::self().avatar({}, current()->video().channel.isEmpty() ? u"?"_s : current()->video().channel, 40, devicePixelRatioF())));
         m_comments->setVideo(current()->video());
         m_rest->start();
     }
@@ -813,8 +842,13 @@ void ShortsView::rate(bool up)
     if (up && b->isChecked())
         Hero::burst(b, palette().color(QPalette::Highlight));
     if (YouTube::isReal(current()->video().id) && Engine::live())
-        Engine::self().act(u"rate"_s, {{u"videoId"_s, current()->video().id}, {u"value"_s, b->isChecked() ? (up ? u"like"_s : u"dislike"_s) : (up ? u"unlike"_s : u"undislike"_s)}},
-                           [b = QPointer(b)](const QString &e) { if (b && !e.isEmpty()) b->setChecked(!b->isChecked()); });
+        Engine::self().act(
+            u"rate"_s,
+            {{u"videoId"_s, current()->video().id}, {u"value"_s, b->isChecked() ? (up ? u"like"_s : u"dislike"_s) : (up ? u"unlike"_s : u"undislike"_s)}},
+            [b = QPointer(b)](const QString &e) {
+                if (b && !e.isEmpty())
+                    b->setChecked(!b->isChecked());
+            });
 }
 
 void ShortsView::menu()
@@ -826,7 +860,7 @@ void ShortsView::menu()
     m->setAttribute(Qt::WA_DeleteOnClose);
     if (m_save->isHidden())
         SaveMenu::fill(m->addMenu(Glyphs::theme("bookmark-new"), tr("Save")), v);
-    for (QAbstractButton *b : std::initializer_list<QAbstractButton *>{m_dislike, m_share, m_subscribe})
+    for (QAbstractButton *b : std::initializer_list<QAbstractButton *> {m_dislike, m_share, m_subscribe})
         if (b->isHidden())
             connect(m->addAction(b->icon(), b == m_subscribe ? m_subscribe->text() : b->toolTip()), &QAction::triggered, b, &QAbstractButton::click);
     if (m_channel->isHidden())
@@ -868,7 +902,8 @@ bool ShortsView::event(QEvent *e)
 {
     if (e->type() == QEvent::ShortcutOverride) { // these keys belong to Shorts while it has the focus
         auto *k = static_cast<QKeyEvent *>(e);
-        static const QSet<int> mine{Qt::Key_Up, Qt::Key_Down, Qt::Key_J, Qt::Key_K, Qt::Key_PageUp, Qt::Key_PageDown, Qt::Key_Space, Qt::Key_M, Qt::Key_L, Qt::Key_C, Qt::Key_Left, Qt::Key_Right, Qt::Key_Home};
+        static const QSet<int> mine {Qt::Key_Up, Qt::Key_Down, Qt::Key_J, Qt::Key_K,    Qt::Key_PageUp, Qt::Key_PageDown, Qt::Key_Space,
+                                     Qt::Key_M,  Qt::Key_L,    Qt::Key_C, Qt::Key_Left, Qt::Key_Right,  Qt::Key_Home};
         if (k->modifiers() == Qt::NoModifier && mine.contains(k->key())) {
             e->accept();
             return true;
@@ -881,10 +916,14 @@ void ShortsView::keyPressEvent(QKeyEvent *e)
 {
     VideoSurface *s = current() ? current()->surface() : nullptr;
     switch (e->key()) {
-    case Qt::Key_Down: case Qt::Key_J: case Qt::Key_PageDown:
+    case Qt::Key_Down:
+    case Qt::Key_J:
+    case Qt::Key_PageDown:
         step(1);
         return;
-    case Qt::Key_Up: case Qt::Key_K: case Qt::Key_PageUp:
+    case Qt::Key_Up:
+    case Qt::Key_K:
+    case Qt::Key_PageUp:
         step(-1);
         return;
     case Qt::Key_Home:
@@ -894,7 +933,8 @@ void ShortsView::keyPressEvent(QKeyEvent *e)
         if (!e->isAutoRepeat())
             togglePlay();
         return;
-    case Qt::Key_Left: case Qt::Key_Right:
+    case Qt::Key_Left:
+    case Qt::Key_Right:
         if (s)
             s->seek(qBound(0.0, s->position() + (e->key() == Qt::Key_Left ? -3 : 3), qMax(0.0, s->duration() - 0.3)));
         return;

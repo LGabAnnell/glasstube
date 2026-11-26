@@ -1,17 +1,23 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include "services/YouTube.h"
+
 #include <QJsonObject>
 #include <QObject>
+
 #include <functional>
 
 /// Giving back to SponsorBlock: new segments, votes, a name. Every call is something the user did.
 namespace SponsorContrib
 {
 /// A segment being made, before it is sent.
-struct Draft {
+struct Draft
+{
     QString category = QStringLiteral("sponsor");
     QString action = QStringLiteral("skip"); // skip, mute, poi
-    double start = 0, end = -1;              // end < 0: not marked yet
+    double start = 0, end = -1; // end < 0: not marked yet
 };
 
 QString server(); // https://sponsor.ajay.app, or GLASSTUBE_SPONSORBLOCK for tests

@@ -1,16 +1,21 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include <QList>
 #include <QObject>
 #include <QPair>
 #include <QString>
 #include <QStringList>
+
 #include <functional>
 
 /// What a channel says about itself.
-struct ChannelInfo {
+struct ChannelInfo
+{
     QString id, name, handle, avatar, subscribers, videos, description, link, moreLinks, aboutKey;
     QList<QPair<int, QString>> banners; // width and address, smallest first
-    QStringList tabs;                   // as YouTube calls them, in English
+    QStringList tabs; // as YouTube calls them, in English
     bool verified = false;
     // From "About", asked for separately:
     QString views, joined, country;

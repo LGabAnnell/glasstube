@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "theme/Motion.h"
 #include "theme/Spring.h"
 
@@ -5,6 +8,7 @@
 #include <QGuiApplication>
 #include <QScreen>
 #include <QTimer>
+
 #include <algorithm>
 
 static QElapsedTimer &clock_()
@@ -74,9 +78,9 @@ void FrameClock::fire()
     for (const Entry &e : copy)
         if (!e.owner || !e.tick(dt))
             over.push_back(e.owner);
-    m_entries.erase(std::remove_if(m_entries.begin(), m_entries.end(), [&](const Entry &e) {
-                        return !e.owner || std::find(over.begin(), over.end(), e.owner.data()) != over.end();
-                    }), m_entries.end());
+    m_entries.erase(std::remove_if(m_entries.begin(), m_entries.end(),
+                                   [&](const Entry &e) { return !e.owner || std::find(over.begin(), over.end(), e.owner.data()) != over.end(); }),
+                    m_entries.end());
     if (m_entries.empty())
         m_timer->stop();
 }

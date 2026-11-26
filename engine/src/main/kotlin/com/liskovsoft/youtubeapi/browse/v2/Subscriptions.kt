@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 package com.liskovsoft.youtubeapi.browse.v2
 
 import com.liskovsoft.googlecommon.common.helpers.RetrofitHelper

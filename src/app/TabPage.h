@@ -1,5 +1,9 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include "data/Sample.h"
+
 #include <QHash>
 #include <QStackedWidget>
 
@@ -11,7 +15,8 @@ class TabPage : public QStackedWidget
 {
     Q_OBJECT
 public:
-    struct Place {
+    struct Place
+    {
         QString section; // empty for a video
         Video video;
     };

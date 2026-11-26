@@ -1,7 +1,11 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "services/Recommender.h"
 
 #include <QRegularExpression>
 #include <QSet>
+
 #include <algorithm>
 #include <cmath>
 using namespace Qt::StringLiterals;
@@ -26,7 +30,8 @@ double Recommender::ageDays(const QString &age)
     const auto m = r.match(age);
     if (!m.hasMatch())
         return -1;
-    static const QHash<QString, double> unit{{u"second"_s, 1 / 86400.0}, {u"minute"_s, 1 / 1440.0}, {u"hour"_s, 1 / 24.0}, {u"day"_s, 1}, {u"week"_s, 7}, {u"month"_s, 30}, {u"year"_s, 365}};
+    static const QHash<QString, double> unit {{u"second"_s, 1 / 86400.0}, {u"minute"_s, 1 / 1440.0}, {u"hour"_s, 1 / 24.0}, {u"day"_s, 1}, {u"week"_s, 7},
+                                              {u"month"_s, 30},           {u"year"_s, 365}};
     return m.captured(1).toDouble() * unit.value(m.captured(2).toLower());
 }
 
@@ -36,7 +41,11 @@ QList<Video> Recommender::rank(const QList<Video> &candidates, const QList<Libra
     QHash<QString, double> done;
     for (const auto &s : seen)
         done[s.video.id] = s.fraction;
-    struct Scored { Video v; double score; };
+    struct Scored
+    {
+        Video v;
+        double score;
+    };
     QList<Scored> list;
     QSet<QString> have;
     for (const Video &v : candidates) {
@@ -46,7 +55,7 @@ QList<Video> Recommender::rank(const QList<Video> &candidates, const QList<Libra
         const double days = v.live ? 0 : ageDays(v.age.isEmpty() ? v.views : v.age);
         double score = 2 * std::tanh(like.value(v.channel)) + (days < 0 ? 0.3 : std::exp(-days / 10)) + (v.live ? 0.2 : 0);
         score -= 0.004 * double(list.size()); // YouTube's own order decides between equals
-        list << Scored{v, score};
+        list << Scored {v, score};
     }
     std::stable_sort(list.begin(), list.end(), [](const Scored &a, const Scored &b) { return a.score > b.score; });
     QList<Video> out;
@@ -71,7 +80,8 @@ QList<Video> Recommender::different(const QList<Video> &candidates, const QList<
         known.insert(s.video.channel);
     QList<Video> out;
     for (const Video &v : candidates)
-        if (v.kind == Video::Video_ && !v.id.isEmpty() && !v.shorts && !v.live && !known.contains(v.channel) && !have.contains(v.channel) && out.size() < most) {
+        if (v.kind == Video::Video_ && !v.id.isEmpty() && !v.shorts && !v.live && !known.contains(v.channel) && !have.contains(v.channel)
+            && out.size() < most) {
             have.insert(v.channel);
             out << v;
         }

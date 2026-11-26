@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "theme/Glyphs.h"
 
 #include <QGuiApplication>
@@ -28,7 +31,10 @@ QPainterPath thumb()
 class Engine : public QIconEngine
 {
 public:
-    explicit Engine(Glyphs::Kind k) : m_kind(k) {}
+    explicit Engine(Glyphs::Kind k)
+        : m_kind(k)
+    {
+    }
     void paint(QPainter *p, const QRect &r, QIcon::Mode mode, QIcon::State state) override
     {
         const auto group = mode == QIcon::Disabled ? QPalette::Disabled : QPalette::Active;

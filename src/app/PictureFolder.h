@@ -1,5 +1,9 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include "app/Folder.h"
+
 #include <functional>
 class QLabel;
 
@@ -13,7 +17,10 @@ public:
     /// The picture's address in this size.
     static QString sized(const QString &picture, int px);
     /// A press on `label` opens what `who` gives.
-    struct Person { QString picture, name, channel; };
+    struct Person
+    {
+        QString picture, name, channel;
+    };
     static void attach(QLabel *label, std::function<Person()> who);
 
 protected:

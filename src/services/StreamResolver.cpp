@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "services/StreamResolver.h"
 
 #include "services/MediaCache.h"
@@ -91,14 +94,13 @@ void StreamResolver::ask(const QString &id, bool urgent)
     if (!m_urgent.contains(id))
         ++m_lookups[id]; // asking again only moves it to the front
     m_urgent[id] = urgent;
-    m_proc->write(QJsonDocument(QJsonObject{{u"id"_s, n}, {u"video"_s, id}, {u"urgent"_s, urgent}}).toJson(QJsonDocument::Compact) + '\n');
+    m_proc->write(QJsonDocument(QJsonObject {{u"id"_s, n}, {u"video"_s, id}, {u"urgent"_s, urgent}}).toJson(QJsonDocument::Compact) + '\n');
 }
 
 void StreamResolver::runOnce(const QString &id)
 {
-    YouTube::run({u"-J"_s, u"--no-warnings"_s, u"--no-playlist"_s, u"--"_s, YouTube::url(id)}, this, [this, id](const QByteArray &out, const QString &error) {
-        answer(id, QJsonDocument::fromJson(out).object(), error);
-    });
+    YouTube::run({u"-J"_s, u"--no-warnings"_s, u"--no-playlist"_s, u"--"_s, YouTube::url(id)}, this,
+                 [this, id](const QByteArray &out, const QString &error) { answer(id, QJsonDocument::fromJson(out).object(), error); });
 }
 
 void StreamResolver::get(const QString &id, QObject *owner, Done done)
@@ -110,7 +112,7 @@ void StreamResolver::get(const QString &id, QObject *owner, Done done)
         return;
     }
     const bool running = m_waiting.contains(id);
-    m_waiting[id] << Waiting{owner, std::move(done)};
+    m_waiting[id] << Waiting {owner, std::move(done)};
     if (!running || !m_urgent.value(id)) // a prefetch still waiting in line moves to the front
         ask(id, true);
 }
@@ -293,10 +295,10 @@ void StreamResolver::prefetchMedia(const QString &id, int maxHeight, bool shorts
     }
     prefetch(id, shorts);
     if (m_waiting.contains(id))
-        m_waiting[id] << Waiting{this, [fetch](const QJsonObject &o, const QString &error) {
-            if (error.isEmpty())
-                fetch(o);
-        }};
+        m_waiting[id] << Waiting {this, [fetch](const QJsonObject &o, const QString &error) {
+                                      if (error.isEmpty())
+                                          fetch(o);
+                                  }};
 }
 
 namespace

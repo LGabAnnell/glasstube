@@ -1,81 +1,83 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 // Shorts, what follows a video, previews, sessions, notifications, picks, transcripts, downloads, chat, comments.
+#include "app/BellMenu.h"
 #include "app/Desktop.h"
 #include "app/MainWindow.h"
-#include "app/TabPage.h"
-#include "data/Library.h"
-#include "app/BellMenu.h"
 #include "app/PictureFolder.h"
-#include "app/VideoFolder.h"
-#include "data/ReplyTree.h"
-#include "data/Notes.h"
-#include "data/Settings.h"
-#include "services/SponsorContrib.h"
-#include "watch/SegmentPanel.h"
-#include "watch/SponsorSkipper.h"
-#include "pages/NotesPage.h"
-#include "watch/NotesPanel.h"
-#include "widgets/NoteWidgets.h"
-#include <QRandomGenerator>
-#include "widgets/CardMenu.h"
-#include <QClipboard>
-#include <QEnterEvent>
-#include <QToolButton>
-#include <QLabel>
-#include "widgets/TabStrip.h"
 #include "app/PlaylistFolder.h"
-#include "services/ChannelIndex.h"
-#include "services/ShortsPool.h"
-#include "services/Subscribed.h"
-#include "services/StreamResolver.h"
+#include "app/TabPage.h"
+#include "app/VideoFolder.h"
 #include "data/CommentArchive.h"
+#include "data/Library.h"
+#include "data/Notes.h"
+#include "data/ReplyTree.h"
+#include "data/Settings.h"
 #include "data/Transcripts.h"
+#include "pages/NotesPage.h"
+#include "services/ChannelIndex.h"
 #include "services/Engine.h"
 #include "services/Notifier.h"
 #include "services/Recommender.h"
+#include "services/ShortsPool.h"
+#include "services/SponsorContrib.h"
+#include "services/StreamResolver.h"
+#include "services/Subscribed.h"
 #include "shorts/ShortsView.h"
 #include "theme/Spring.h"
 #include "watch/ChatPanel.h"
 #include "watch/CommentsPanel.h"
 #include "watch/EndScreen.h"
+#include "watch/NotesPanel.h"
 #include "watch/PlayerOverlay.h"
+#include "watch/SegmentPanel.h"
+#include "watch/SponsorSkipper.h"
+#include "watch/TranscriptPanel.h"
 #include "watch/VideoSurface.h"
 #include "watch/WatchPage.h"
+#include "widgets/CardMenu.h"
 #include "widgets/CardPreview.h"
+#include "widgets/NoteWidgets.h"
 #include "widgets/RichText.h"
 #include "widgets/Shelf.h"
 #include "widgets/TabStrip.h"
 #include "widgets/VideoCards.h"
 
-#include <QContextMenuEvent>
-#include <QMenu>
-#include <QPushButton>
-#include "watch/TranscriptPanel.h"
-#include <QFileInfo>
-#include <QJsonDocument>
-#include <QLineEdit>
-#include <QHeaderView>
-#include <QTreeWidget>
-#include <QListWidget>
 #include <QApplication>
+#include <QClipboard>
+#include <QComboBox>
+#include <QContextMenuEvent>
 #include <QDBusConnection>
+#include <QEnterEvent>
 #include <QFile>
+#include <QFileInfo>
+#include <QHeaderView>
 #include <QJsonArray>
+#include <QJsonDocument>
+#include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
+#include <QMenu>
 #include <QPainter>
 #include <QPlainTextEdit>
+#include <QPushButton>
+#include <QRandomGenerator>
 #include <QScrollBar>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTabWidget>
-#include <QTemporaryDir>
-#include <QTest>
-#include <QComboBox>
 #include <QTcpServer>
 #include <QTcpSocket>
-#include <QUrlQuery>
-#include <memory>
+#include <QTemporaryDir>
+#include <QTest>
 #include <QToolButton>
+#include <QTreeWidget>
+#include <QUrlQuery>
 #include <QWheelEvent>
+
 #include <clocale>
+#include <memory>
 using namespace Qt::StringLiterals;
 
 /// Stands in for the desktop's notifications.
@@ -101,9 +103,15 @@ Q_SIGNALS:
 };
 
 /// Stands in for SponsorBlock's server: nothing from the tests reaches the real one.
-struct FakeSponsorBlock {
+struct FakeSponsorBlock
+{
     QTcpServer server;
-    struct Request { QByteArray method; QUrl url; QJsonObject body; };
+    struct Request
+    {
+        QByteArray method;
+        QUrl url;
+        QJsonObject body;
+    };
     QList<Request> got;
     FakeSponsorBlock()
     {
@@ -125,7 +133,8 @@ struct FakeSponsorBlock {
                     if (buffer->size() < end + 4 + length)
                         return;
                     const QList<QByteArray> first = lines.first().trimmed().split(' ');
-                    Request r{first.value(0), QUrl(u"http://x"_s + QString::fromUtf8(first.value(1))), QJsonDocument::fromJson(buffer->mid(end + 4, length)).object()};
+                    Request r {first.value(0), QUrl(u"http://x"_s + QString::fromUtf8(first.value(1))),
+                               QJsonDocument::fromJson(buffer->mid(end + 4, length)).object()};
                     got << r;
                     buffer->clear();
                     int status = 200;
@@ -139,7 +148,9 @@ struct FakeSponsorBlock {
                         } else {
                             QJsonArray out;
                             for (int i = 0; i < segs.size(); ++i)
-                                out << QJsonObject{{u"UUID"_s, u"made-uuid-%1-0123456789abcdef"_s.arg(got.size() * 10 + i)}, {u"category"_s, segs[i].toObject()["category"_L1]}, {u"segment"_s, segs[i].toObject()["segment"_L1]}};
+                                out << QJsonObject {{u"UUID"_s, u"made-uuid-%1-0123456789abcdef"_s.arg(got.size() * 10 + i)},
+                                                    {u"category"_s, segs[i].toObject()["category"_L1]},
+                                                    {u"segment"_s, segs[i].toObject()["segment"_L1]}};
                             reply = QJsonDocument(out).toJson(QJsonDocument::Compact);
                         }
                     } else if (path == "/api/userInfo"_L1) {
@@ -147,7 +158,8 @@ struct FakeSponsorBlock {
                     } else if (path.startsWith("/api/skipSegments/"_L1)) {
                         reply = "[]";
                     }
-                    c->write("HTTP/1.1 " + QByteArray::number(status) + " X\r\nContent-Type: text/plain\r\nConnection: close\r\nContent-Length: " + QByteArray::number(reply.size()) + "\r\n\r\n" + reply);
+                    c->write("HTTP/1.1 " + QByteArray::number(status) + " X\r\nContent-Type: text/plain\r\nConnection: close\r\nContent-Length: "
+                             + QByteArray::number(reply.size()) + "\r\n\r\n" + reply);
                     c->disconnectFromHost();
                 });
             }
@@ -168,7 +180,11 @@ class FeaturesTest : public QObject
     Q_OBJECT
     MainWindow *w = nullptr;
     QString shots = qEnvironmentVariable("GLASSTUBE_SHOTS");
-    void shot(const QString &n) { if (!shots.isEmpty()) w->grab().save(shots + u"/f_"_s + n + u".png"_s); }
+    void shot(const QString &n)
+    {
+        if (!shots.isEmpty())
+            w->grab().save(shots + u"/f_"_s + n + u".png"_s);
+    }
     static Video vid(const QString &id, const QString &channel, const QString &age = {}, bool live = false)
     {
         Video v;
@@ -196,16 +212,24 @@ private Q_SLOTS:
     void recommender()
     {
         const qint64 now = 1800000000;
-        QList<Library::Seen> seen{{vid(u"a1"_s, u"Liked"_s), 0.95, now - 3600}, {vid(u"a2"_s, u"Liked"_s), 0.9, now - 7200}, {vid(u"b1"_s, u"Left"_s), 0.02, now - 3600}, {vid(u"c1"_s, u"Old"_s), 1, now - 200 * 86400}};
+        QList<Library::Seen> seen {{vid(u"a1"_s, u"Liked"_s), 0.95, now - 3600},
+                                   {vid(u"a2"_s, u"Liked"_s), 0.9, now - 7200},
+                                   {vid(u"b1"_s, u"Left"_s), 0.02, now - 3600},
+                                   {vid(u"c1"_s, u"Old"_s), 1, now - 200 * 86400}};
         const auto like = Recommender::affinity(seen, now);
         QVERIFY(like[u"Liked"_s] > 1 && like[u"Left"_s] < 0 && like[u"Old"_s] < 0.01);
         QCOMPARE(Recommender::ageDays(u"3 weeks ago"_s), 21.0);
         QVERIFY(Recommender::ageDays(u"soon"_s) < 0);
-        QList<Video> c{vid(u"x1"_s, u"Nobody"_s, u"2 years ago"_s), vid(u"x2"_s, u"Liked"_s, u"1 day ago"_s), vid(u"x3"_s, u"Liked"_s, u"2 days ago"_s), vid(u"x4"_s, u"Nobody"_s, u"1 hour ago"_s),
-                       vid(u"a1"_s, u"Liked"_s, u"1 hour ago"_s), vid(u"x5"_s, u"Left"_s, u"1 hour ago"_s), vid(u"x2"_s, u"Liked"_s)};
+        QList<Video> c {vid(u"x1"_s, u"Nobody"_s, u"2 years ago"_s),
+                        vid(u"x2"_s, u"Liked"_s, u"1 day ago"_s),
+                        vid(u"x3"_s, u"Liked"_s, u"2 days ago"_s),
+                        vid(u"x4"_s, u"Nobody"_s, u"1 hour ago"_s),
+                        vid(u"a1"_s, u"Liked"_s, u"1 hour ago"_s),
+                        vid(u"x5"_s, u"Left"_s, u"1 hour ago"_s),
+                        vid(u"x2"_s, u"Liked"_s)};
         const auto r = Recommender::rank(c, seen, now);
-        QCOMPARE(r.first().id, u"x2"_s);              // liked and new
-        QVERIFY(r[1].channel != u"Liked"_s);          // not the same channel twice in a row
+        QCOMPARE(r.first().id, u"x2"_s); // liked and new
+        QVERIFY(r[1].channel != u"Liked"_s); // not the same channel twice in a row
         QVERIFY(std::none_of(r.begin(), r.end(), [](const Video &v) { return v.id == u"a1"_s; })); // seen already
         QCOMPARE(std::count_if(r.begin(), r.end(), [](const Video &v) { return v.id == u"x2"_s; }), 1);
         const auto d = Recommender::different(c, seen);
@@ -215,11 +239,19 @@ private Q_SLOTS:
     void premiumIsLeftOut()
     {
         const auto item = [](const char *title, const char *author, const char *video) {
-            return QJsonObject{{u"h"_s, u"h1"_s}, {u"title"_s, QString::fromLatin1(title)}, {u"author"_s, QString::fromLatin1(author)}, {u"videoId"_s, QString::fromLatin1(video)}, {u"info"_s, u"0:17"_s}};
+            return QJsonObject {{u"h"_s, u"h1"_s},
+                                {u"title"_s, QString::fromLatin1(title)},
+                                {u"author"_s, QString::fromLatin1(author)},
+                                {u"videoId"_s, QString::fromLatin1(video)},
+                                {u"info"_s, u"0:17"_s}};
         };
-        const QJsonArray groups{
-            QJsonObject{{u"title"_s, u"Watch Always Lalisa, only with YouTube Premium"_s}, {u"items"_s, QJsonArray{item("Watch Always Lalisa with Premium", "YouTube Presents", "aaaaaaaaaaa"), item("Get it now", "", "")}}},
-            QJsonObject{{u"title"_s, u"Top news"_s}, {u"items"_s, QJsonArray{item("Premium petrol prices", "News", "bbbbbbbbbbb"), item("Get it now", "", ""), item("Get YouTube Premium", "YouTube", "ccccccccccc")}}}};
+        const QJsonArray groups {
+            QJsonObject {{u"title"_s, u"Watch Always Lalisa, only with YouTube Premium"_s},
+                         {u"items"_s, QJsonArray {item("Watch Always Lalisa with Premium", "YouTube Presents", "aaaaaaaaaaa"), item("Get it now", "", "")}}},
+            QJsonObject {{u"title"_s, u"Top news"_s},
+                         {u"items"_s,
+                          QJsonArray {item("Premium petrol prices", "News", "bbbbbbbbbbb"), item("Get it now", "", ""),
+                                      item("Get YouTube Premium", "YouTube", "ccccccccccc")}}}};
         const auto g = Engine::parseGroups(groups);
         QCOMPARE(g.size(), 1);
         QCOMPARE(g[0].items.size(), 1);
@@ -227,10 +259,12 @@ private Q_SLOTS:
     }
     void mixesAndPlaylists()
     {
-        const Video mix = Engine::parseVideo({{u"title"_s, u"Mix"_s}, {u"videoId"_s, u"gYrjTLVfJyM"_s}, {u"playlistId"_s, u"RDgYrjTLVfJyM"_s}, {u"durationMs"_s, -1}, {u"badge"_s, u"Mix"_s}});
+        const Video mix = Engine::parseVideo(
+            {{u"title"_s, u"Mix"_s}, {u"videoId"_s, u"gYrjTLVfJyM"_s}, {u"playlistId"_s, u"RDgYrjTLVfJyM"_s}, {u"durationMs"_s, -1}, {u"badge"_s, u"Mix"_s}});
         QCOMPARE(mix.kind, Video::List);
         QCOMPARE(mix.listId, u"RDgYrjTLVfJyM"_s);
-        const Video one = Engine::parseVideo({{u"title"_s, u"Song"_s}, {u"videoId"_s, u"gYrjTLVfJyM"_s}, {u"playlistId"_s, u"RDgYrjTLVfJyM"_s}, {u"durationMs"_s, 240000}});
+        const Video one
+            = Engine::parseVideo({{u"title"_s, u"Song"_s}, {u"videoId"_s, u"gYrjTLVfJyM"_s}, {u"playlistId"_s, u"RDgYrjTLVfJyM"_s}, {u"durationMs"_s, 240000}});
         QCOMPARE(one.kind, Video::Video_);
         QVERIFY(one.listId.isEmpty());
         const Video list = Engine::parseVideo({{u"title"_s, u"List"_s}, {u"channelId"_s, u"VLPLabc"_s}, {u"badge"_s, u"38 videos"_s}});
@@ -271,7 +305,7 @@ private Q_SLOTS:
         QSet<QString> seen;
         NotifyOptions o;
         o.muted = {u"Muted"_s};
-        const QList<Video> start{vid(u"n1"_s, u"A"_s, u"1 hour ago"_s), vid(u"n2"_s, u"B"_s, u"2 hours ago"_s)};
+        const QList<Video> start {vid(u"n1"_s, u"A"_s, u"1 hour ago"_s), vid(u"n2"_s, u"B"_s, u"2 hours ago"_s)};
         QVERIFY(Notifier::news(start, {}, seen, o, true).isEmpty()); // the first look only learns
         QVERIFY(Notifier::news(start, {}, seen, o, false).isEmpty());
         QList<Video> feed = start;
@@ -321,11 +355,11 @@ private Q_SLOTS:
         QVERIFY(f.open(QIODevice::ReadOnly));
         const QString text = QString::fromUtf8(f.readAll());
         QVERIFY(text.contains(u"--background"_s) && text.contains(u"WantedBy=graphical-session.target"_s));
-        QVERIFY(calls.contains(QStringList{u"enable"_s, u"--now"_s, u"glasstube-notify.service"_s}));
+        QVERIFY(calls.contains(QStringList {u"enable"_s, u"--now"_s, u"glasstube-notify.service"_s}));
         QVERIFY(QFile::exists(Desktop::entryPath()));
         QVERIFY(Notifier::setEnabled(false).isEmpty());
         QVERIFY(!QFile::exists(Notifier::unitPath())); // nothing is left behind
-        QVERIFY(calls.contains(QStringList{u"disable"_s, u"--now"_s, u"glasstube-notify.service"_s}));
+        QVERIFY(calls.contains(QStringList {u"disable"_s, u"--now"_s, u"glasstube-notify.service"_s}));
         works = false;
         QVERIFY(!Notifier::setEnabled(true).isEmpty()); // says so when systemd refuses
         QVERIFY(!QFile::exists(Notifier::unitPath()));
@@ -365,7 +399,7 @@ private Q_SLOTS:
     void transcripts()
     {
         auto &t = Transcripts::self();
-        const QList<Cue> cues{{0, 2, u"hello there"_s}, {2, 4, u"general words"_s}, {65, 70, u"a lighthouse at night"_s}};
+        const QList<Cue> cues {{0, 2, u"hello there"_s}, {2, 4, u"general words"_s}, {65, 70, u"a lighthouse at night"_s}};
         t.save(vid(u"tttttttttt1"_s, u"Keeper"_s), u"en"_s, u"English"_s, cues, true);
         QVERIFY(t.has(u"tttttttttt1"_s, u"en"_s));
         auto hits = t.search(u"lighthouse"_s);
@@ -525,7 +559,9 @@ private Q_SLOTS:
             x.when = days < 0 ? 0 : now - days * 86400ll;
             return x;
         };
-        const QList<I::Entry> all{make("cccccccccc1", "Beta", 100, 5000, 1), make("cccccccccc2", "alpha", 4000, 2000000, 40), make("cccccccccc3", "Gamma one", 700, -1, 400), make("cccccccccc4", "Delta", 0, 90000, -1), make("cccccccccc5", "Gamma two", 1500, 300, 3000)};
+        const QList<I::Entry> all {make("cccccccccc1", "Beta", 100, 5000, 1), make("cccccccccc2", "alpha", 4000, 2000000, 40),
+                                   make("cccccccccc3", "Gamma one", 700, -1, 400), make("cccccccccc4", "Delta", 0, 90000, -1),
+                                   make("cccccccccc5", "Gamma two", 1500, 300, 3000)};
         const auto order = [&](I::Sort s, I::Filter f = {}) {
             QString o;
             for (const Video &v : I::arrange(all, s, f))
@@ -562,7 +598,11 @@ private Q_SLOTS:
         f.watched = I::Filter::Not;
         QCOMPARE(order(I::Latest, f), u"2345"_s);
         lib.forgetProgress(all[0].video.id);
-        const Video found = Engine::parseVideo({{u"title"_s, u"T"_s}, {u"videoId"_s, u"aaaaaaaaaa1"_s}, {u"info"_s, u"3Blue1Brown • 12m views • 9 years ago"_s}, {u"author"_s, u"Subtitles"_s}, {u"durationMs"_s, 1000}});
+        const Video found = Engine::parseVideo({{u"title"_s, u"T"_s},
+                                                {u"videoId"_s, u"aaaaaaaaaa1"_s},
+                                                {u"info"_s, u"3Blue1Brown • 12m views • 9 years ago"_s},
+                                                {u"author"_s, u"Subtitles"_s},
+                                                {u"durationMs"_s, 1000}});
         QCOMPARE(found.channel, u"3Blue1Brown"_s);
         QCOMPARE(I::from(found).views, 12000000);
         QVERIFY(now - I::from(found).when > 8 * 365 * 86400ll);
@@ -602,7 +642,7 @@ private Q_SLOTS:
         QStringList names;
         for (auto *b : arrow->panel()->entries())
             names << b->text();
-        QCOMPARE(names, (QStringList{u"Check transcript"_s, u"View comments"_s, u"Download video…"_s}));
+        QCOMPARE(names, (QStringList {u"Check transcript"_s, u"View comments"_s, u"Download video…"_s}));
         QTest::qWait(300);
         shot(u"card-menu"_s);
         QVERIFY(w->rect().contains(arrow->panel()->geometry()));
@@ -663,7 +703,8 @@ private Q_SLOTS:
         copy->click();
         const QString some = QGuiApplication::clipboard()->text().trimmed();
         QCOMPARE(some.split('\n'_L1).size(), 2);
-        QTest::mouseClick(f->transcript()->list()->viewport(), Qt::LeftButton, {}, f->transcript()->list()->visualItemRect(f->transcript()->list()->item(3)).center());
+        QTest::mouseClick(f->transcript()->list()->viewport(), Qt::LeftButton, {},
+                          f->transcript()->list()->visualItemRect(f->transcript()->list()->item(3)).center());
         QVERIFY(!w->page()->onVideo()); // a click only marks
         // and the comments, in the same window
         f->show(VideoFolder::Comments);
@@ -725,8 +766,19 @@ private Q_SLOTS:
     }
     void subscribedChannelsFromEverySource()
     {
-        const auto ch = [](const char *name, const char *id) { Video v; v.title = QString::fromLatin1(name); v.channelId = QString::fromLatin1(id); return v; };
-        const auto up = [](const char *name, const char *id) { Video v; v.id = u"aaaaaaaaaaa"_s; v.channel = QString::fromLatin1(name); v.channelId = QString::fromLatin1(id); return v; };
+        const auto ch = [](const char *name, const char *id) {
+            Video v;
+            v.title = QString::fromLatin1(name);
+            v.channelId = QString::fromLatin1(id);
+            return v;
+        };
+        const auto up = [](const char *name, const char *id) {
+            Video v;
+            v.id = u"aaaaaaaaaaa"_s;
+            v.channel = QString::fromLatin1(name);
+            v.channelId = QString::fromLatin1(id);
+            return v;
+        };
         // as it came: names, but no ids at all
         auto l = Subscribed::merge({ch("One", ""), ch("Two", "")}, {up("one", "UC1")}, {{u"two"_s, u"UC2"_s}});
         QCOMPARE(l.size(), 2);
@@ -743,28 +795,34 @@ private Q_SLOTS:
     }
     void replyThreads()
     {
-        const auto say = [](const char *who, const char *text) { Comment c; c.author = QString::fromLatin1(who); c.text = QString::fromUtf8(text); c.id = c.author + c.text; return c; };
+        const auto say = [](const char *who, const char *text) {
+            Comment c;
+            c.author = QString::fromLatin1(who);
+            c.text = QString::fromUtf8(text);
+            c.id = c.author + c.text;
+            return c;
+        };
         QCOMPARE(ReplyTree::named(u"\u200b@Ann-x.1 hello"_s), u"ann-x.1"_s);
         QCOMPARE(ReplyTree::named(u"mail me@ann"_s), QString());
         // 0 ann answers the comment; 1 the author answers ann; 2 ann goes on: two people, one level
-        QList<Comment> l{say("@ann", "first"), say("@top", "@ann thanks"), say("@ann", "@top welcome")};
+        QList<Comment> l {say("@ann", "first"), say("@top", "@ann thanks"), say("@ann", "@top welcome")};
         ReplyTree t = ReplyTree::build(u"@top"_s, l);
-        QCOMPARE(t.root, (QList<int>{0, 1, 2}));
+        QCOMPARE(t.root, (QList<int> {0, 1, 2}));
         QVERIFY(t.under.isEmpty());
         // 3 bob joins in by answering ann: a thread under what he answers; 4 ann answers bob: still theirs; 5 bob again
         l << say("@bob", "@ann really?") << say("@ann", "@bob yes") << say("@bob", "@ann ok");
         t = ReplyTree::build(u"@top"_s, l);
-        QCOMPARE(t.root, (QList<int>{0, 1, 2}));
-        QCOMPARE(t.under.value(2), (QList<int>{3, 4, 5}));
+        QCOMPARE(t.root, (QList<int> {0, 1, 2}));
+        QCOMPARE(t.under.value(2), (QList<int> {3, 4, 5}));
         QCOMPARE(t.inside(2), 3);
-        QCOMPARE(t.people(2, l), QStringList{u"@bob"_s});
+        QCOMPARE(t.people(2, l), QStringList {u"@bob"_s});
         // 6 cat answers bob, inside that thread: one more level; 7 dan to the comment: the first level
         l << say("@cat", "@bob me too") << say("@dan", "nice video");
         t = ReplyTree::build(u"@top"_s, l);
-        QCOMPARE(t.root, (QList<int>{0, 1, 2, 7}));
-        QCOMPARE(t.under.value(5), QList<int>{6});
+        QCOMPARE(t.root, (QList<int> {0, 1, 2, 7}));
+        QCOMPARE(t.under.value(5), QList<int> {6});
         QCOMPARE(t.inside(2), 4);
-        QCOMPARE(t.people(2, l), (QStringList{u"@bob"_s, u"@cat"_s}));
+        QCOMPARE(t.people(2, l), (QStringList {u"@bob"_s, u"@cat"_s}));
         // everyone is shown exactly once, whatever they say
         QRandomGenerator r(7);
         QList<Comment> many;
@@ -928,7 +986,8 @@ private Q_SLOTS:
         QCOMPARE(SegmentPanel::parseTime(u"1:02:03"_s), 3723.0);
         QCOMPARE(SegmentPanel::parseTime(u"45,5"_s), 45.5);
         QVERIFY(SegmentPanel::parseTime(u"soon"_s) < 0);
-        QCOMPARE(SponsorContrib::publicId(u"abcdefghijklmnopqrstuvwxyz0123456789ABCD"_s), u"80facfb4ea919f4f035f5297d15524b2611a7b8c88568ead148733b796b56570"_s);
+        QCOMPARE(SponsorContrib::publicId(u"abcdefghijklmnopqrstuvwxyz0123456789ABCD"_s),
+                 u"80facfb4ea919f4f035f5297d15524b2611a7b8c88568ead148733b796b56570"_s);
         QVERIFY(SponsorContrib::privateId().size() >= 32);
         QCOMPARE(SponsorContrib::privateId(), SponsorContrib::privateId()); // made once
         QVERIFY(!SponsorContrib::setPrivateId(u"short"_s));
@@ -1060,7 +1119,8 @@ private Q_SLOTS:
     }
     void commentsSearchSortAndPictures()
     {
-        const QString key = u"Eg0SC2RRdzR3OVdnWGNRGAYyWCIxIgtkUXc0dzlXZ1hjUTAAeAKqAhpVZ3pLWWtzcWVRNWdBM3QwZzBGNEFhQUJBZ_ADATABQiFlbmdhZ2VtZW50LXBhbmVsLWNvbW1lbnRzLXNlY3Rpb24%3D"_s;
+        const QString key
+            = u"Eg0SC2RRdzR3OVdnWGNRGAYyWCIxIgtkUXc0dzlXZ1hjUTAAeAKqAhpVZ3pLWWtzcWVRNWdBM3QwZzBGNEFhQUJBZ_ADATABQiFlbmdhZ2VtZW50LXBhbmVsLWNvbW1lbnRzLXNlY3Rpb24%3D"_s;
         const QString newest = CommentsPanel::sortedKey(key, u"dQw4w9WgXcQ"_s, true);
         QVERIFY(!newest.isEmpty() && newest != key && newest.size() >= key.size() - 3);
         QCOMPARE(CommentsPanel::sortedKey(newest, u"dQw4w9WgXcQ"_s, false), CommentsPanel::sortedKey(key, u"dQw4w9WgXcQ"_s, false));
@@ -1073,7 +1133,11 @@ private Q_SLOTS:
         c.text = u"a very particular sentence about lighthouses"_s;
         c.age = u"2 days ago"_s;
         c.likes = 99999;
-        for (const auto &[who, text] : std::initializer_list<std::pair<const char *, const char *>>{{"@ann", "I agree"}, {"@starter", "@ann thank you"}, {"@bob", "@ann why though? zebra"}, {"@ann", "@bob because"}, {"@cat", "@bob same question"}}) {
+        for (const auto &[who, text] : std::initializer_list<std::pair<const char *, const char *>> {{"@ann", "I agree"},
+                                                                                                     {"@starter", "@ann thank you"},
+                                                                                                     {"@bob", "@ann why though? zebra"},
+                                                                                                     {"@ann", "@bob because"},
+                                                                                                     {"@cat", "@bob same question"}}) {
             Comment r;
             r.author = QString::fromLatin1(who);
             r.text = QString::fromLatin1(text);
@@ -1238,7 +1302,7 @@ private Q_SLOTS:
     void transcriptGroups()
     {
         auto &t = Transcripts::self();
-        const QList<Cue> cues{{0, 2, u"first line"_s}, {65, 70, u"second line"_s}};
+        const QList<Cue> cues {{0, 2, u"first line"_s}, {65, 70, u"second line"_s}};
         QStringList keys;
         for (const char *id : {"ggggggggg_1", "ggggggggg_2", "ggggggggg_3"}) {
             Video v = vid(QString::fromLatin1(id), u"Keeper"_s);
@@ -1252,12 +1316,13 @@ private Q_SLOTS:
         t.addToGroup(g, keys); // once
         QCOMPARE(t.group(g)->keys, keys);
         t.moveInGroup(g, keys[2], -1);
-        QCOMPARE(t.group(g)->keys, (QStringList{keys[0], keys[2], keys[1]}));
+        QCOMPARE(t.group(g)->keys, (QStringList {keys[0], keys[2], keys[1]}));
         t.moveInGroup(g, keys[2], 1);
         t.moveInGroup(g, keys[0], -1); // already first
         QCOMPARE(t.group(g)->keys, keys);
         const QString one = Transcripts::together(u"Course"_s, t.inGroup(g), Transcripts::Plain);
-        QVERIFY(one.startsWith(u"Course\n"_s) && one.indexOf(u"1. Talk 1"_s) < one.indexOf(u"2. Talk 2"_s) && one.indexOf(u"2. Talk 2"_s) < one.indexOf(u"3. Talk 3"_s));
+        QVERIFY(one.startsWith(u"Course\n"_s) && one.indexOf(u"1. Talk 1"_s) < one.indexOf(u"2. Talk 2"_s)
+                && one.indexOf(u"2. Talk 2"_s) < one.indexOf(u"3. Talk 3"_s));
         QCOMPARE(one.count(u"first line"_s), 3);
         QVERIFY(!one.contains(u"1:05"_s));
         QVERIFY(Transcripts::together(u"C"_s, t.inGroup(g), Transcripts::Times).contains(u"1:05"_s));
@@ -1310,7 +1375,7 @@ private Q_SLOTS:
     void transcriptsOfVideosNotOpened()
     {
         auto &t = Transcripts::self();
-        QMap<QString, QString> subs{{u"de"_s, u"German"_s}, {u"en·auto"_s, u"English (automatic)"_s}, {u"fr-orig·auto"_s, u"French (automatic)"_s}};
+        QMap<QString, QString> subs {{u"de"_s, u"German"_s}, {u"en·auto"_s, u"English (automatic)"_s}, {u"fr-orig·auto"_s, u"French (automatic)"_s}};
         QString name;
         QCOMPARE(YouTube::bestTranscript(subs), u"de"_s);
         QCOMPARE(YouTube::bestTranscript(subs, u"en"_s), u"en·auto"_s);
@@ -1394,7 +1459,7 @@ private Q_SLOTS:
             const auto left = lib.continueWatching();
             QVERIFY(std::none_of(left.begin(), left.end(), [&](const Video &x) { return x.id == v.id; })); // finished
         }
-        QCOMPARE(lib.position(v.id), 0.0);         // starts over
+        QCOMPARE(lib.position(v.id), 0.0); // starts over
         lib.forgetProgress(v.id);
         QCOMPARE(lib.fraction(v.id), 0.0);
         v.live = true;
@@ -1492,9 +1557,19 @@ private Q_SLOTS:
         p.show();
         p.setKey(u"k"_s);
         for (int i = 0; i < 4; ++i)
-            p.add({{u"id"_s, QString::number(i)}, {u"author"_s, u"@viewer%1"_s.arg(i)}, {u"text"_s, u"message number %1 with enough words to go on over a second line"_s.arg(i)},
-                   {u"role"_s, i == 1 ? u"moderator"_s : i == 2 ? u"member"_s : QString()}});
-        p.add({{u"id"_s, u"s"_s}, {u"author"_s, u"@giver"_s}, {u"text"_s, u"thank you"_s}, {u"amount"_s, u"$5.00"_s}, {u"color"_s, 4294953512.0}, {u"ink"_s, 3741319168.0}});
+            p.add({{u"id"_s, QString::number(i)},
+                   {u"author"_s, u"@viewer%1"_s.arg(i)},
+                   {u"text"_s, u"message number %1 with enough words to go on over a second line"_s.arg(i)},
+                   {u"role"_s,
+                    i == 1       ? u"moderator"_s
+                        : i == 2 ? u"member"_s
+                                 : QString()}});
+        p.add({{u"id"_s, u"s"_s},
+               {u"author"_s, u"@giver"_s},
+               {u"text"_s, u"thank you"_s},
+               {u"amount"_s, u"$5.00"_s},
+               {u"color"_s, 4294953512.0},
+               {u"ink"_s, 3741319168.0}});
         QCOMPARE(p.count(), 5);
         QTest::qWait(200);
         const QImage i = p.grabRows();
@@ -1526,7 +1601,7 @@ private Q_SLOTS:
                 talk = t;
         QVERIFY(talk);
         QVERIFY(talk->x() >= p->surface()->geometry().right()); // both right of the video
-        QVERIFY(next->x() >= talk->geometry().right());         // comments left, next right
+        QVERIFY(next->x() >= talk->geometry().right()); // comments left, next right
         QVERIFY(talk->indexOf(p->comments()) >= 0);
         QCOMPARE(next->indexOf(p->comments()), -1);
         shot(u"columns"_s);
@@ -1550,24 +1625,24 @@ private Q_SLOTS:
                 l << p->panel()->tabToolTip(i) + p->panel()->tabText(i);
             return l;
         };
-        QCOMPARE(names(), (QStringList{u"Next"_s, u"Chapters"_s, u"Transcript"_s})); // no queue
+        QCOMPARE(names(), (QStringList {u"Next"_s, u"Chapters"_s, u"Transcript"_s})); // no queue
         lib.enqueue(list[3]);
-        QCOMPARE(names(), (QStringList{u"Next"_s, u"Queue"_s, u"Chapters"_s, u"Transcript"_s}));
+        QCOMPARE(names(), (QStringList {u"Next"_s, u"Queue"_s, u"Chapters"_s, u"Transcript"_s}));
         // the chosen tab stays while others come and go, and comes back to the front itself
         p->panel()->setCurrentWidget(p->transcript());
         Q_EMIT p->panel()->tabBarClicked(p->panel()->indexOf(p->transcript()));
         lib.clearQueue();
-        QCOMPARE(names(), (QStringList{u"Next"_s, u"Chapters"_s, u"Transcript"_s}));
+        QCOMPARE(names(), (QStringList {u"Next"_s, u"Chapters"_s, u"Transcript"_s}));
         QCOMPARE(p->panel()->currentWidget(), static_cast<QWidget *>(p->transcript()));
         Video live = plain; // no chapters
         live.id = u"live-one"_s;
         live.live = true;
         w->openVideo(live, false);
         QTest::qWait(300);
-        QCOMPARE(names(), (QStringList{u"Next"_s, u"Transcript"_s}));
+        QCOMPARE(names(), (QStringList {u"Next"_s, u"Transcript"_s}));
         w->page()->back();
         QTest::qWait(300);
-        QCOMPARE(names(), (QStringList{u"Next"_s, u"Chapters"_s, u"Transcript"_s}));
+        QCOMPARE(names(), (QStringList {u"Next"_s, u"Chapters"_s, u"Transcript"_s}));
         QCOMPARE(p->panel()->currentWidget(), static_cast<QWidget *>(p->transcript()));
         // comments: closed until asked for, then beside the others; the video gets the room back
         p->showComments(false);
@@ -1659,7 +1734,8 @@ private Q_SLOTS:
                 v = x;
         QVERIFY(v);
         int row = 0; // streams have no preview
-        while (v->model()->index(row, 0).data(VideoModel::VideoRole).value<Video>().live || v->model()->index(row + 1, 0).data(VideoModel::VideoRole).value<Video>().live)
+        while (v->model()->index(row, 0).data(VideoModel::VideoRole).value<Video>().live
+               || v->model()->index(row + 1, 0).data(VideoModel::VideoRole).value<Video>().live)
             ++row;
         const QModelIndex i = v->model()->index(row, 0);
         const auto move = [v](const QPointF &at) {
@@ -1699,12 +1775,14 @@ private Q_SLOTS:
         shot(u"shorts"_s);
         // the next one is ready before it is asked for
         ShortCell *next = nullptr;
-        QTRY_VERIFY_WITH_TIMEOUT([&] {
-            for (auto *c : s->findChildren<ShortCell *>())
-                if (c->index() == 1)
-                    next = c;
-            return next && next->ready();
-        }(), 8000);
+        QTRY_VERIFY_WITH_TIMEOUT(
+            [&] {
+                for (auto *c : s->findChildren<ShortCell *>())
+                    if (c->index() == 1)
+                        next = c;
+                return next && next->ready();
+            }(),
+            8000);
         QVERIFY(next->surface()->paused());
         QElapsedTimer t;
         t.start();
@@ -1716,7 +1794,8 @@ private Q_SLOTS:
         qInfo("flick to a moving picture: %lld ms", t.elapsed());
         QTRY_VERIFY(!FrameClock::self().running(s));
         // one notch, one Short; back as well
-        QWheelEvent down(QPointF(s->width() / 2, 200), s->mapToGlobal(QPointF(s->width() / 2, 200)), {}, {0, -120}, Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+        QWheelEvent down(QPointF(s->width() / 2, 200), s->mapToGlobal(QPointF(s->width() / 2, 200)), {}, {0, -120}, Qt::NoButton, Qt::NoModifier,
+                         Qt::NoScrollPhase, false);
         QCoreApplication::sendEvent(s, &down);
         QCOMPARE(s->at(), 2);
         QTest::qWait(400);
@@ -1799,21 +1878,38 @@ private Q_SLOTS:
     }
     void shortsSources()
     {
-        const auto list = ShortsPool::parseFeed(QByteArray("<feed xmlns:yt='http:/" "/www.youtube.com/xml/schemas/2015' xmlns:media='http:/" "/search.yahoo.com/mrss/'><title>Uploads</title> <entry><yt:videoId>MxRpi8BEN4Q</yt:videoId><yt:channelId>UCabc</yt:channelId><title>One &amp; only</title><author><name>Someone</name></author> <published>2026-11-24T17:00:10+00:00</published><media:group><media:title>x</media:title><media:community><media:statistics views='41291485'/></media:community></media:group></entry> <entry><yt:videoId>bad</yt:videoId><title>No</title><published>2026-11-24T17:00:10+00:00</published></entry></feed>"));
+        const auto list = ShortsPool::parseFeed(QByteArray(
+            "<feed xmlns:yt='http:/"
+            "/www.youtube.com/xml/schemas/2015' xmlns:media='http:/"
+            "/search.yahoo.com/mrss/'><title>Uploads</title> <entry><yt:videoId>MxRpi8BEN4Q</yt:videoId><yt:channelId>UCabc</yt:channelId><title>One &amp; "
+            "only</title><author><name>Someone</name></author> "
+            "<published>2026-11-24T17:00:10+00:00</published><media:group><media:title>x</media:title><media:community><media:statistics "
+            "views='41291485'/></media:community></media:group></entry> "
+            "<entry><yt:videoId>bad</yt:videoId><title>No</title><published>2026-11-24T17:00:10+00:00</published></entry></feed>"));
         QCOMPARE(list.size(), 1);
         QCOMPARE(list[0].second.title, u"One & only"_s);
         QVERIFY(list[0].second.shorts && list[0].second.channel == "Someone"_L1 && list[0].second.views.startsWith(u"41M"_s));
         // the quality follows the size it is shown at
         const auto f = [](const char *id, int w, int h, const char *v, const char *a, double tbr) {
-            return QJsonObject{{u"format_id"_s, QLatin1String(id)}, {u"protocol"_s, u"https"_s}, {u"url"_s, u"https://x.googlevideo.com/"_s + QLatin1String(id)}, {u"width"_s, w}, {u"height"_s, h},
-                               {u"vcodec"_s, QLatin1String(v)}, {u"acodec"_s, QLatin1String(a)}, {u"tbr"_s, tbr}, {u"filesize"_s, 1000000}};
+            return QJsonObject {{u"format_id"_s, QLatin1String(id)},
+                                {u"protocol"_s, u"https"_s},
+                                {u"url"_s, u"https://x.googlevideo.com/"_s + QLatin1String(id)},
+                                {u"width"_s, w},
+                                {u"height"_s, h},
+                                {u"vcodec"_s, QLatin1String(v)},
+                                {u"acodec"_s, QLatin1String(a)},
+                                {u"tbr"_s, tbr},
+                                {u"filesize"_s, 1000000}};
         };
-        QJsonObject o{{u"id"_s, u"aaaaaaaaaa1"_s}, {u"formats"_s, QJsonArray{f("399", 1080, 1920, "av01", "none", 2500), f("398", 720, 1280, "av01", "none", 1700), f("788", 608, 1080, "av01", "none", 780), f("140", 0, 0, "none", "mp4a", 128)}}};
+        QJsonObject o {{u"id"_s, u"aaaaaaaaaa1"_s},
+                       {u"formats"_s,
+                        QJsonArray {f("399", 1080, 1920, "av01", "none", 2500), f("398", 720, 1280, "av01", "none", 1700),
+                                    f("788", 608, 1080, "av01", "none", 780), f("140", 0, 0, "none", "mp4a", 128)}}};
         QVERIFY(StreamResolver::streams(o, -480).video.endsWith(u"788"_s));
         QVERIFY(StreamResolver::streams(o, -700).video.endsWith(u"398"_s));
         QVERIFY(StreamResolver::streams(o, -1080).video.endsWith(u"399"_s));
         // one without any sound plays too
-        o[u"formats"_s] = QJsonArray{f("399", 1080, 1080, "av01", "none", 700)};
+        o[u"formats"_s] = QJsonArray {f("399", 1080, 1080, "av01", "none", 700)};
         const auto s = StreamResolver::streams(o, -480);
         QVERIFY(!s.address.isEmpty() && s.sound.isEmpty());
         // switching in the player
@@ -1874,7 +1970,8 @@ private Q_SLOTS:
         QTRY_VERIFY(s.view()->horizontalScrollBar()->value() > 300);
         QTRY_VERIFY(!FrameClock::self().running(s.view()->horizontalScrollBar()));
         // up and down goes to the page, not into the row
-        QWheelEvent e(QPointF(100, 100), s.view()->viewport()->mapToGlobal(QPointF(100, 100)), {}, {0, -120}, Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+        QWheelEvent e(QPointF(100, 100), s.view()->viewport()->mapToGlobal(QPointF(100, 100)), {}, {0, -120}, Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase,
+                      false);
         QCoreApplication::sendEvent(s.view()->viewport(), &e);
         QVERIFY(!e.isAccepted());
     }
@@ -1903,7 +2000,9 @@ private Q_SLOTS:
     void session()
     {
         Video v = vid(u"dQw4w9WgXcQ"_s, u"Someone"_s);
-        const QJsonObject o{{u"tabs"_s, QJsonArray{QJsonObject{{u"section"_s, u"Explore"_s}}, QJsonObject{{u"id"_s, v.id}, {u"title"_s, v.title}, {u"at"_s, 42}}, QJsonObject{{u"section"_s, u"History"_s}, {u"current"_s, true}}}}};
+        const QJsonObject o {{u"tabs"_s,
+                              QJsonArray {QJsonObject {{u"section"_s, u"Explore"_s}}, QJsonObject {{u"id"_s, v.id}, {u"title"_s, v.title}, {u"at"_s, 42}},
+                                          QJsonObject {{u"section"_s, u"History"_s}, {u"current"_s, true}}}}};
         MainWindow x(qEnvironmentVariable("GLASSTUBE_CLIP"), true);
         x.show();
         QVERIFY(QTest::qWaitForWindowExposed(&x));

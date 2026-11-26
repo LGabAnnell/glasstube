@@ -1,8 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
-#include <QPointer>
 #include "services/YouTube.h"
 #include "theme/Glass.h"
 #include "theme/Spring.h"
+
+#include <QPointer>
+
 #include <memory>
 
 class ChatPanel;
@@ -141,7 +146,7 @@ private:
     bool m_panelShown = true, m_infoInPanel = false, m_two = false;
     QWidget *m_infoBox = nullptr;
     QWidget *m_grip, *m_split;
-    Spring m_pull{0, 210, 28};
+    Spring m_pull {0, 210, 28};
     double m_pullMax = 0, m_pullShare = -1; // less than 0: not chosen yet
     QPoint m_splitFrom;
     double m_splitAt = 0;

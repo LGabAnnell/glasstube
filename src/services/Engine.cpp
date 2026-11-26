@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "services/Engine.h"
 
 #include "data/Library.h"
@@ -44,9 +47,7 @@ Engine::Engine()
         }
     });
     if (live())
-        call(u"accounts"_s, {}, this, [this](const QJsonObject &r, const QString &error) {
-            applyAccounts(error.isEmpty() ? r : QJsonObject());
-        });
+        call(u"accounts"_s, {}, this, [this](const QJsonObject &r, const QString &error) { applyAccounts(error.isEmpty() ? r : QJsonObject()); });
 }
 
 Engine::~Engine() = default;
@@ -124,21 +125,23 @@ int Engine::call(const QString &method, const QJsonObject &params, QObject *owne
     }
     start();
     m_requests.insert(id, {owner, owner != nullptr, std::move(done), std::move(part)});
-    m_proc->write(QJsonDocument(QJsonObject{{u"id"_s, id}, {u"method"_s, method}, {u"params"_s, params}}).toJson(QJsonDocument::Compact) + '\n');
+    m_proc->write(QJsonDocument(QJsonObject {{u"id"_s, id}, {u"method"_s, method}, {u"params"_s, params}}).toJson(QJsonDocument::Compact) + '\n');
     return id;
 }
 
 void Engine::cancel(int id)
 {
     if (m_requests.remove(id) && m_proc)
-        m_proc->write(QJsonDocument(QJsonObject{{u"id"_s, 0}, {u"method"_s, u"cancel"_s}, {u"params"_s, QJsonObject{{u"id"_s, id}}}}).toJson(QJsonDocument::Compact) + '\n');
+        m_proc->write(
+            QJsonDocument(QJsonObject {{u"id"_s, 0}, {u"method"_s, u"cancel"_s}, {u"params"_s, QJsonObject {{u"id"_s, id}}}}).toJson(QJsonDocument::Compact)
+            + '\n');
 }
 
-int Engine::groups(const QString &method, const QJsonObject &params, QObject *owner, std::function<void(QList<FeedGroup>)> part, std::function<void(QString)> done)
+int Engine::groups(const QString &method, const QJsonObject &params, QObject *owner, std::function<void(QList<FeedGroup>)> part,
+                   std::function<void(QString)> done)
 {
-    return call(method, params, owner,
-                [done](const QJsonObject &, const QString &error) { done(error); },
-                [part](const QJsonValue &v) { part(parseGroups(v)); });
+    return call(
+        method, params, owner, [done](const QJsonObject &, const QString &error) { done(error); }, [part](const QJsonValue &v) { part(parseGroups(v)); });
 }
 
 void Engine::act(const QString &method, const QJsonObject &params, std::function<void(QString)> done)
@@ -186,7 +189,7 @@ void Engine::read()
         m_requests.erase(it);
         if (alive && r.done) {
             const QJsonValue v = o["result"_L1];
-            r.done(v.isArray() ? QJsonObject{{u"list"_s, v}} : v.toObject(), o["error"_L1].toString());
+            r.done(v.isArray() ? QJsonObject {{u"list"_s, v}} : v.toObject(), o["error"_L1].toString());
         }
     }
 }
@@ -199,7 +202,7 @@ void Engine::applyAccounts(const QJsonObject &o)
     const auto list = o["accounts"_L1].toArray();
     for (const auto &v : list) {
         const QJsonObject a = v.toObject();
-        m_accounts << Account{a["id"_L1].toInt(-1), a["name"_L1].toString(), a["email"_L1].toString(), a["image"_L1].toString(), a["selected"_L1].toBool()};
+        m_accounts << Account {a["id"_L1].toInt(-1), a["name"_L1].toString(), a["email"_L1].toString(), a["image"_L1].toString(), a["selected"_L1].toBool()};
     }
     Q_EMIT accountsChanged();
 }
@@ -227,12 +230,18 @@ void Engine::cancelSignIn()
 
 void Engine::select(int id)
 {
-    call(u"selectAccount"_s, {{u"id"_s, id}}, this, [this](const QJsonObject &r, const QString &e) { if (e.isEmpty()) applyAccounts(r); });
+    call(u"selectAccount"_s, {{u"id"_s, id}}, this, [this](const QJsonObject &r, const QString &e) {
+        if (e.isEmpty())
+            applyAccounts(r);
+    });
 }
 
 void Engine::remove(int id)
 {
-    call(u"removeAccount"_s, {{u"id"_s, id}}, this, [this](const QJsonObject &r, const QString &e) { if (e.isEmpty()) applyAccounts(r); });
+    call(u"removeAccount"_s, {{u"id"_s, id}}, this, [this](const QJsonObject &r, const QString &e) {
+        if (e.isEmpty())
+            applyAccounts(r);
+    });
 }
 
 Video Engine::parseVideo(const QJsonObject &o)
@@ -265,7 +274,7 @@ Video Engine::parseVideo(const QJsonObject &o)
         v.kind = Video::List;
         v.listId = list;
     }
-    // "Channel • @handle • 12k views • 2 days ago" – the engine gives one line; take it apart.
+    // "Channel • @handle • 12k views • 2 days ago": the engine gives one line; take it apart.
     static const QRegularExpression dot(u"\\s*[•·]\\s*"_s);
     QStringList info = o["info"_L1].toString().split(dot, Qt::SkipEmptyParts);
     QString author = o["author"_L1].toString().split(dot, Qt::SkipEmptyParts).value(0);
@@ -282,7 +291,8 @@ Video Engine::parseVideo(const QJsonObject &o)
         v.views = info.value(0);
         v.age = info.mid(1).join(u" · "_s);
     } else {
-        v.views = v.kind == Video::List && !v.badge.isEmpty() ? (v.listId.startsWith("RD"_L1) ? v.badge : QObject::tr("Playlist · %1").arg(v.badge)) : info.join(u" · "_s);
+        v.views = v.kind == Video::List && !v.badge.isEmpty() ? (v.listId.startsWith("RD"_L1) ? v.badge : QObject::tr("Playlist · %1").arg(v.badge))
+                                                              : info.join(u" · "_s);
     }
     return v;
 }
@@ -292,10 +302,10 @@ static bool promotion(const Video &v, const QJsonObject &o)
 {
     if (v.id.isEmpty() && v.channelId.isEmpty() && v.listId.isEmpty() && o["reloadKey"_L1].toString().isEmpty())
         return true;
-    static const QRegularExpression words(u"\\b(with|on|get|try) (YouTube )?(Music )?Premium\\b|\\bYouTube (Music )?Premium\\b"_s, QRegularExpression::CaseInsensitiveOption);
-    static const QStringList own{u"YouTube Presents"_s, u"YouTube"_s, u"YouTube Originals"_s, u"YouTube Music"_s, u"YouTube Movies"_s, u"YouTube TV"_s};
-    return v.channel == "YouTube Presents"_L1 || (own.contains(v.channel) && v.title.contains(words))
-        || v.badge.contains("Premium"_L1, Qt::CaseInsensitive);
+    static const QRegularExpression words(u"\\b(with|on|get|try) (YouTube )?(Music )?Premium\\b|\\bYouTube (Music )?Premium\\b"_s,
+                                          QRegularExpression::CaseInsensitiveOption);
+    static const QStringList own {u"YouTube Presents"_s, u"YouTube"_s, u"YouTube Originals"_s, u"YouTube Music"_s, u"YouTube Movies"_s, u"YouTube TV"_s};
+    return v.channel == "YouTube Presents"_L1 || (own.contains(v.channel) && v.title.contains(words)) || v.badge.contains("Premium"_L1, Qt::CaseInsensitive);
 }
 
 QList<FeedGroup> Engine::parseGroups(const QJsonValue &v)
@@ -304,7 +314,7 @@ QList<FeedGroup> Engine::parseGroups(const QJsonValue &v)
     const auto list = v.toArray();
     for (const auto &gv : list) {
         const QJsonObject g = gv.toObject();
-        FeedGroup f{g["h"_L1].toString(), g["title"_L1].toString(), g["channelId"_L1].toString(), g["more"_L1].toBool(), {}};
+        FeedGroup f {g["h"_L1].toString(), g["title"_L1].toString(), g["channelId"_L1].toString(), g["more"_L1].toBool(), {}};
         const auto items = g["items"_L1].toArray();
         qsizetype promoted = 0;
         for (const auto &i : items) {

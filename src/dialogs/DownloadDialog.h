@@ -1,5 +1,9 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include "services/Downloader.h"
+
 #include <QDialog>
 class QCheckBox;
 class QComboBox;

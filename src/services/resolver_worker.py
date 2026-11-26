@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+# SPDX-License-Identifier: MIT
 """Long-lived yt-dlp for GlassTube: one JSON request per line in, one JSON answer per line out.
 
 Run as: python3 -I resolver_worker.py /path/to/yt-dlp

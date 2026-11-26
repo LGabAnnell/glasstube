@@ -1,11 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "widgets/VideoCards.h"
 
-#include "data/Library.h"
-#include "dialogs/CommentsDialog.h"
-#include "dialogs/DownloadDialog.h"
 #include "app/PlaylistFolder.h"
+#include "data/Library.h"
 #include "data/Settings.h"
 #include "data/Transcripts.h"
+#include "dialogs/CommentsDialog.h"
+#include "dialogs/DownloadDialog.h"
 #include "dialogs/SaveMenu.h"
 #include "dialogs/TranscriptMenu.h"
 #include "services/Engine.h"
@@ -13,13 +16,13 @@
 #include "services/YouTube.h"
 #include "shorts/ShortsView.h"
 #include "theme/Glyphs.h"
-#include "widgets/CardMenu.h"
-#include "widgets/CardPreview.h"
 #include "theme/Hero.h"
 #include "theme/Metrics.h"
+#include "widgets/CardMenu.h"
+#include "widgets/CardPreview.h"
 
-#include <QContextMenuEvent>
 #include <QClipboard>
+#include <QContextMenuEvent>
 #include <QGuiApplication>
 #include <QMenu>
 #include <QMimeData>
@@ -30,6 +33,7 @@
 #include <QScrollBar>
 #include <QTextLayout>
 #include <QTimer>
+
 #include <cmath>
 using namespace Qt::StringLiterals;
 
@@ -96,9 +100,12 @@ QVariant VideoModel::data(const QModelIndex &i, int role) const
         return {};
     const Video &v = m_videos[i.row()];
     switch (role) {
-    case Qt::DisplayRole: return v.title;
-    case Qt::ToolTipRole: return v.title;
-    case Qt::AccessibleTextRole: return u"%1, %2, %3"_s.arg(v.title, v.channel, v.views);
+    case Qt::DisplayRole:
+        return v.title;
+    case Qt::ToolTipRole:
+        return v.title;
+    case Qt::AccessibleTextRole:
+        return u"%1, %2, %3"_s.arg(v.title, v.channel, v.views);
     case VideoRole: {
         if (v.watched > 0 || v.kind != Video::Video_)
             return QVariant::fromValue(v);
@@ -106,9 +113,12 @@ QVariant VideoModel::data(const QModelIndex &i, int role) const
         x.watched = Library::self().fraction(v.id);
         return QVariant::fromValue(x);
     }
-    case RemovableRole: return m_removable;
-    case CurrentRole: return i.row() == m_current;
-    default: return {};
+    case RemovableRole:
+        return m_removable;
+    case CurrentRole:
+        return i.row() == m_current;
+    default:
+        return {};
     }
 }
 
@@ -184,7 +194,10 @@ VideoView::VideoView(Layout layout, QWidget *parent)
             CardPreview::self().start(this, m_hovered);
     });
     for (auto *bar : {verticalScrollBar(), horizontalScrollBar()})
-        connect(bar, &QScrollBar::valueChanged, this, [this] { if (m_menu) m_menu->leave(); });
+        connect(bar, &QScrollBar::valueChanged, this, [this] {
+            if (m_menu)
+                m_menu->leave();
+        });
     verticalScrollBar()->setSingleStep(40);
     m_ahead = new QTimer(this); // what is just off screen, once this has settled
     m_ahead->setSingleShot(true);
@@ -235,8 +248,9 @@ void VideoView::fit()
         const int person = int(Metrics::px(132) * qBound(0.75, Metrics::cardScale(), 1.6));
         const int columns = m_layout == People ? qMax(1, avail / person) : Metrics::columns(avail, m_layout == Portrait, Metrics::cardScale());
         const int w = m_layout == People ? qMin(person, avail) : avail / columns; // people stay close together
-        const QSize cell = m_layout == People ? QSize(w, w * 5 / 8 + fm.height() * 3 + 22) : m_layout == Grid ? QSize(w, (w - 16) * 9 / 16 + fm.height() * 4 + 34)
-                                            : QSize(w, (w - 16) * 16 / 9 + fm.height() * 3 + 30);
+        const QSize cell = m_layout == People ? QSize(w, w * 5 / 8 + fm.height() * 3 + 22)
+            : m_layout == Grid                ? QSize(w, (w - 16) * 9 / 16 + fm.height() * 4 + 34)
+                                              : QSize(w, (w - 16) * 16 / 9 + fm.height() * 3 + 30);
         if (gridSize() != cell)
             setGridSize(cell);
     }
@@ -511,7 +525,7 @@ void VideoView::open(const Video &v, bool newTab)
                         at = int(list.size());
                     list << x;
                 }
-        ShortsView::hand(list.isEmpty() ? QList<Video>{v} : list, at);
+        ShortsView::hand(list.isEmpty() ? QList<Video> {v} : list, at);
         Q_EMIT openSection(u"Short:"_s + v.id);
         return;
     }
@@ -534,8 +548,7 @@ void VideoView::open(const Video &v, bool newTab)
         }
         if (newTab || !PlaylistFolder::open(this, v, from)) // over this page, like a folder
             Q_EMIT openSection(v.listId.isEmpty() ? u"List:%1|%2"_s.arg(v.handle, v.title) : u"Channel:VL%1|%2"_s.arg(v.listId, v.title));
-    }
-    else {
+    } else {
         Video x = v;
         if (const double at = CardPreview::self().position(v.id); at > 14) // goes on where the preview is
             x.startSeconds = int(at);
@@ -581,13 +594,15 @@ void VideoView::contextMenuEvent(QContextMenuEvent *e)
     connect(m->addAction(Glyphs::theme("tab-new"), tr("Open in new tab")), &QAction::triggered, this, [this, v] { Q_EMIT openVideo(v, true); });
     m->addSeparator();
     connect(m->addAction(Glyphs::theme("media-skip-forward"), tr("Play next")), &QAction::triggered, this, [v] { Library::self().enqueue(v, true); });
-    connect(m->addAction(Glyphs::theme("media-playlist-append"), tr("Add to queue")), &QAction::triggered, this, [this, v, at = QPersistentModelIndex(indexAt(e->pos()))] {
-        Library::self().enqueue(v);
-        if (at.isValid()) {
-            const QRect t = VideoDelegate::thumbRect(m_layout, visualRect(at));
-            Q_EMIT Library::self().queuedFrom(Thumbs::self().get(v, t.size(), devicePixelRatioF()), QRect(viewport()->mapToGlobal(t.topLeft()), t.size()));
-        }
-    });
+    connect(m->addAction(Glyphs::theme("media-playlist-append"), tr("Add to queue")), &QAction::triggered, this,
+            [this, v, at = QPersistentModelIndex(indexAt(e->pos()))] {
+                Library::self().enqueue(v);
+                if (at.isValid()) {
+                    const QRect t = VideoDelegate::thumbRect(m_layout, visualRect(at));
+                    Q_EMIT Library::self().queuedFrom(Thumbs::self().get(v, t.size(), devicePixelRatioF()),
+                                                      QRect(viewport()->mapToGlobal(t.topLeft()), t.size()));
+                }
+            });
     const QRect pic = VideoDelegate::thumbRect(m_layout, visualRect(indexAt(e->pos())));
     CardMenu::fill(m, v, this, QRect(viewport()->mapToGlobal(pic.topLeft()), pic.size()));
     SaveMenu::fill(m->addMenu(Glyphs::theme("bookmark-new"), tr("Save to")), v);
@@ -600,13 +615,16 @@ void VideoView::contextMenuEvent(QContextMenuEvent *e)
             if (x.kind == Video::Video_ && !x.live && !x.upcoming && !x.id.isEmpty() && Transcripts::self().anyKey(x.id).isEmpty())
                 all << x;
         if (all.size() > 1)
-            connect(m->addAction(Glyphs::theme("view-list-text"), tr("Save transcripts of all shown…")), &QAction::triggered, this, [this, all] { TranscriptMenu::askAll(window(), all, property("listTitle").toString()); });
+            connect(m->addAction(Glyphs::theme("view-list-text"), tr("Save transcripts of all shown…")), &QAction::triggered, this,
+                    [this, all] { TranscriptMenu::askAll(window(), all, property("listTitle").toString()); });
     }
     if (indexAt(e->pos()).data(VideoModel::RemovableRole).toBool())
-        connect(m->addAction(Glyphs::theme("list-remove"), tr("Remove")), &QAction::triggered, this, [this, row = indexAt(e->pos()).row()] { Q_EMIT removeRequested(row); });
+        connect(m->addAction(Glyphs::theme("list-remove"), tr("Remove")), &QAction::triggered, this,
+                [this, row = indexAt(e->pos()).row()] { Q_EMIT removeRequested(row); });
     m->addSeparator();
     if (!v.channelId.isEmpty())
-        connect(m->addAction(Glyphs::theme("im-user"), tr("Open channel")), &QAction::triggered, this, [this, v] { Q_EMIT openSection(u"Channel:%1|%2"_s.arg(v.channelId, v.channel)); });
+        connect(m->addAction(Glyphs::theme("im-user"), tr("Open channel")), &QAction::triggered, this,
+                [this, v] { Q_EMIT openSection(u"Channel:%1|%2"_s.arg(v.channelId, v.channel)); });
     if (v.canDismiss && !v.handle.isEmpty() && Engine::self().signedIn()) {
         const int row = indexAt(e->pos()).row();
         const auto dismiss = [this, v, row](const QString &method) {
@@ -617,10 +635,12 @@ void VideoView::contextMenuEvent(QContextMenuEvent *e)
             });
         };
         connect(m->addAction(Glyphs::theme("dialog-cancel"), tr("Not interested")), &QAction::triggered, this, [dismiss] { dismiss(u"notInterested"_s); });
-        connect(m->addAction(Glyphs::theme("im-ban-user"), tr("Don’t recommend channel")), &QAction::triggered, this, [dismiss] { dismiss(u"notRecommendChannel"_s); });
+        connect(m->addAction(Glyphs::theme("im-ban-user"), tr("Don’t recommend channel")), &QAction::triggered, this,
+                [dismiss] { dismiss(u"notRecommendChannel"_s); });
     }
     if (YouTube::isReal(v.id))
-        connect(m->addAction(Glyphs::theme("edit-copy"), tr("Copy link")), &QAction::triggered, this, [v] { QGuiApplication::clipboard()->setText(YouTube::url(v.id)); });
+        connect(m->addAction(Glyphs::theme("edit-copy"), tr("Copy link")), &QAction::triggered, this,
+                [v] { QGuiApplication::clipboard()->setText(YouTube::url(v.id)); });
     connect(m->addAction(Glyphs::theme("edit-copy"), tr("Copy title")), &QAction::triggered, this, [v] { QGuiApplication::clipboard()->setText(v.title); });
     m->popup(e->globalPos());
 }
@@ -674,8 +694,8 @@ static int drawLines(QPainter *p, const QRectF &r, const QString &text, const QF
             break;
         l.setLineWidth(r.width());
         const bool more = l.textStart() + l.textLength() < text.size();
-        const QString part = n == lines - 1 && more ? fm.elidedText(text.mid(l.textStart()), Qt::ElideRight, r.width())
-                                                    : text.mid(l.textStart(), l.textLength());
+        const QString part
+            = n == lines - 1 && more ? fm.elidedText(text.mid(l.textStart()), Qt::ElideRight, r.width()) : text.mid(l.textStart(), l.textLength());
         p->setFont(f);
         p->drawText(QPointF(r.x(), r.y() + fm.ascent() + n * fm.height()), part);
     }
@@ -683,7 +703,8 @@ static int drawLines(QPainter *p, const QRectF &r, const QString &text, const QF
     return n;
 }
 
-static void drawThumb(QPainter *p, const QRect &r, const QPixmap &pm, bool hover, const QString &badge, bool live, double watched, const QPalette &pal, const QWidget *widget = nullptr)
+static void drawThumb(QPainter *p, const QRect &r, const QPixmap &pm, bool hover, const QString &badge, bool live, double watched, const QPalette &pal,
+                      const QWidget *widget = nullptr)
 {
     QPainterPath clip;
     clip.addRoundedRect(r, 8, 8);
@@ -787,8 +808,12 @@ void VideoDelegate::paint(QPainter *p, const QStyleOptionViewItem &o, const QMod
         p->setBrush(o.palette.color(QPalette::Highlight));
         p->drawRoundedRect(QRectF(o.rect.left() + 2, o.rect.top() + 14, 3, o.rect.height() - 28), 1.5, 1.5);
     }
-    const QString badge = v.live ? tr("LIVE") : chapter ? QString() : v.upcoming ? tr("UPCOMING")
-        : v.kind == Video::List ? (v.badge.isEmpty() ? QString() : u"☰ "_s + v.badge) : v.seconds > 0 ? Sample::duration(v.seconds) : QString();
+    const QString badge = v.live ? tr("LIVE")
+        : chapter                ? QString()
+        : v.upcoming             ? tr("UPCOMING")
+        : v.kind == Video::List  ? (v.badge.isEmpty() ? QString() : u"☰ "_s + v.badge)
+        : v.seconds > 0          ? Sample::duration(v.seconds)
+                                 : QString();
     QFont bold = o.font;
     bold.setBold(true);
 
@@ -811,10 +836,12 @@ void VideoDelegate::paint(QPainter *p, const QStyleOptionViewItem &o, const QMod
             p->drawPixmap(th.center().x() - d / 2, th.top() + 4, Thumbs::self().avatar(v.image, v.title, d, dpr));
             p->setPen(o.palette.color(QPalette::Text));
             p->setFont(bold);
-            p->drawText(QRect(box.left(), th.bottom() + 8, box.width(), fm.height()), Qt::AlignHCenter, QFontMetrics(bold).elidedText(v.title, Qt::ElideRight, box.width()));
+            p->drawText(QRect(box.left(), th.bottom() + 8, box.width(), fm.height()), Qt::AlignHCenter,
+                        QFontMetrics(bold).elidedText(v.title, Qt::ElideRight, box.width()));
             p->setPen(faded(o.palette));
             p->setFont(o.font);
-            p->drawText(QRect(box.left(), th.bottom() + 10 + fm.height(), box.width(), fm.height()), Qt::AlignHCenter, fm.elidedText(v.views, Qt::ElideRight, box.width()));
+            p->drawText(QRect(box.left(), th.bottom() + 10 + fm.height(), box.width(), fm.height()), Qt::AlignHCenter,
+                        fm.elidedText(v.views, Qt::ElideRight, box.width()));
             p->restore();
             return;
         }
@@ -905,4 +932,3 @@ QSize VideoDelegate::sizeHint(const QStyleOptionViewItem &o, const QModelIndex &
     const int tw = thumbWidth(w);
     return {w, qMax(tw * 9 / 16, QFontMetrics(o.font).height() * 4 + 2) + 10};
 }
-

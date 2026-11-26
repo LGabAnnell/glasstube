@@ -1,5 +1,9 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include "theme/Spring.h"
+
 #include <QListWidget>
 #include <QPainter>
 #include <QStyledItemDelegate>
@@ -66,6 +70,6 @@ public:
     }
 
 private:
-    Spring m_y{0, 340, 28}, m_alpha{0, 300, 34};
+    Spring m_y {0, 340, 28}, m_alpha {0, 300, 34};
     int m_h = 0;
 };

@@ -1,11 +1,16 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include "data/ReplyTree.h"
 #include "data/Sample.h"
-#include <QSet>
+
 #include <QPlainTextEdit>
+#include <QSet>
+#include <QWidget>
+
 #include <functional>
 #include <list>
-#include <QWidget>
 class QComboBox;
 class QLabel;
 class QLineEdit;
@@ -60,7 +65,8 @@ namespace CommentActions
 void create(QObject *owner, const Video &v, const QString &parent, const QString &text, std::function<void(QString id, QString error)> done);
 void remove(QObject *owner, const QString &video, const QString &id, std::function<void(QString error)> done);
 /// Asks first: posts the new text, then deletes the old comment.
-void replace(QWidget *owner, const Video &v, const QString &id, const QString &parent, const QString &text, std::function<void(QString id, QString error)> done);
+void replace(QWidget *owner, const Video &v, const QString &id, const QString &parent, const QString &text,
+             std::function<void(QString id, QString error)> done);
 }
 
 /// One comment, with likes, its replies and a place to answer.
@@ -69,7 +75,8 @@ class CommentItem : public QWidget
     Q_OBJECT
 public:
     /// `thread` is the top-level comment; `reply` is -1 for that comment itself.
-    CommentItem(Comment *thread, int reply, const QString &channel, const QString &liveVideo = {}, double duration = 0, QWidget *parent = nullptr, const QString &title = {});
+    CommentItem(Comment *thread, int reply, const QString &channel, const QString &liveVideo = {}, double duration = 0, QWidget *parent = nullptr,
+                const QString &title = {});
     void edit();
     void expandReplies(bool on);
     const Comment *thread() const { return m_thread; }
@@ -121,7 +128,8 @@ protected:
     void paintEvent(QPaintEvent *) override;
 };
 
-struct TimedComment {
+struct TimedComment
+{
     double time;
     QString author, photo, text;
 };

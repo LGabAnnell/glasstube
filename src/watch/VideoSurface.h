@@ -1,7 +1,11 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
-#include <QOpenGLWidget>
 #include <QHash>
+#include <QOpenGLWidget>
 #include <QPointer>
+
 #include <functional>
 #include <memory>
 
@@ -32,7 +36,7 @@ public:
     void fail(const QString &message);
     QString source() const { return m_file; }
     void setCaptionsAvailable(bool on); // drawn by the overlay
-    void setVideoDecoding(bool on);            // off keeps the sound only
+    void setVideoDecoding(bool on); // off keeps the sound only
     bool videoDecoding() const { return m_decode; }
     void setPaused(bool paused);
     bool loading() const { return m_loading; }
@@ -64,7 +68,8 @@ public:
     void setVolume(int percent);
     void setMuted(bool muted);
     /// How the picture is shown. Zoom doubles the size with every 1; pan is in parts of the zoomed picture.
-    struct Look {
+    struct Look
+    {
         double zoom = 0, panX = 0, panY = 0;
         int contrast = 0, brightness = 0, saturation = 0, gamma = 0, hue = 0;
         bool operator==(const Look &) const = default;

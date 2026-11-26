@@ -1,9 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include <QElapsedTimer>
 #include <QHash>
 #include <QJsonObject>
 #include <QObject>
 #include <QPointer>
+
 #include <functional>
 class QProcess;
 
@@ -26,14 +30,19 @@ public:
     int lookups(const QString &id) const { return m_lookups.value(id); } // for tests
 
     /// What to hand to mpv for this height (0 = best; less than 0: enough for a Short that many pixels wide); empty when only yt-dlp inside mpv can play it.
-    struct Streams {
-        QString address, sound;   // for mpv; `sound` when it is a stream of its own
-        QString video, audio;     // MediaCache keys, when served from there
-        int size = 0;             // of the picture, the shorter way
+    struct Streams
+    {
+        QString address, sound; // for mpv; `sound` when it is a stream of its own
+        QString video, audio; // MediaCache keys, when served from there
+        int size = 0; // of the picture, the shorter way
     };
     static Streams streams(const QJsonObject &info, int maxHeight);
     /// The picture alone, from where it really is.
-    struct Address { QString url; int size = 0; };
+    struct Address
+    {
+        QString url;
+        int size = 0;
+    };
     static Address address(const QJsonObject &info, int maxHeight);
     /// Also fetches the first seconds, so that opening it shows a picture at once.
     void prefetchMedia(const QString &id, int maxHeight, bool shorts = false);
@@ -46,11 +55,13 @@ private:
     void ask(const QString &id, bool urgent);
     void answer(const QString &id, const QJsonObject &info, const QString &error);
     void runOnce(const QString &id); // without the worker
-    struct Known {
+    struct Known
+    {
         QJsonObject info;
         qint64 until = 0;
     };
-    struct Waiting {
+    struct Waiting
+    {
         QPointer<QObject> owner;
         Done done;
     };

@@ -1,7 +1,12 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include "data/Sample.h"
+
 #include <QHash>
 #include <QObject>
+
 #include <functional>
 #include <memory>
 class QProcess;
@@ -11,15 +16,17 @@ class ChannelIndex : public QObject
 {
     Q_OBJECT
 public:
-    struct Entry {
+    struct Entry
+    {
         Video video;
         qint64 views = -1, when = 0; // seconds since 1970, about
     };
     enum Sort { Latest, Popular, Oldest, Longest, Shortest, Title };
-    struct Filter {
+    struct Filter
+    {
         int shortest = 0, longest = 0; // seconds; 0: any
-        int youngest = 0, oldest = 0;  // days ago: at least, at most; 0: any
-        qint64 views = 0;              // at least
+        int youngest = 0, oldest = 0; // days ago: at least, at most; 0: any
+        qint64 views = 0; // at least
         enum Watched { Any, Not, Started, Done } watched = Any;
         QString words;
         bool active() const { return shortest || longest || youngest || oldest || views || watched != Any || !words.isEmpty(); }
@@ -34,7 +41,8 @@ public:
     static bool parse(const QString &line, Entry *out);
 
 private:
-    struct Kept {
+    struct Kept
+    {
         QList<Entry> list;
         qint64 at = 0;
     };

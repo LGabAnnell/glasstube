@@ -1,6 +1,10 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include "data/Sample.h"
 #include "theme/Spring.h"
+
 #include <QAbstractListModel>
 #include <QListView>
 #include <QStyledItemDelegate>
@@ -102,14 +106,14 @@ public:
     void noteWaiting() { m_waiting = true; } // a picture has not arrived: keep the shimmer going
 
 private:
-    Spring m_lift{0, 300, 24}, m_fall{0, 300, 30}, m_tiltX{0, 160, 20}, m_tiltY{0, 160, 20}, m_press{0, 700, 34};
+    Spring m_lift {0, 300, 24}, m_fall {0, 300, 30}, m_tiltX {0, 160, 20}, m_tiltY {0, 160, 20}, m_press {0, 700, 34};
     QPersistentModelIndex m_fallen;
     QList<QPair<int, double>> m_born; // first row, when
     bool m_waiting = false;
     double m_shimmer = 0;
     Layout m_layout;
     bool m_fit = false, m_shelf = false;
-    Spring m_slide{0, 170, 26};
+    Spring m_slide {0, 170, 26};
     class QTimer *m_hover, *m_preview;
     QPersistentModelIndex m_hovered;
     QPersistentModelIndex m_pressed;

@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+# SPDX-License-Identifier: MIT
 # Starts the engine: run.sh DATA_DIR CACHE_DIR
 here=$(dirname "$(readlink -f "$0")")
 d=$here/build/dist

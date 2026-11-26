@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include <QByteArray>
 #include <QElapsedTimer>
@@ -8,14 +11,17 @@
 #include <QSet>
 #include <QThread>
 #include <QWaitCondition>
+
 #include <atomic>
 class QNetworkAccessManager;
 class QNetworkReply;
 struct mpv_handle;
 
 /// Where in a stream a moment is: read from the sidx box (mp4) or Cues (webm).
-struct SegmentIndex {
-    struct Entry {
+struct SegmentIndex
+{
+    struct Entry
+    {
         double time;
         qint64 from, to;
     };
@@ -50,10 +56,11 @@ public:
     qint64 bytesHeld() const { return m_held; }
 
     // For the mpv callbacks; called on mpv's threads.
-    struct Reader {
+    struct Reader
+    {
         QString key;
         qint64 pos = 0;
-        std::atomic<bool> cancelled{false};
+        std::atomic<bool> cancelled {false};
     };
     qint64 read(Reader *r, char *buf, qint64 n);
     void seekTo(Reader *r, qint64 pos);
@@ -64,7 +71,8 @@ public:
 private:
     MediaCache();
     ~MediaCache() override;
-    struct Stream {
+    struct Stream
+    {
         QString url, agent;
         qint64 size = 0, used = 0;
         QHash<qint64, QByteArray> have;
@@ -73,14 +81,16 @@ private:
         bool indexTried = false, failed = false;
         int errors = 0;
     };
-    struct Want {
+    struct Want
+    {
         QString key;
         qint64 n;
         Priority p;
         quint64 order;
         int again = 0;
     };
-    struct Flight {
+    struct Flight
+    {
         QString key;
         qint64 n;
         Priority p;
@@ -108,7 +118,7 @@ private:
     QHash<QString, double> m_pendingPrepare; // waiting for the index
     QList<Want> m_wants;
     QList<Flight> m_flights; // network thread, under m_lock
-    std::atomic<qint64> m_held{0};
+    std::atomic<qint64> m_held {0};
     quint64 m_order = 0;
     qint64 m_clock = 0;
 };

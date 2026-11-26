@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "services/SponsorContrib.h"
 
 #include "data/Settings.h"
@@ -101,9 +104,12 @@ QJsonObject SponsorContrib::body(const QString &videoId, double duration, const 
     QJsonArray segs;
     for (const Draft &d : drafts) {
         const double end = d.action == "poi"_L1 ? d.start : (duration > 0 ? qMin(d.end, duration) : d.end);
-        segs << QJsonObject{{u"segment"_s, QJsonArray{qRound(d.start * 1000) / 1000.0, qRound(end * 1000) / 1000.0}}, {u"category"_s, d.category}, {u"actionType"_s, d.action}};
+        segs << QJsonObject {{u"segment"_s, QJsonArray {qRound(d.start * 1000) / 1000.0, qRound(end * 1000) / 1000.0}},
+                             {u"category"_s, d.category},
+                             {u"actionType"_s, d.action}};
     }
-    QJsonObject o{{u"videoID"_s, videoId}, {u"userID"_s, privateId()}, {u"userAgent"_s, QString::fromLatin1(agent)}, {u"service"_s, u"YouTube"_s}, {u"segments"_s, segs}};
+    QJsonObject o {
+        {u"videoID"_s, videoId}, {u"userID"_s, privateId()}, {u"userAgent"_s, QString::fromLatin1(agent)}, {u"service"_s, u"YouTube"_s}, {u"segments"_s, segs}};
     if (duration > 0)
         o[u"videoDuration"_s] = duration;
     return o;
@@ -113,13 +119,20 @@ QString SponsorContrib::explain(int status, const QByteArray &body)
 {
     const QString said = QString::fromUtf8(body).trimmed().left(300);
     switch (status) {
-    case 200: return {};
-    case 0: return QObject::tr("SponsorBlock could not be reached");
-    case 400: return QObject::tr("SponsorBlock found something wrong with it%1").arg(said.isEmpty() ? QString() : u": "_s + said);
-    case 403: return said.isEmpty() ? QObject::tr("SponsorBlock did not accept it") : QObject::tr("SponsorBlock did not accept it: %1").arg(said);
-    case 409: return QObject::tr("This was already submitted");
-    case 429: return QObject::tr("Too many at once; try again in a while");
-    default: return QObject::tr("SponsorBlock answered %1%2").arg(status).arg(said.isEmpty() ? QString() : u": "_s + said);
+    case 200:
+        return {};
+    case 0:
+        return QObject::tr("SponsorBlock could not be reached");
+    case 400:
+        return QObject::tr("SponsorBlock found something wrong with it%1").arg(said.isEmpty() ? QString() : u": "_s + said);
+    case 403:
+        return said.isEmpty() ? QObject::tr("SponsorBlock did not accept it") : QObject::tr("SponsorBlock did not accept it: %1").arg(said);
+    case 409:
+        return QObject::tr("This was already submitted");
+    case 429:
+        return QObject::tr("Too many at once; try again in a while");
+    default:
+        return QObject::tr("SponsorBlock answered %1%2").arg(status).arg(said.isEmpty() ? QString() : u": "_s + said);
     }
 }
 
@@ -167,7 +180,7 @@ void SponsorContrib::submit(const QString &videoId, double duration, const QList
                  const QJsonObject o = list[i].toObject();
                  const auto t = o["segment"_L1].toArray();
                  const Draft &d = drafts.value(i);
-                 made << Segment{o["UUID"_L1].toString(), o["category"_L1].toString(d.category), d.action, t.at(0).toDouble(d.start), t.at(1).toDouble(d.end)};
+                 made << Segment {o["UUID"_L1].toString(), o["category"_L1].toString(d.category), d.action, t.at(0).toDouble(d.start), t.at(1).toDouble(d.end)};
                  keep << made.last().id;
              }
              appSettings().setValue("sponsorblock/mine", QStringList(keep.mid(qMax<qsizetype>(0, keep.size() - 2000))));

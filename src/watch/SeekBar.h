@@ -1,6 +1,10 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include "services/YouTube.h"
 #include "theme/Spring.h"
+
 #include <QWidget>
 
 /// Seek bar with chapter gaps, buffered range and hover position.
@@ -10,12 +14,28 @@ class SeekBar : public QWidget
 public:
     SeekBar(const qreal *fade, QWidget *parent);
     void setTimes(double position, double duration, double buffered);
-    void setChapters(const QList<Chapter> &c) { m_chapters = c; update(); }
+    void setChapters(const QList<Chapter> &c)
+    {
+        m_chapters = c;
+        update();
+    }
     /// Small dots for comments that mention a moment.
-    void setDots(const QList<double> &t) { m_dots = t; update(); }
-    void setSegments(const QList<Segment> &s) { m_segments = s; update(); }
+    void setDots(const QList<double> &t)
+    {
+        m_dots = t;
+        update();
+    }
+    void setSegments(const QList<Segment> &s)
+    {
+        m_segments = s;
+        update();
+    }
     const QList<Segment> &segments() const { return m_segments; }
-    void setMarks(const QList<QPair<double, QColor>> &m) { m_marks = m; update(); }
+    void setMarks(const QList<QPair<double, QColor>> &m)
+    {
+        m_marks = m;
+        update();
+    }
     double xOf(double t) const { return xAt(t); }
     double hoverTime() const { return m_hover; }
     bool dragging() const { return m_drag; }
@@ -40,7 +60,7 @@ private:
     QList<Segment> m_segments;
     QList<double> m_dots;
     QList<QPair<double, QColor>> m_marks;
-    Spring m_swell{0, 420, 30};
+    Spring m_swell {0, 420, 30};
     void swell(bool on);
     double m_pos = 0, m_duration = 0, m_buffered = 0, m_hover = -1;
     bool m_drag = false;

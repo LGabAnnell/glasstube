@@ -1,5 +1,9 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include "theme/Spring.h"
+
 #include <QHash>
 #include <QObject>
 class QScrollBar;
@@ -16,8 +20,9 @@ protected:
 
 private:
     using QObject::QObject;
-    struct Glide {
-        Spring s{0, 170, 26};
+    struct Glide
+    {
+        Spring s {0, 170, 26};
     };
     QHash<QScrollBar *, Glide> m_glides;
 };

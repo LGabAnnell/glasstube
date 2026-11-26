@@ -1,6 +1,10 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include "theme/Metrics.h"
 #include "theme/Spring.h"
+
 #include <QWidget>
 
 /// Sidebar and content. The sidebar is full, icons only, hidden, or a drawer over the content.
@@ -35,5 +39,5 @@ private:
     Metrics::Class m_class = Metrics::Wide;
     Side m_side = Full;
     bool m_forced = false, m_first = true;
-    Spring m_width{200, 420, 40}, m_drawer{0, 420, 40};
+    Spring m_width {200, 420, 40}, m_drawer {0, 420, 40};
 };

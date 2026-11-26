@@ -1,9 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include "data/Sample.h"
+#include "watch/VideoSurface.h"
+
 #include <QObject>
 #include <QPersistentModelIndex>
 #include <QPointer>
-#include "watch/VideoSurface.h"
 class VideoView;
 
 /// The real video, playing silently in the card under the pointer. One at a time.

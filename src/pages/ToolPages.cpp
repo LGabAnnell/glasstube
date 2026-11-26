@@ -1,14 +1,17 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 // Pages for what was kept: transcripts, downloads, and one's own comments.
 #include "pages/ToolPages.h"
-#include "pages/NotesPage.h"
 
+#include "data/CommentArchive.h"
 #include "data/Library.h"
 #include "data/Settings.h"
-#include "data/CommentArchive.h"
 #include "data/Transcripts.h"
 #include "dialogs/CommentsDialog.h"
 #include "dialogs/DownloadDialog.h"
 #include "dialogs/TranscriptMenu.h"
+#include "pages/NotesPage.h"
 #include "services/Engine.h"
 #include "services/YouTube.h"
 #include "theme/Glyphs.h"
@@ -212,7 +215,8 @@ public:
         connect(m_sort, &QComboBox::currentIndexChanged, this, [this] { fill(); });
         connect(&Transcripts::self(), &Transcripts::changed, this, [this] { fill(); }, Qt::QueuedConnection);
         connect(&Thumbs::self(), &Thumbs::arrived, this, [this] { pictures(); });
-        connect(m_list, &QListWidget::currentItemChanged, this, [this](QListWidgetItem *i) { show(i ? i->data(Qt::UserRole).toString() : QString(), i ? i->data(Qt::UserRole + 1).toInt() : -1); });
+        connect(m_list, &QListWidget::currentItemChanged, this,
+                [this](QListWidgetItem *i) { show(i ? i->data(Qt::UserRole).toString() : QString(), i ? i->data(Qt::UserRole + 1).toInt() : -1); });
         connect(m_lines, &QListWidget::itemActivated, this, [this](QListWidgetItem *i) { playAt(i->data(Qt::UserRole).toDouble()); });
         connect(m_inside, &QLineEdit::textChanged, this, [this](const QString &t) {
             for (int i = 0; i < m_lines->count(); ++i)
@@ -241,7 +245,13 @@ public:
             membership(gm, chosen());
             gm->popup(group->mapToGlobal(QPoint(0, group->height())));
         });
-        connect(&Transcripts::self(), &Transcripts::groupsChanged, this, [this] { fillGroups(); fill(); }, Qt::QueuedConnection);
+        connect(
+            &Transcripts::self(), &Transcripts::groupsChanged, this,
+            [this] {
+                fillGroups();
+                fill();
+            },
+            Qt::QueuedConnection);
         connect(m_groups, &QListWidget::currentItemChanged, this, [this](QListWidgetItem *i) {
             m_group = i ? i->data(Qt::UserRole).toString() : QString();
             fill();
@@ -252,7 +262,8 @@ public:
         connect(tags, &QToolButton::clicked, this, [this] {
             const SavedTranscript *t = Transcripts::self().find(m_key);
             bool ok = false;
-            const QString text = t ? QInputDialog::getText(this, tr("Tags"), tr("Tags, separated by commas:"), QLineEdit::Normal, t->tags.join(u", "_s), &ok) : QString();
+            const QString text
+                = t ? QInputDialog::getText(this, tr("Tags"), tr("Tags, separated by commas:"), QLineEdit::Normal, t->tags.join(u", "_s), &ok) : QString();
             if (!ok)
                 return;
             QStringList list;
@@ -319,7 +330,8 @@ private:
             auto *a = m->addAction(Glyphs::theme("folder"), QString(g.name).replace('&'_L1, u"&&"_s));
             a->setCheckable(true);
             a->setChecked(!keys.isEmpty() && std::all_of(keys.begin(), keys.end(), [&](const QString &k) { return g.keys.contains(k); }));
-            connect(a, &QAction::triggered, this, [keys, id = g.id](bool on) { on ? Transcripts::self().addToGroup(id, keys) : Transcripts::self().removeFromGroup(id, keys); });
+            connect(a, &QAction::triggered, this,
+                    [keys, id = g.id](bool on) { on ? Transcripts::self().addToGroup(id, keys) : Transcripts::self().removeFromGroup(id, keys); });
         }
     }
     void groupMenu(const QPoint &pos)
@@ -371,28 +383,33 @@ private:
             connect(m->addAction(Glyphs::theme("media-playback-start"), tr("Play")), &QAction::triggered, this, [this] { playAt(-1); });
         membership(m->addMenu(Glyphs::theme("folder"), tr("Groups")), keys);
         if (Transcripts::self().group(m_group)) {
-            connect(m->addAction(Glyphs::theme("list-remove"), tr("Remove from this group")), &QAction::triggered, this, [this, keys] { Transcripts::self().removeFromGroup(m_group, keys); });
+            connect(m->addAction(Glyphs::theme("list-remove"), tr("Remove from this group")), &QAction::triggered, this,
+                    [this, keys] { Transcripts::self().removeFromGroup(m_group, keys); });
             if (keys.size() == 1 && m_search->text().isEmpty()) {
-                connect(m->addAction(Glyphs::theme("go-up"), tr("Move up")), &QAction::triggered, this, [this, keys] { Transcripts::self().moveInGroup(m_group, keys.first(), -1); });
-                connect(m->addAction(Glyphs::theme("go-down"), tr("Move down")), &QAction::triggered, this, [this, keys] { Transcripts::self().moveInGroup(m_group, keys.first(), 1); });
+                connect(m->addAction(Glyphs::theme("go-up"), tr("Move up")), &QAction::triggered, this,
+                        [this, keys] { Transcripts::self().moveInGroup(m_group, keys.first(), -1); });
+                connect(m->addAction(Glyphs::theme("go-down"), tr("Move down")), &QAction::triggered, this,
+                        [this, keys] { Transcripts::self().moveInGroup(m_group, keys.first(), 1); });
             }
         }
-        connect(m->addAction(Glyphs::theme("document-export"), keys.size() > 1 ? tr("Export %1 in one file…").arg(keys.size()) : tr("Export…")), &QAction::triggered, this, [this, keys] {
-            if (keys.size() == 1) {
-                exportOne();
-                return;
-            }
-            QList<const SavedTranscript *> list;
-            for (const QString &k : keys)
-                if (const auto *t = Transcripts::self().find(k))
-                    list << t;
-            exportList(tr("Transcripts"), list);
-        });
+        connect(m->addAction(Glyphs::theme("document-export"), keys.size() > 1 ? tr("Export %1 in one file…").arg(keys.size()) : tr("Export…")),
+                &QAction::triggered, this, [this, keys] {
+                    if (keys.size() == 1) {
+                        exportOne();
+                        return;
+                    }
+                    QList<const SavedTranscript *> list;
+                    for (const QString &k : keys)
+                        if (const auto *t = Transcripts::self().find(k))
+                            list << t;
+                    exportList(tr("Transcripts"), list);
+                });
         m->addSeparator();
-        connect(m->addAction(Glyphs::theme("edit-delete"), keys.size() > 1 ? tr("Remove %1 transcripts").arg(keys.size()) : tr("Remove")), &QAction::triggered, this, [keys] {
-            for (const QString &k : keys)
-                Transcripts::self().remove(k);
-        });
+        connect(m->addAction(Glyphs::theme("edit-delete"), keys.size() > 1 ? tr("Remove %1 transcripts").arg(keys.size()) : tr("Remove")), &QAction::triggered,
+                this, [keys] {
+                    for (const QString &k : keys)
+                        Transcripts::self().remove(k);
+                });
         m->popup(m_list->viewport()->mapToGlobal(pos));
     }
     void fillGroups()
@@ -444,10 +461,13 @@ private:
         for (const auto *t : list)
             kept << *t;
         QString filter;
-        QString path = QFileDialog::getSaveFileName(this, tr("Export %1 transcripts").arg(kept.size()), QDir::home().filePath(safeName(name) + u".txt"_s), QStringList{plain, times, md}.join(u";;"_s), &filter);
+        QString path = QFileDialog::getSaveFileName(this, tr("Export %1 transcripts").arg(kept.size()), QDir::home().filePath(safeName(name) + u".txt"_s),
+                                                    QStringList {plain, times, md}.join(u";;"_s), &filter);
         if (path.isEmpty())
             return;
-        const auto style = filter == md || path.endsWith(".md"_L1, Qt::CaseInsensitive) ? Transcripts::Markdown : filter == times ? Transcripts::Times : Transcripts::Plain;
+        const auto style = filter == md || path.endsWith(".md"_L1, Qt::CaseInsensitive) ? Transcripts::Markdown
+            : filter == times                                                           ? Transcripts::Times
+                                                                                        : Transcripts::Plain;
         QList<const SavedTranscript *> all;
         for (const auto &t : std::as_const(kept))
             all << &t;
@@ -460,7 +480,8 @@ private:
         const auto w = Transcripts::self().work();
         m_work->setVisible(w.left > 0);
         const QString title = w.title.isEmpty() ? tr("reading the playlist") : w.title;
-        m_workText->setText(m_workText->fontMetrics().elidedText(w.left > 1 ? tr("%1 left · %2").arg(w.left).arg(title) : tr("Saving: %1").arg(title), Qt::ElideRight, qMax(120, width() - 300)));
+        m_workText->setText(m_workText->fontMetrics().elidedText(w.left > 1 ? tr("%1 left · %2").arg(w.left).arg(title) : tr("Saving: %1").arg(title),
+                                                                 Qt::ElideRight, qMax(120, width() - 300)));
         m_workText->setToolTip(title);
         m_workBar->setRange(0, w.left > 1 || w.done + w.failed ? w.left + w.done + w.failed : 0);
         m_workBar->setValue(w.done + w.failed);
@@ -483,11 +504,13 @@ private:
         if (m_sort->currentIndex() == 1)
             std::stable_sort(hits.begin(), hits.end(), [&](auto &a, auto &c) { return title(a)->video.title.localeAwareCompare(title(c)->video.title) < 0; });
         else if (m_sort->currentIndex() == 2)
-            std::stable_sort(hits.begin(), hits.end(), [&](auto &a, auto &c) { return title(a)->video.channel.localeAwareCompare(title(c)->video.channel) < 0; });
+            std::stable_sort(hits.begin(), hits.end(),
+                             [&](auto &a, auto &c) { return title(a)->video.channel.localeAwareCompare(title(c)->video.channel) < 0; });
         int row = 0;
         for (const auto &h : hits) {
             const SavedTranscript &t = *title(h);
-            QString text = t.video.title + '\n'_L1 + QStringList{t.video.channel, t.languageName, QLocale().toString(t.saved.date(), QLocale::ShortFormat)}.join(u" · "_s);
+            QString text = t.video.title + '\n'_L1
+                + QStringList {t.video.channel, t.languageName, QLocale().toString(t.saved.date(), QLocale::ShortFormat)}.join(u" · "_s);
             if (!t.tags.isEmpty())
                 text += u"\n#"_s + t.tags.join(u" #"_s);
             if (h.line >= 0)
@@ -519,7 +542,8 @@ private:
     void pictures()
     {
         for (int i = 0; i < m_list->count(); ++i)
-            m_list->item(i)->setIcon(QIcon(rounded(Thumbs::self().get(m_list->item(i)->data(Qt::UserRole + 2).toString(), {96, 54}, devicePixelRatioF()), {96, 54}, devicePixelRatioF())));
+            m_list->item(i)->setIcon(QIcon(
+                rounded(Thumbs::self().get(m_list->item(i)->data(Qt::UserRole + 2).toString(), {96, 54}, devicePixelRatioF()), {96, 54}, devicePixelRatioF())));
     }
     void show(const QString &key, int line)
     {
@@ -527,7 +551,9 @@ private:
         m_key.clear(); // the note below must not be written to the wrong one
         if (!t)
             return;
-        m_title->setText(u"<big><b>%1</b></big><br>%2"_s.arg(t->video.title.toHtmlEscaped(), QStringList{t->video.channel, t->languageName, tr("%1 lines").arg(t->cues.size())}.join(u" · "_s).toHtmlEscaped()));
+        m_title->setText(u"<big><b>%1</b></big><br>%2"_s.arg(
+            t->video.title.toHtmlEscaped(),
+            QStringList {t->video.channel, t->languageName, tr("%1 lines").arg(t->cues.size())}.join(u" · "_s).toHtmlEscaped()));
         m_lines->clear();
         for (const Cue &c : t->cues) {
             auto *i = new QListWidgetItem(u"%1   %2"_s.arg(Sample::duration(c.start), QString(c.text).replace('\n'_L1, ' '_L1)), m_lines);
@@ -553,8 +579,11 @@ private:
     {
         const QString x = QFileInfo(path).suffix().toLower();
         QSaveFile f(path);
-        const QString text = x == "srt"_L1 ? YouTube::render(t.cues, YouTube::Srt) : x == "vtt"_L1 ? YouTube::render(t.cues, YouTube::Vtt)
-            : x == "md"_L1 ? Transcripts::markdown(t) : path.endsWith(".times.txt"_L1) ? YouTube::render(t.cues, YouTube::Timestamps) : YouTube::render(t.cues, YouTube::Plain);
+        const QString text = x == "srt"_L1   ? YouTube::render(t.cues, YouTube::Srt)
+            : x == "vtt"_L1                  ? YouTube::render(t.cues, YouTube::Vtt)
+            : x == "md"_L1                   ? Transcripts::markdown(t)
+            : path.endsWith(".times.txt"_L1) ? YouTube::render(t.cues, YouTube::Timestamps)
+                                             : YouTube::render(t.cues, YouTube::Plain);
         return f.open(QIODevice::WriteOnly) && f.write(text.toUtf8()) >= 0 && f.commit();
     }
     void exportOne()
@@ -562,8 +591,11 @@ private:
         const SavedTranscript *t = Transcripts::self().find(m_key);
         if (!t)
             return;
-        const QString path = QFileDialog::getSaveFileName(this, tr("Export transcript"), QDir::home().filePath(safeName(t->video.title) + u".txt"_s),
-            QStringList{tr("Text (*.txt)"), tr("Text with times (*.times.txt)"), tr("Markdown with links (*.md)"), tr("SubRip subtitles (*.srt)"), tr("WebVTT subtitles (*.vtt)")}.join(u";;"_s));
+        const QString path
+            = QFileDialog::getSaveFileName(this, tr("Export transcript"), QDir::home().filePath(safeName(t->video.title) + u".txt"_s),
+                                           QStringList {tr("Text (*.txt)"), tr("Text with times (*.times.txt)"), tr("Markdown with links (*.md)"),
+                                                        tr("SubRip subtitles (*.srt)"), tr("WebVTT subtitles (*.vtt)")}
+                                               .join(u";;"_s));
         if (!path.isEmpty())
             Q_EMIT Library::self().notice(put(path, *t) ? tr("Exported") : tr("Could not write %1").arg(path), {});
     }
@@ -575,7 +607,8 @@ private:
         if (dir.isEmpty())
             return;
         bool ok = false;
-        const QString kind = QInputDialog::getItem(this, tr("Export all"), tr("Format:"), {u"txt"_s, u"times.txt"_s, u"md"_s, u"srt"_s, u"vtt"_s}, 0, false, &ok);
+        const QString kind
+            = QInputDialog::getItem(this, tr("Export all"), tr("Format:"), {u"txt"_s, u"times.txt"_s, u"md"_s, u"srt"_s, u"vtt"_s}, 0, false, &ok);
         if (!ok)
             return;
         int n = 0;
@@ -663,7 +696,10 @@ public:
         connect(m_folder, &QToolButton::clicked, this, [this] { QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(m_d->file()).path())); });
         connect(m_more, &QToolButton::clicked, this, [this] { menu(m_more->mapToGlobal(QPoint(0, m_more->height()))); });
         connect(d, &Download::changed, this, [this] { refresh(); });
-        connect(&Thumbs::self(), &Thumbs::arrived, this, [this](const QString &u) { if (u.contains(m_d->video().id)) picture(); });
+        connect(&Thumbs::self(), &Thumbs::arrived, this, [this](const QString &u) {
+            if (u.contains(m_d->video().id))
+                picture();
+        });
         picture();
         refresh();
     }
@@ -692,7 +728,8 @@ protected:
     void mousePressEvent(QMouseEvent *e) override { m_from = e->position().toPoint(); }
     void mouseMoveEvent(QMouseEvent *e) override // a finished file can be dragged into other programs
     {
-        if (!(e->buttons() & Qt::LeftButton) || m_d->state() != Download::Done || m_d->missing() || m_d->file().isEmpty() || (e->position().toPoint() - m_from).manhattanLength() < QApplication::startDragDistance())
+        if (!(e->buttons() & Qt::LeftButton) || m_d->state() != Download::Done || m_d->missing() || m_d->file().isEmpty()
+            || (e->position().toPoint() - m_from).manhattanLength() < QApplication::startDragDistance())
             return;
         auto *drag = new QDrag(this);
         auto *m = new QMimeData;
@@ -736,23 +773,30 @@ private:
         folder->setEnabled(there);
         connect(folder, &QAction::triggered, d, [d] { QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(d->file()).path())); });
         m->addSeparator();
-        connect(m->addAction(Glyphs::theme("edit-copy"), tr("Copy video link")), &QAction::triggered, d, [d] { QGuiApplication::clipboard()->setText(YouTube::url(d->video().id)); });
-        connect(m->addAction(Glyphs::theme("folder-download"), tr("Download in another format…")), &QAction::triggered, this, [this] { DownloadDialog::ask(m_d->video(), window()); });
+        connect(m->addAction(Glyphs::theme("edit-copy"), tr("Copy video link")), &QAction::triggered, d,
+                [d] { QGuiApplication::clipboard()->setText(YouTube::url(d->video().id)); });
+        connect(m->addAction(Glyphs::theme("folder-download"), tr("Download in another format…")), &QAction::triggered, this,
+                [this] { DownloadDialog::ask(m_d->video(), window()); });
         if (d->state() == Download::Failed || d->missing())
             connect(m->addAction(Glyphs::theme("view-refresh"), tr("Download again")), &QAction::triggered, d, [d] {
                 d->enqueue();
                 Library::self().resumeDownload(d);
             });
         m->addSeparator();
-        connect(m->addAction(Glyphs::theme("list-remove"), tr("Remove from this list")), &QAction::triggered, d, [d] { Library::self().removeDownload(d); }, Qt::QueuedConnection);
+        connect(
+            m->addAction(Glyphs::theme("list-remove"), tr("Remove from this list")), &QAction::triggered, d, [d] { Library::self().removeDownload(d); },
+            Qt::QueuedConnection);
         QAction *trash = m->addAction(Glyphs::theme("user-trash"), tr("Move the file to the trash"));
         trash->setEnabled(there);
-        connect(trash, &QAction::triggered, d, [d] {
-            if (QFile::moveToTrash(d->file()))
-                Library::self().removeDownload(d);
-            else
-                Q_EMIT Library::self().notice(tr("The file could not be moved to the trash"), {});
-        }, Qt::QueuedConnection);
+        connect(
+            trash, &QAction::triggered, d,
+            [d] {
+                if (QFile::moveToTrash(d->file()))
+                    Library::self().removeDownload(d);
+                else
+                    Q_EMIT Library::self().notice(tr("The file could not be moved to the trash"), {});
+            },
+            Qt::QueuedConnection);
         m->popup(at);
     }
     void picture() { m_pic->setPixmap(rounded(Thumbs::self().get(m_d->video().id, {144, 81}, devicePixelRatioF()), {144, 81}, devicePixelRatioF())); }
@@ -760,7 +804,7 @@ private:
     {
         const auto s = m_d->state();
         const QLocale l;
-        QStringList about{m_d->video().channel, m_d->options().summary()};
+        QStringList about {m_d->video().channel, m_d->options().summary()};
         about.removeAll(QString());
         if (s == Download::Done && !m_d->missing() && !m_d->file().isEmpty())
             about << l.formattedDataSize(QFileInfo(m_d->file()).size());
@@ -782,10 +826,18 @@ private:
             if (st.size() == 1 && !m_d->detail().isEmpty())
                 st << m_d->detail();
             break;
-        case Download::Paused: st << tr("Paused") << u"%1 %"_s.arg(int(m_d->progress() * 100)); break;
-        case Download::Queued: st << tr("Waiting for its turn"); break;
-        case Download::Working: st << (m_d->detail().isEmpty() ? tr("Finishing…") : m_d->detail()); break;
-        case Download::Failed: st << tr("Failed: %1").arg(m_d->detail()); break;
+        case Download::Paused:
+            st << tr("Paused") << u"%1 %"_s.arg(int(m_d->progress() * 100));
+            break;
+        case Download::Queued:
+            st << tr("Waiting for its turn");
+            break;
+        case Download::Working:
+            st << (m_d->detail().isEmpty() ? tr("Finishing…") : m_d->detail());
+            break;
+        case Download::Failed:
+            st << tr("Failed: %1").arg(m_d->detail());
+            break;
         case Download::Done:
             if (m_d->missing())
                 st << tr("The file is no longer there");
@@ -842,7 +894,8 @@ public:
                 });
             }
             limit->clear();
-            const std::pair<QString, qint64> steps[] = {{tr("None"), 0}, {u"256 KB/s"_s, 256 << 10}, {u"512 KB/s"_s, 512 << 10}, {u"1 MB/s"_s, 1 << 20}, {u"2 MB/s"_s, 2 << 20}, {u"5 MB/s"_s, 5 << 20}};
+            const std::pair<QString, qint64> steps[] = {{tr("None"), 0},        {u"256 KB/s"_s, 256 << 10}, {u"512 KB/s"_s, 512 << 10},
+                                                        {u"1 MB/s"_s, 1 << 20}, {u"2 MB/s"_s, 2 << 20},     {u"5 MB/s"_s, 5 << 20}};
             for (const auto &[t, v] : steps) {
                 QAction *a = limit->addAction(t);
                 a->setCheckable(true);
@@ -901,7 +954,10 @@ public:
         connect(m_search, &QLineEdit::textChanged, this, [this] { fill(); });
         connect(m_sort, &QComboBox::currentIndexChanged, this, [this] { fill(); });
         auto *tick = new QTimer(this);
-        connect(tick, &QTimer::timeout, this, [this] { if (isVisible()) totals(); });
+        connect(tick, &QTimer::timeout, this, [this] {
+            if (isVisible())
+                totals();
+        });
         tick->start(1000);
         fill();
     }
@@ -928,7 +984,8 @@ private:
         list.removeIf([&](Download *d) {
             if (!words.isEmpty() && !(d->video().title + ' '_L1 + d->video().channel).contains(words, Qt::CaseInsensitive))
                 return true;
-            return (chip == tr("In progress") && !busy(d)) || (chip == tr("Finished") && d->state() != Download::Done) || (chip == tr("Failed") && d->state() != Download::Failed);
+            return (chip == tr("In progress") && !busy(d)) || (chip == tr("Finished") && d->state() != Download::Done)
+                || (chip == tr("Failed") && d->state() != Download::Failed);
         });
         if (m_sort->currentIndex() == 1)
             std::stable_sort(list.begin(), list.end(), [](Download *a, Download *b) { return a->video().title.localeAwareCompare(b->video().title) < 0; });
@@ -1044,20 +1101,21 @@ private:
                     ++n;
                 } else if (l.kind == Link::List) {
                     ++n;
-                    YouTube::run({u"--flat-playlist"_s, u"--no-warnings"_s, u"--print"_s, u"%(id)s\t%(title)s\t%(channel)s"_s, u"--"_s, u"https://www.youtube.com/playlist?list="_s + l.id}, this,
-                                 [o](const QByteArray &out, const QString &error) {
-                        const auto rows = QString::fromUtf8(out).split('\n'_L1, Qt::SkipEmptyParts);
-                        for (const QString &r : rows) {
-                            Video v;
-                            v.id = r.section('\t'_L1, 0, 0);
-                            v.title = r.section('\t'_L1, 1, 1);
-                            v.channel = r.section('\t'_L1, 2, 2);
-                            if (YouTube::isReal(v.id))
-                                Library::self().download(v, o);
-                        }
-                        if (rows.isEmpty())
-                            Q_EMIT Library::self().notice(tr("The playlist could not be read: %1").arg(error.left(120)), {});
-                    });
+                    YouTube::run({u"--flat-playlist"_s, u"--no-warnings"_s, u"--print"_s, u"%(id)s\t%(title)s\t%(channel)s"_s, u"--"_s,
+                                  u"https://www.youtube.com/playlist?list="_s + l.id},
+                                 this, [o](const QByteArray &out, const QString &error) {
+                                     const auto rows = QString::fromUtf8(out).split('\n'_L1, Qt::SkipEmptyParts);
+                                     for (const QString &r : rows) {
+                                         Video v;
+                                         v.id = r.section('\t'_L1, 0, 0);
+                                         v.title = r.section('\t'_L1, 1, 1);
+                                         v.channel = r.section('\t'_L1, 2, 2);
+                                         if (YouTube::isReal(v.id))
+                                             Library::self().download(v, o);
+                                     }
+                                     if (rows.isEmpty())
+                                         Q_EMIT Library::self().notice(tr("The playlist could not be read: %1").arg(error.left(120)), {});
+                                 });
                 }
             }
             if (n)
@@ -1162,7 +1220,8 @@ public:
         m_split->setSizes({280, 700});
         m_stack = new QStackedWidget;
         m_stack->addWidget(m_split);
-        m_stack->addWidget(new EmptyState(u"dialog-messages"_s, tr("No comments saved"), tr("Press the save button above a video's comments, or right-click any video and choose Save comments.")));
+        m_stack->addWidget(new EmptyState(u"dialog-messages"_s, tr("No comments saved"),
+                                          tr("Press the save button above a video's comments, or right-click any video and choose Save comments.")));
         col->addWidget(m_stack, 1);
         auto &a = CommentArchive::self();
         connect(&a, &CommentArchive::changed, this, [this] { fill(); }, Qt::QueuedConnection);
@@ -1185,7 +1244,8 @@ public:
             m_tree->header()->setSortIndicator(m_by, m_down ? Qt::DescendingOrder : Qt::AscendingOrder);
             build();
         });
-        connect(m_tree, &QTreeWidget::currentItemChanged, this, [this](QTreeWidgetItem *i) { m_text->setPlain(i ? i->data(0, Qt::UserRole).toString() : QString()); });
+        connect(m_tree, &QTreeWidget::currentItemChanged, this,
+                [this](QTreeWidgetItem *i) { m_text->setPlain(i ? i->data(0, Qt::UserRole).toString() : QString()); });
         connect(play, &QToolButton::clicked, this, [this] {
             if (const auto *c = CommentArchive::self().find(m_id))
                 Q_EMIT m_page->openVideo(c->video, false);
@@ -1231,7 +1291,9 @@ private:
         m_list->clear();
         int row = 0;
         for (const auto &c : CommentArchive::self().all()) {
-            auto *i = new QListWidgetItem(c.video.title + '\n'_L1 + (c.whole ? tr("All %1 comments").arg(c.total()) : tr("%1 comments").arg(c.total())) + u" · "_s + QLocale().toString(c.saved.date(), QLocale::ShortFormat), m_list);
+            auto *i = new QListWidgetItem(c.video.title + '\n'_L1 + (c.whole ? tr("All %1 comments").arg(c.total()) : tr("%1 comments").arg(c.total()))
+                                              + u" · "_s + QLocale().toString(c.saved.date(), QLocale::ShortFormat),
+                                          m_list);
             i->setData(Qt::UserRole, c.video.id);
             if (c.video.id == keep)
                 row = m_list->count() - 1;
@@ -1244,7 +1306,8 @@ private:
     void pictures()
     {
         for (int i = 0; i < m_list->count(); ++i)
-            m_list->item(i)->setIcon(QIcon(rounded(Thumbs::self().get(m_list->item(i)->data(Qt::UserRole).toString(), {96, 54}, devicePixelRatioF()), {96, 54}, devicePixelRatioF())));
+            m_list->item(i)->setIcon(QIcon(
+                rounded(Thumbs::self().get(m_list->item(i)->data(Qt::UserRole).toString(), {96, 54}, devicePixelRatioF()), {96, 54}, devicePixelRatioF())));
     }
     void show(const QString &id)
     {
@@ -1259,12 +1322,18 @@ private:
         if (!c)
             return;
         m_title->setText(u"<big><b>%1</b></big><br>%2"_s.arg(c->video.title.toHtmlEscaped(),
-            QStringList{c->video.channel, tr("%1 comments").arg(c->list.size()), tr("%1 replies").arg(c->total() - c->list.size()), QLocale().toString(c->saved, QLocale::ShortFormat)}.join(u" · "_s).toHtmlEscaped()));
+                                                             QStringList {c->video.channel, tr("%1 comments").arg(c->list.size()),
+                                                                          tr("%1 replies").arg(c->total() - c->list.size()),
+                                                                          QLocale().toString(c->saved, QLocale::ShortFormat)}
+                                                                 .join(u" · "_s)
+                                                                 .toHtmlEscaped()));
         QList<const Comment *> order;
         for (const Comment &x : c->list)
             order << &x;
         const auto value = [this](const Comment *x) -> qint64 {
-            return m_by == 2 ? CommentArchive::number(x->likesText) : m_by == 3 ? qMax<qint64>(x->replies.size(), CommentArchive::number(x->repliesText)) : CommentArchive::ageSeconds(x->age);
+            return m_by == 2 ? CommentArchive::number(x->likesText)
+                : m_by == 3  ? qMax<qint64>(x->replies.size(), CommentArchive::number(x->repliesText))
+                             : CommentArchive::ageSeconds(x->age);
         };
         if (m_by >= 0)
             std::stable_sort(order.begin(), order.end(), [&](const Comment *a, const Comment *b) {
@@ -1304,7 +1373,10 @@ private:
     bool matches(const QString &author, const QString &text) const
     {
         const auto words = m_search->text().simplified().split(' '_L1, Qt::SkipEmptyParts);
-        return std::all_of(words.begin(), words.end(), [&](const QString &w) { return w.startsWith('@'_L1) ? author.contains(w, Qt::CaseInsensitive) : text.contains(w, Qt::CaseInsensitive) || author.contains(w, Qt::CaseInsensitive); });
+        return std::all_of(words.begin(), words.end(), [&](const QString &w) {
+            return w.startsWith('@'_L1) ? author.contains(w, Qt::CaseInsensitive)
+                                        : text.contains(w, Qt::CaseInsensitive) || author.contains(w, Qt::CaseInsensitive);
+        });
     }
     void filter()
     {
@@ -1416,7 +1488,8 @@ public:
         m_area->setWidgetResizable(true);
         m_area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         m_stack->addWidget(m_area);
-        m_stack->addWidget(new EmptyState(u"dialog-messages"_s, tr("No comments yet"), tr("What you write under videos is listed here, to find, change or delete.")));
+        m_stack->addWidget(
+            new EmptyState(u"dialog-messages"_s, tr("No comments yet"), tr("What you write under videos is listed here, to find, change or delete.")));
         body_->addWidget(m_stack, 1);
         connect(m_search, &QLineEdit::textChanged, this, [this] { fill(); });
         connect(&Library::self(), &Library::writtenChanged, this, [this] { fill(); }, Qt::QueuedConnection);
@@ -1439,7 +1512,7 @@ private:
             auto *lay = new QVBoxLayout(item);
             lay->setContentsMargins(2, 6, 2, 6);
             auto *head = new QLabel(u"<b>%1</b> <small>%2 · %3</small>"_s.arg(w.video.title.toHtmlEscaped(), w.parent.isEmpty() ? tr("comment") : tr("reply"),
-                                                                               QLocale().toString(QDateTime::fromSecsSinceEpoch(w.when), QLocale::ShortFormat)));
+                                                                              QLocale().toString(QDateTime::fromSecsSinceEpoch(w.when), QLocale::ShortFormat)));
             head->setWordWrap(true);
             lay->addWidget(head);
             auto *text = new RichText;
@@ -1478,9 +1551,13 @@ private:
 
 Page *createToolPage(const QString &section)
 {
-    if (section == "Transcripts"_L1) return new TranscriptsPage;
-    if (section == "Downloads"_L1) return new DownloadsPage;
-    if (section == "Comments"_L1) return new MyCommentsPage;
-    if (section == "Notes"_L1) return new NotesPage;
+    if (section == "Transcripts"_L1)
+        return new TranscriptsPage;
+    if (section == "Downloads"_L1)
+        return new DownloadsPage;
+    if (section == "Comments"_L1)
+        return new MyCommentsPage;
+    if (section == "Notes"_L1)
+        return new NotesPage;
     return nullptr;
 }

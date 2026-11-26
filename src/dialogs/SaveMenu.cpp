@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "dialogs/SaveMenu.h"
 
 #include "data/Library.h"
@@ -13,8 +16,9 @@ void SaveMenu::fill(QMenu *m, const Video &v)
 {
     const auto ask = [m] {
         bool ok = false;
-        const QString n = QInputDialog::getText(m->parentWidget() ? m->parentWidget()->window() : nullptr, QObject::tr("New playlist"),
-                                                QObject::tr("Name:"), QLineEdit::Normal, {}, &ok).trimmed();
+        const QString n = QInputDialog::getText(m->parentWidget() ? m->parentWidget()->window() : nullptr, QObject::tr("New playlist"), QObject::tr("Name:"),
+                                                QLineEdit::Normal, {}, &ok)
+                              .trimmed();
         return ok ? n : QString();
     };
     const bool account = Engine::live() && Engine::self().signedIn() && YouTube::isReal(v.id);
@@ -42,8 +46,10 @@ void SaveMenu::fill(QMenu *m, const Video &v)
     m->addAction(create);
     QObject::connect(create, &QAction::triggered, m, [ask, v] {
         if (const QString n = ask(); !n.isEmpty())
-            Engine::self().act(u"playlistCreate"_s, {{u"name"_s, n}, {u"videoId"_s, v.id}},
-                               [n](const QString &e) { if (e.isEmpty()) Q_EMIT Library::self().notice(QObject::tr("Saved to %1").arg(n), {}); });
+            Engine::self().act(u"playlistCreate"_s, {{u"name"_s, n}, {u"videoId"_s, v.id}}, [n](const QString &e) {
+                if (e.isEmpty())
+                    Q_EMIT Library::self().notice(QObject::tr("Saved to %1").arg(n), {});
+            });
     });
     Engine::self().call(u"playlistsFor"_s, {{u"videoId"_s, v.id}}, m, [m, wait, v](const QJsonObject &r, const QString &error) {
         if (!error.isEmpty()) {
@@ -59,10 +65,11 @@ void SaveMenu::fill(QMenu *m, const Video &v)
             m->insertAction(wait, a);
             QObject::connect(a, &QAction::toggled, m, [p, v](bool on) {
                 const QString title = p["title"_L1].toString();
-                Engine::self().act(on ? u"playlistAdd"_s : u"playlistRemove"_s, {{u"playlistId"_s, p["id"_L1]}, {u"videoId"_s, v.id}}, [title, on](const QString &e) {
-                    if (e.isEmpty())
-                        Q_EMIT Library::self().notice(on ? QObject::tr("Saved to %1").arg(title) : QObject::tr("Removed from %1").arg(title), {});
-                });
+                Engine::self().act(
+                    on ? u"playlistAdd"_s : u"playlistRemove"_s, {{u"playlistId"_s, p["id"_L1]}, {u"videoId"_s, v.id}}, [title, on](const QString &e) {
+                        if (e.isEmpty())
+                            Q_EMIT Library::self().notice(on ? QObject::tr("Saved to %1").arg(title) : QObject::tr("Removed from %1").arg(title), {});
+                    });
             });
         }
         m->removeAction(wait);

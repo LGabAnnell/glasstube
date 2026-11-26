@@ -1,9 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include "data/Sample.h"
+
 #include <QElapsedTimer>
+#include <QHash>
 #include <QJsonObject>
 #include <QMainWindow>
-#include <QHash>
+
 #include <functional>
 
 class Glass;
@@ -32,10 +37,10 @@ public:
     WatchPage *activePlayer() const; // also one that floats
     QJsonObject session() const;
     void restore(const QJsonObject &o);
-    TabPage *page() const;                // current tab
+    TabPage *page() const; // current tab
     TabPage *pageAt(int index) const;
     TabBar *tabs() const;
-    WatchPage *watch() const;             // current tab, if it shows a video
+    WatchPage *watch() const; // current tab, if it shows a video
     TabPage *newTab(bool activate = true, const QString &section = QStringLiteral("Home"), const Video *asleep = nullptr);
     void openVideo(const Video &v, bool newTab, bool activate = true);
     QAction *bell() const { return m_bell; }

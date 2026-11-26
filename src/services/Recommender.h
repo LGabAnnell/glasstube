@@ -1,5 +1,9 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include "data/Library.h"
+
 #include <QHash>
 
 /// Ranks videos by what was watched here. Runs on this computer; nothing leaves it.

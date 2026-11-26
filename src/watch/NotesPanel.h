@@ -1,6 +1,11 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include "data/Notes.h"
+
 #include <QWidget>
+
 #include <functional>
 class QLineEdit;
 class QScrollArea;

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "dialogs/DownloadDialog.h"
 
 #include "data/Library.h"
@@ -54,9 +57,9 @@ DownloadDialog::DownloadDialog(const VideoInfo &info, QWidget *parent)
     vf->setContentsMargins(0, 0, 0, 0);
     m_quality = new QComboBox;
     m_container = new QComboBox;
-    m_container->addItem(tr("MP4 – plays everywhere"), u"mp4"_s);
-    m_container->addItem(tr("MKV – keeps everything"), u"mkv"_s);
-    m_container->addItem(tr("WebM – open formats"), u"webm"_s);
+    m_container->addItem(tr("MP4: plays everywhere"), u"mp4"_s);
+    m_container->addItem(tr("MKV: keeps everything"), u"mkv"_s);
+    m_container->addItem(tr("WebM: open formats"), u"webm"_s);
     m_codec = new QComboBox;
     vf->addRow(tr("Quality:"), m_quality);
     vf->addRow(tr("Format:"), m_container);
@@ -72,11 +75,11 @@ DownloadDialog::DownloadDialog(const VideoInfo &info, QWidget *parent)
     auto *af = new QFormLayout(m_audioBox);
     af->setContentsMargins(0, 0, 0, 0);
     m_audio = new QComboBox;
-    m_audio->addItem(tr("M4A (AAC) – original, no conversion"), u"m4a"_s);
-    m_audio->addItem(tr("Opus – original, best quality"), u"opus"_s);
-    m_audio->addItem(tr("MP3 – converted, plays everywhere"), u"mp3"_s);
-    m_audio->addItem(tr("FLAC – converted, large, no quality gain"), u"flac"_s);
-    m_audio->addItem(tr("WAV – converted, very large"), u"wav"_s);
+    m_audio->addItem(tr("M4A (AAC): original, no conversion"), u"m4a"_s);
+    m_audio->addItem(tr("Opus: original, best quality"), u"opus"_s);
+    m_audio->addItem(tr("MP3: converted, plays everywhere"), u"mp3"_s);
+    m_audio->addItem(tr("FLAC: converted, large, no quality gain"), u"flac"_s);
+    m_audio->addItem(tr("WAV: converted, very large"), u"wav"_s);
     af->addRow(tr("Format:"), m_audio);
     col->addWidget(m_audioBox);
 

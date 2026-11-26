@@ -1,11 +1,17 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include "services/Downloader.h"
+
 #include <QJsonObject>
 #include <QObject>
 #include <QSet>
+
 #include <functional>
 
-struct Playlist {
+struct Playlist
+{
     QString name;
     QList<Video> videos;
 };
@@ -67,13 +73,23 @@ public:
     void setProgress(const Video &v, double position, double duration);
     double position(const QString &id) const;
     double fraction(const QString &id) const; // 0 when unknown
-    QList<Video> continueWatching() const;    // started and not finished, latest first
+    QList<Video> continueWatching() const; // started and not finished, latest first
     void forgetProgress(const QString &id);
-    struct Seen { Video video; double fraction; qint64 when; };
+    struct Seen
+    {
+        Video video;
+        double fraction;
+        qint64 when;
+    };
     QList<Seen> seen() const;
 
     /// Comments written here, newest first.
-    struct Written { QString id, parent, text; Video video; qint64 when; };
+    struct Written
+    {
+        QString id, parent, text;
+        Video video;
+        qint64 when;
+    };
     const QList<Written> &written() const { return m_written; }
     void wrote(const Written &w);
     void unwrote(const QString &id);
@@ -109,7 +125,12 @@ private:
     QStringList m_subscriptions;
     QList<Download *> m_downloads;
     QHash<QString, QList<Comment>> m_comments;
-    struct Mark { double at = 0, of = 0; qint64 when = 0; Video video; };
+    struct Mark
+    {
+        double at = 0, of = 0;
+        qint64 when = 0;
+        Video video;
+    };
     QHash<QString, Mark> m_marks;
     QList<Written> m_written;
     QHash<QString, QString> m_drafts;

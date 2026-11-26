@@ -1,12 +1,16 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "services/MediaCache.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
+#include <QtEndian>
 #include <QTimer>
 #include <QUrl>
-#include <QtEndian>
+
 #include <algorithm>
 #include <cstring>
 #include <mpv/stream_cb.h>
@@ -30,8 +34,14 @@ const SegmentIndex::Entry *SegmentIndex::at(double s) const
 
 namespace
 {
-quint32 be32(const char *p) { return qFromBigEndian<quint32>(p); }
-quint64 be64(const char *p) { return qFromBigEndian<quint64>(p); }
+quint32 be32(const char *p)
+{
+    return qFromBigEndian<quint32>(p);
+}
+quint64 be64(const char *p)
+{
+    return qFromBigEndian<quint64>(p);
+}
 
 SegmentIndex parseMp4(const QByteArray &b)
 {
@@ -66,7 +76,7 @@ SegmentIndex parseMp4(const QByteArray &b)
             qint64 from = at + size + qint64(offset);
             for (int i = 0; i < n; ++i, p += 12) {
                 const qint64 bytes = be32(p) & 0x7fffffff;
-                out.entries << SegmentIndex::Entry{double(time) / scale, from, from + bytes - 1};
+                out.entries << SegmentIndex::Entry {double(time) / scale, from, from + bytes - 1};
                 from += bytes;
                 time += be32(p + 4);
             }
@@ -79,7 +89,8 @@ SegmentIndex parseMp4(const QByteArray &b)
     return {};
 }
 
-struct Ebml {
+struct Ebml
+{
     const QByteArray &b;
     qint64 at;
     quint64 number(bool keepMarker, bool *ok)
@@ -118,7 +129,7 @@ SegmentIndex parseWebm(const QByteArray &b, qint64 total)
     SegmentIndex out;
     double scale = 1e6; // ns per tick
     qint64 base = -1;
-    Ebml e{b, 0};
+    Ebml e {b, 0};
     bool ok;
     while (e.at < b.size()) {
         const quint64 id = e.number(true, &ok);
@@ -164,7 +175,7 @@ SegmentIndex parseWebm(const QByteArray &b, qint64 total)
                         e.at += qint64(csize);
                     }
                     if (time >= 0 && pos >= 0)
-                        out.entries << SegmentIndex::Entry{time, pos, 0};
+                        out.entries << SegmentIndex::Entry {time, pos, 0};
                 }
                 e.at = pend;
             }
@@ -209,26 +220,29 @@ MediaCache::MediaCache()
         t->start(400);
     });
     connect(qApp, &QCoreApplication::aboutToQuit, this, [this] {
-        QMetaObject::invokeMethod(m_worker, [this] {
-            QList<QNetworkReply *> open;
-            {
-                QMutexLocker l(&m_lock);
-                m_wants.clear();
-                for (const Flight &f : std::as_const(m_flights))
-                    open << f.reply;
-                m_flights.clear();
-                for (Stream &s : m_streams)
-                    s.failed = true;
-                m_arrived.wakeAll();
-            }
-            for (auto *r : open) {
-                r->disconnect();
-                r->abort();
-                delete r;
-            }
-            delete m_net;
-            m_net = nullptr;
-        }, Qt::BlockingQueuedConnection);
+        QMetaObject::invokeMethod(
+            m_worker,
+            [this] {
+                QList<QNetworkReply *> open;
+                {
+                    QMutexLocker l(&m_lock);
+                    m_wants.clear();
+                    for (const Flight &f : std::as_const(m_flights))
+                        open << f.reply;
+                    m_flights.clear();
+                    for (Stream &s : m_streams)
+                        s.failed = true;
+                    m_arrived.wakeAll();
+                }
+                for (auto *r : open) {
+                    r->disconnect();
+                    r->abort();
+                    delete r;
+                }
+                delete m_net;
+                m_net = nullptr;
+            },
+            Qt::BlockingQueuedConnection);
         m_thread.quit();
         m_thread.wait(2000);
     });
@@ -296,7 +310,7 @@ void MediaCache::want(const QString &key, qint64 n, Priority p)
         return;
     }
     s.asked.insert(n);
-    m_wants << Want{key, n, p, ++m_order};
+    m_wants << Want {key, n, p, ++m_order};
 }
 
 void MediaCache::wantRange(const QString &key, qint64 from, qint64 to, Priority p)
@@ -313,7 +327,7 @@ void MediaCache::kick()
 void MediaCache::send(const Want &w)
 {
     const Stream &s = m_streams[w.key];
-    QNetworkRequest q{QUrl(s.url)};
+    QNetworkRequest q {QUrl(s.url)};
     if (!s.agent.isEmpty())
         q.setHeader(QNetworkRequest::UserAgentHeader, s.agent);
     const qint64 from = w.n * chunk, to = s.size > 0 ? qMin(s.size, from + chunk) - 1 : from + chunk - 1;
@@ -324,10 +338,11 @@ void MediaCache::send(const Want &w)
     if (qEnvironmentVariableIsSet("GLASSTUBE_NETLOG")) {
         const qint64 t0 = QDateTime::currentMSecsSinceEpoch();
         connect(r, &QNetworkReply::finished, m_worker, [=] {
-            qInfo("net %lld +%lld ms %s #%lld p%d status %d %s", t0 % 1000000, QDateTime::currentMSecsSinceEpoch() - t0, qPrintable(w.key), w.n, int(w.p), r->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(), r->error() ? qPrintable(r->errorString()) : "");
+            qInfo("net %lld +%lld ms %s #%lld p%d status %d %s", t0 % 1000000, QDateTime::currentMSecsSinceEpoch() - t0, qPrintable(w.key), w.n, int(w.p),
+                  r->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(), r->error() ? qPrintable(r->errorString()) : "");
         });
     }
-    m_flights << Flight{w.key, w.n, w.p, r, {}, 0, QDateTime::currentMSecsSinceEpoch(), w.again};
+    m_flights << Flight {w.key, w.n, w.p, r, {}, 0, QDateTime::currentMSecsSinceEpoch(), w.again};
     connect(r, &QNetworkReply::finished, m_worker, [this, r] { finished(r); });
 }
 
@@ -381,7 +396,7 @@ void MediaCache::unstick()
             f.moved = now;
         } else if (f.p <= Ahead && !f.again && now - f.moved > 2200 && m_flights.size() + twice.size() < maxFlights + 2) {
             f.again = 1;
-            twice << Want{f.key, f.n, f.p, 0, 1};
+            twice << Want {f.key, f.n, f.p, 0, 1};
         }
     }
     for (const Want &w : std::as_const(twice))

@@ -1,20 +1,25 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include "services/YouTube.h"
 #include "watch/TimedText.h"
+
 #include <QColor>
 #include <QFont>
 #include <QPainter>
 
 /// How captions look; kept in the settings file.
-struct CaptionStyle {
+struct CaptionStyle
+{
     enum Back { Glass, Box, Outline, YouTube };
     Back back = Glass;
-    double scale = 1;      // of a size that follows the video's height
-    bool authored = true;  // videos with captions of their own design show them as designed
-    bool words = true;     // light up word by word where the timing is known
+    double scale = 1; // of a size that follows the video's height
+    bool authored = true; // videos with captions of their own design show them as designed
+    bool words = true; // light up word by word where the timing is known
     bool bold = true;
     QColor color = Qt::white;
-    QPointF place{0.5, 0.94}; // center and bottom, as parts of the picture
+    QPointF place {0.5, 0.94}; // center and bottom, as parts of the picture
 
     static CaptionStyle load();
     void save() const;

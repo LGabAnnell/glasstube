@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "data/CommentArchive.h"
 
 #include "data/Library.h"
@@ -13,6 +16,7 @@
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QTimer>
+
 #include <algorithm>
 using namespace Qt::StringLiterals;
 
@@ -31,7 +35,7 @@ static QString likes(const Comment &c)
 
 static QJsonObject toJson(const Comment &c, bool full)
 {
-    QJsonObject o{{u"id"_s, c.id}, {u"author"_s, c.author}, {u"text"_s, c.text}, {u"age"_s, c.age}, {u"likes"_s, likes(c)}};
+    QJsonObject o {{u"id"_s, c.id}, {u"author"_s, c.author}, {u"text"_s, c.text}, {u"age"_s, c.age}, {u"likes"_s, likes(c)}};
     if (full) {
         o[u"photo"_s] = c.photo;
         o[u"replyCount"_s] = c.repliesText;
@@ -69,7 +73,8 @@ CommentArchive &CommentArchive::self()
 
 QString CommentArchive::folder() const
 {
-    return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + (Engine::live() ? u"/glasstube/comments"_s : u"/glasstube/comments-sample"_s);
+    return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
+        + (Engine::live() ? u"/glasstube/comments"_s : u"/glasstube/comments-sample"_s);
 }
 
 CommentArchive::CommentArchive()
@@ -105,8 +110,14 @@ void CommentArchive::store(const SavedComments &c) const
     QSaveFile f(folder() + '/'_L1 + QString(c.video.id).replace(QRegularExpression(u"[^A-Za-z0-9_-]"_s), u"_"_s) + u".json"_s);
     if (!f.open(QIODevice::WriteOnly))
         return;
-    f.write(QJsonDocument(QJsonObject{{u"id"_s, c.video.id}, {u"title"_s, c.video.title}, {u"channel"_s, c.video.channel}, {u"channelId"_s, c.video.channelId},
-                                      {u"saved"_s, c.saved.toString(Qt::ISODate)}, {u"whole"_s, c.whole}, {u"comments"_s, list}}).toJson(QJsonDocument::Compact));
+    f.write(QJsonDocument(QJsonObject {{u"id"_s, c.video.id},
+                                       {u"title"_s, c.video.title},
+                                       {u"channel"_s, c.video.channel},
+                                       {u"channelId"_s, c.video.channelId},
+                                       {u"saved"_s, c.saved.toString(Qt::ISODate)},
+                                       {u"whole"_s, c.whole},
+                                       {u"comments"_s, list}})
+                .toJson(QJsonDocument::Compact));
     f.commit();
 }
 
@@ -153,7 +164,7 @@ void CommentArchive::fetch(const Video &v, const Options &o, const QString &key)
 {
     if (v.id.isEmpty() || fetching(v.id))
         return;
-    m_jobs << Job{v, o, key};
+    m_jobs << Job {v, o, key};
     if (!m_busy)
         begin();
     Q_EMIT workChanged();
@@ -363,7 +374,8 @@ qint64 CommentArchive::ageSeconds(const QString &t)
     const auto m = re.match(t);
     if (!m.hasMatch())
         return 0;
-    static const QHash<QString, qint64> unit{{u"second"_s, 1}, {u"minute"_s, 60}, {u"hour"_s, 3600}, {u"day"_s, 86400}, {u"week"_s, 604800}, {u"month"_s, 2629800}, {u"year"_s, 31557600}};
+    static const QHash<QString, qint64> unit {{u"second"_s, 1},    {u"minute"_s, 60},     {u"hour"_s, 3600},    {u"day"_s, 86400},
+                                              {u"week"_s, 604800}, {u"month"_s, 2629800}, {u"year"_s, 31557600}};
     return m.captured(1).toLongLong() * unit.value(m.captured(2));
 }
 
@@ -381,15 +393,20 @@ QByteArray CommentArchive::render(const QString &format, const SavedComments &c)
         QJsonArray list;
         for (const Comment &x : c.list)
             list << toJson(x, false);
-        return QJsonDocument(QJsonObject{{u"video"_s, YouTube::url(c.video.id)}, {u"title"_s, c.video.title}, {u"channel"_s, c.video.channel},
-                                         {u"saved"_s, c.saved.toString(Qt::ISODate)}, {u"complete"_s, c.whole}, {u"comments"_s, list}}).toJson();
+        return QJsonDocument(QJsonObject {{u"video"_s, YouTube::url(c.video.id)},
+                                          {u"title"_s, c.video.title},
+                                          {u"channel"_s, c.video.channel},
+                                          {u"saved"_s, c.saved.toString(Qt::ISODate)},
+                                          {u"complete"_s, c.whole},
+                                          {u"comments"_s, list}})
+            .toJson();
     }
     if (format == "csv"_L1) {
         QByteArray out = "\xEF\xBB\xBFnumber,reply_to,author,when,likes,text,link\r\n"; // the mark lets spreadsheets read other scripts
         int n = 0;
         const auto row = [&](const Comment &x, const QByteArray &place, const QByteArray &parent) {
-            out += place + ',' + parent + ',' + csvField(x.author) + ',' + csvField(x.age) + ',' + QByteArray::number(CommentArchive::number(likes(x))) + ',' + csvField(x.text) + ','
-                + csvField(x.id.isEmpty() ? QString() : YouTube::url(c.video.id) + u"&lc="_s + x.id) + "\r\n";
+            out += place + ',' + parent + ',' + csvField(x.author) + ',' + csvField(x.age) + ',' + QByteArray::number(CommentArchive::number(likes(x))) + ','
+                + csvField(x.text) + ',' + csvField(x.id.isEmpty() ? QString() : YouTube::url(c.video.id) + u"&lc="_s + x.id) + "\r\n";
         };
         for (const Comment &x : c.list) {
             const QByteArray id = QByteArray::number(++n);
@@ -413,9 +430,11 @@ QByteArray CommentArchive::render(const QString &format, const SavedComments &c)
     };
     int n = 0;
     for (const Comment &x : c.list) {
-        out += (md ? u"%1. "_s : u"%1. "_s).arg(++n) + head(x) + '\n'_L1 + (md ? u"   "_s : QString()) + QString(x.text).replace('\n'_L1, md ? u"  \n   "_s : u"\n"_s) + '\n'_L1;
+        out += (md ? u"%1. "_s : u"%1. "_s).arg(++n) + head(x) + '\n'_L1 + (md ? u"   "_s : QString())
+            + QString(x.text).replace('\n'_L1, md ? u"  \n   "_s : u"\n"_s) + '\n'_L1;
         for (const Comment &r : x.replies)
-            out += (md ? u"   - "_s : u"    ↳ "_s) + head(r) + '\n'_L1 + (md ? u"     "_s : u"      "_s) + QString(r.text).replace('\n'_L1, md ? u"  \n     "_s : u"\n      "_s) + '\n'_L1;
+            out += (md ? u"   - "_s : u"    ↳ "_s) + head(r) + '\n'_L1 + (md ? u"     "_s : u"      "_s)
+                + QString(r.text).replace('\n'_L1, md ? u"  \n     "_s : u"\n      "_s) + '\n'_L1;
         out += '\n'_L1;
     }
     return out.toUtf8();

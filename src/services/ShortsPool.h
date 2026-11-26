@@ -1,9 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include "data/Sample.h"
+
 #include <QDateTime>
 #include <QHash>
 #include <QObject>
 #include <QSet>
+
 #include <functional>
 
 /// Shorts that are ready before anyone asks for them, and the newest ones of one's channels.

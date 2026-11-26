@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include <QWidget>
 class VideoSurface;
@@ -18,9 +21,9 @@ protected:
     void paintEvent(QPaintEvent *) override;
     void mousePressEvent(QMouseEvent *e) override;
     void mouseMoveEvent(QMouseEvent *e) override;
-    void mouseDoubleClickEvent(QMouseEvent *) override {}
+    void mouseDoubleClickEvent(QMouseEvent *) override { }
     void wheelEvent(QWheelEvent *e) override;
-    void contextMenuEvent(QContextMenuEvent *) override {}
+    void contextMenuEvent(QContextMenuEvent *) override { }
 
 private:
     QSlider *row(const QString &name, const QString &text, int from, int to);

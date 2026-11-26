@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "app/PictureFolder.h"
 
 #include "app/TabPage.h"
@@ -53,7 +56,8 @@ void PictureFolder::attach(QLabel *label, std::function<Person()> who)
         bool eventFilter(QObject *o, QEvent *e) override
         {
             auto *l = static_cast<QLabel *>(o);
-            if (e->type() == QEvent::MouseButtonRelease && static_cast<QMouseEvent *>(e)->button() == Qt::LeftButton && l->rect().contains(static_cast<QMouseEvent *>(e)->position().toPoint())) {
+            if (e->type() == QEvent::MouseButtonRelease && static_cast<QMouseEvent *>(e)->button() == Qt::LeftButton
+                && l->rect().contains(static_cast<QMouseEvent *>(e)->position().toPoint())) {
                 const Person p = m_who();
                 if (!p.name.isEmpty())
                     PictureFolder::open(l, p.picture, p.name, p.channel, QRect(l->mapToGlobal(QPoint()), l->size()));
@@ -122,7 +126,8 @@ PictureFolder::PictureFolder(TabPage *host, QWidget *from, const Person &p, cons
     connect(save, &QToolButton::clicked, this, [this, full] {
         static const QRegularExpression bad(u"[/\\\\:*?\"<>|\\x00-\\x1f]"_s);
         const QPixmap pm = full();
-        const QString path = QFileDialog::getSaveFileName(window(), tr("Save picture"), QDir::home().filePath(QString(m_who.name).replace(bad, u"_"_s).left(80) + u".png"_s), tr("Pictures (*.png *.jpg)"));
+        const QString path = QFileDialog::getSaveFileName(
+            window(), tr("Save picture"), QDir::home().filePath(QString(m_who.name).replace(bad, u"_"_s).left(80) + u".png"_s), tr("Pictures (*.png *.jpg)"));
         if (!path.isEmpty())
             Q_EMIT Library::self().notice(pm.save(path) ? tr("Picture saved") : tr("Could not write %1").arg(path), {});
     });

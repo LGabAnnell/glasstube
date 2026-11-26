@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "services/Subscribed.h"
 
 #include "services/Engine.h"
@@ -11,10 +14,12 @@
 #include <QSaveFile>
 #include <QSet>
 #include <QStandardPaths>
+
 #include <algorithm>
 using namespace Qt::StringLiterals;
 
-struct Subscribed::Work {
+struct Subscribed::Work
+{
     QPointer<QObject> owner;
     std::function<void(QList<Video>, QString)> done;
     bool byName = false;
@@ -212,7 +217,12 @@ void Subscribed::finish(std::shared_ptr<Work> w)
         std::stable_sort(out.begin(), out.end(), [](const Video &a, const Video &b) { return a.title.localeAwareCompare(b.title) < 0; });
     QString error;
     if (all.isEmpty()) // says what each source knew, so that one can tell where it fails
-        error = !w->error.isEmpty() && w->error != "Nothing here."_L1 ? w->error
-            : tr("YouTube gave no list of your subscriptions (list: %1, with an id: %2, guide: %3, videos in the feed: %4).").arg(w->tv).arg(w->named).arg(w->guide).arg(w->feed.size());
+        error = !w->error.isEmpty() && w->error != "Nothing here."_L1
+            ? w->error
+            : tr("YouTube gave no list of your subscriptions (list: %1, with an id: %2, guide: %3, videos in the feed: %4).")
+                  .arg(w->tv)
+                  .arg(w->named)
+                  .arg(w->guide)
+                  .arg(w->feed.size());
     w->done(out, error);
 }

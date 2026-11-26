@@ -1,8 +1,12 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "theme/Metrics.h"
 
 #include <QFontMetrics>
 #include <QGuiApplication>
 #include <QSettings>
+
 #include <cmath>
 using namespace Qt::StringLiterals;
 

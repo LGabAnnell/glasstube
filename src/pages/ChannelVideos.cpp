@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "pages/ChannelVideos.h"
 
 #include "pages/Pages.h"
@@ -55,25 +58,28 @@ void ChannelVideos::setList(const QString &listId, std::function<void(Video &)> 
     const int round = ++m_round;
     m_busy->show();
     fill();
-    ChannelIndex::self().get(listId, this, [this, round](const QList<ChannelIndex::Entry> &list) {
-        if (round != m_round)
-            return;
-        m_all = list;
-        if (m_each)
-            for (auto &e : m_all)
-                m_each(e.video);
-        if (bar()->value() <= 2 || m_model->rowCount() == 0) // not under one's eyes
+    ChannelIndex::self().get(
+        listId, this,
+        [this, round](const QList<ChannelIndex::Entry> &list) {
+            if (round != m_round)
+                return;
+            m_all = list;
+            if (m_each)
+                for (auto &e : m_all)
+                    m_each(e.video);
+            if (bar()->value() <= 2 || m_model->rowCount() == 0) // not under one's eyes
+                fill();
+            else
+                Q_EMIT counted(m_model->rowCount(), int(m_all.size()), m_reading);
+        },
+        [this, round](const QString &error) {
+            if (round != m_round)
+                return;
+            m_reading = false;
+            m_error = error;
+            m_busy->hide();
             fill();
-        else
-            Q_EMIT counted(m_model->rowCount(), int(m_all.size()), m_reading);
-    }, [this, round](const QString &error) {
-        if (round != m_round)
-            return;
-        m_reading = false;
-        m_error = error;
-        m_busy->hide();
-        fill();
-    });
+        });
 }
 
 void ChannelVideos::search(const QString &channelId, const QString &query)
@@ -89,22 +95,25 @@ void ChannelVideos::search(const QString &channelId, const QString &query)
     m_busy->show();
     fill();
     auto handle = std::make_shared<QString>();
-    m_request = Engine::self().groups(u"channelSearch"_s, {{u"channelId"_s, channelId}, {u"query"_s, query}}, this, [this, round, handle](const QList<FeedGroup> &groups) {
-        if (round != m_round)
-            return;
-        for (const FeedGroup &g : groups) {
-            for (const Video &v : g.items)
-                take(v);
-            *handle = g.more ? g.handle : QString();
-        }
-        fill();
-    }, [this, round, handle](const QString &error) {
-        if (round != m_round)
-            return;
-        if (!error.isEmpty() && error != "Nothing here."_L1)
-            m_error = error;
-        more(*handle);
-    });
+    m_request = Engine::self().groups(
+        u"channelSearch"_s, {{u"channelId"_s, channelId}, {u"query"_s, query}}, this,
+        [this, round, handle](const QList<FeedGroup> &groups) {
+            if (round != m_round)
+                return;
+            for (const FeedGroup &g : groups) {
+                for (const Video &v : g.items)
+                    take(v);
+                *handle = g.more ? g.handle : QString();
+            }
+            fill();
+        },
+        [this, round, handle](const QString &error) {
+            if (round != m_round)
+                return;
+            if (!error.isEmpty() && error != "Nothing here."_L1)
+                m_error = error;
+            more(*handle);
+        });
 }
 
 /// Lists that do not name what was looked for come after the videos that do.
@@ -113,7 +122,8 @@ void ChannelVideos::take(const Video &v)
     if (v.kind == Video::Channel)
         return;
     const auto words = m_query.split(' '_L1, Qt::SkipEmptyParts);
-    const bool late = v.kind == Video::List && std::none_of(words.begin(), words.end(), [&](const QString &w) { return v.title.contains(w, Qt::CaseInsensitive); });
+    const bool late
+        = v.kind == Video::List && std::none_of(words.begin(), words.end(), [&](const QString &w) { return v.title.contains(w, Qt::CaseInsensitive); });
     (late ? m_late : m_all) << ChannelIndex::from(v);
 }
 
@@ -130,20 +140,23 @@ void ChannelVideos::more(const QString &handle)
     }
     const auto before = m_all.size() + m_late.size();
     auto next = std::make_shared<QString>();
-    m_request = Engine::self().groups(u"more"_s, {{u"group"_s, handle}}, this, [this, round, next](const QList<FeedGroup> &groups) {
-        if (round != m_round)
-            return;
-        for (const FeedGroup &g : groups) {
-            for (const Video &v : g.items)
-                take(v);
-            *next = g.more ? g.handle : QString();
-        }
-        if (bar()->value() <= 2 || m_sort == ChannelIndex::Latest)
-            fill();
-    }, [this, round, next, before](const QString &) {
-        if (round == m_round)
-            more(m_all.size() + m_late.size() > before ? *next : QString());
-    });
+    m_request = Engine::self().groups(
+        u"more"_s, {{u"group"_s, handle}}, this,
+        [this, round, next](const QList<FeedGroup> &groups) {
+            if (round != m_round)
+                return;
+            for (const FeedGroup &g : groups) {
+                for (const Video &v : g.items)
+                    take(v);
+                *next = g.more ? g.handle : QString();
+            }
+            if (bar()->value() <= 2 || m_sort == ChannelIndex::Latest)
+                fill();
+        },
+        [this, round, next, before](const QString &) {
+            if (round == m_round)
+                more(m_all.size() + m_late.size() > before ? *next : QString());
+        });
 }
 
 void ChannelVideos::arrange(ChannelIndex::Sort sort, const ChannelIndex::Filter &filter)
@@ -167,7 +180,8 @@ void ChannelVideos::fill()
         m_model->setVideos(list);
     if (list.isEmpty()) {
         if (m_reading)
-            m_state->set(u"view-filter"_s, m_all.isEmpty() ? tr("Looking…") : tr("Nothing so far"), m_all.isEmpty() ? QString() : tr("%1 looked through").arg(m_all.size()));
+            m_state->set(u"view-filter"_s, m_all.isEmpty() ? tr("Looking…") : tr("Nothing so far"),
+                         m_all.isEmpty() ? QString() : tr("%1 looked through").arg(m_all.size()));
         else if (!m_error.isEmpty())
             m_state->set(u"dialog-warning"_s, tr("Could not load this"), m_error);
         else

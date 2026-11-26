@@ -1,6 +1,10 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
-#include "data/Sample.h"
 #include "app/Folder.h"
+#include "data/Sample.h"
+
 #include <functional>
 #include <vector>
 class QLabel;

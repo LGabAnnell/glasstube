@@ -1,5 +1,9 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include "theme/Spring.h"
+
 #include <QPixmap>
 #include <QWidget>
 class TabPage;
@@ -23,7 +27,7 @@ protected:
     virtual QWidget *focusTarget() = 0;
     virtual bool escape() { return false; } // true: there was something smaller to leave
     virtual QSize wanted(const QSize &most) { return most; }
-    virtual void fit(const QSize &) {}      // the box has this size now
+    virtual void fit(const QSize &) { } // the box has this size now
     void paintEvent(QPaintEvent *) override;
     void mousePressEvent(QMouseEvent *e) override;
     void wheelEvent(QWheelEvent *e) override;
@@ -38,6 +42,6 @@ private:
     QRect m_origin; // in this widget
     QWidget *m_box;
     QPixmap m_behind, m_shot;
-    Spring m_open{0, 330, 31};
+    Spring m_open {0, 330, 31};
     bool m_moving = false, m_closing = false;
 };

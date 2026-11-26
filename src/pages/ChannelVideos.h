@@ -1,6 +1,10 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include "services/ChannelIndex.h"
 #include "services/Engine.h"
+
 #include <QWidget>
 class Page;
 class EmptyState;

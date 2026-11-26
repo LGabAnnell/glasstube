@@ -1,19 +1,26 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include "data/Sample.h"
+
 #include <QHash>
 #include <QJsonObject>
 #include <QObject>
 #include <QPointer>
+
 #include <functional>
 class QProcess;
 
-struct FeedGroup {
+struct FeedGroup
+{
     QString handle, title, channelId;
     bool more = false;
     QList<Video> items;
 };
 
-struct Account {
+struct Account
+{
     int id = -1;
     QString name, email, image;
     bool selected = false;
@@ -38,7 +45,8 @@ public:
     /// Callbacks run on the GUI thread and only while `owner` lives. Returns the request id.
     int call(const QString &method, const QJsonObject &params, QObject *owner, Done done, Part part = {});
     /// Like call(), with lists of videos.
-    int groups(const QString &method, const QJsonObject &params, QObject *owner, std::function<void(QList<FeedGroup>)> part, std::function<void(QString error)> done);
+    int groups(const QString &method, const QJsonObject &params, QObject *owner, std::function<void(QList<FeedGroup>)> part,
+               std::function<void(QString error)> done);
     /// For actions whose result does not matter; failures become a notice.
     void act(const QString &method, const QJsonObject &params, std::function<void(QString error)> done = {});
     void cancel(int id);
@@ -69,7 +77,8 @@ private:
 
     void read();
     void applyAccounts(const QJsonObject &o);
-    struct Request {
+    struct Request
+    {
         QPointer<QObject> owner;
         bool owned;
         Done done;

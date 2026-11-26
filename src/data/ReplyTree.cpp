@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "data/ReplyTree.h"
 
 #include <QRegularExpression>
@@ -14,7 +17,8 @@ QString ReplyTree::person(const QString &name)
 
 QString ReplyTree::named(const QString &text)
 {
-    static const QRegularExpression re(u"^[\\s\\x{200B}-\\x{200F}\\x{FEFF}\\x{2060}]*@{1,2}([\\w.\\-\\x{B7}]+)"_s, QRegularExpression::UseUnicodePropertiesOption);
+    static const QRegularExpression re(u"^[\\s\\x{200B}-\\x{200F}\\x{FEFF}\\x{2060}]*@{1,2}([\\w.\\-\\x{B7}]+)"_s,
+                                       QRegularExpression::UseUnicodePropertiesOption);
     const auto m = re.match(text);
     return m.hasMatch() ? person(m.captured(1)) : QString();
 }
@@ -23,13 +27,14 @@ ReplyTree ReplyTree::build(const QString &author, const QList<Comment> &replies)
 {
     ReplyTree t;
     const QString top = person(author);
-    struct Talk { // a conversation on one level
+    struct Talk
+    { // a conversation on one level
         QSet<QString> people;
         int under; // the reply its level hangs under; -1: the comment
-        int last;  // its latest reply
+        int last; // its latest reply
     };
     QList<Talk> talks;
-    QList<int> talk;      // of each reply
+    QList<int> talk; // of each reply
     QList<QString> names;
     for (int i = 0; i < replies.size(); ++i) {
         const QString me = person(replies[i].author), to = named(replies[i].text);
@@ -49,7 +54,7 @@ ReplyTree ReplyTree::build(const QString &author, const QList<Comment> &replies)
         names << me;
         t.answers << parent;
         if (parent < 0) { // to the comment itself
-            talks << Talk{{top, me}, -1, i};
+            talks << Talk {{top, me}, -1, i};
             talk << int(talks.size()) - 1;
             t.root << i;
             continue;
@@ -61,7 +66,7 @@ ReplyTree ReplyTree::build(const QString &author, const QList<Comment> &replies)
                 if (talks[k].under == parent && talks[k].people.contains(me) && talks[k].people.size() <= 2)
                     c = k; // they answered it before
             if (c < 0) {
-                talks << Talk{{names[parent], me}, parent, i};
+                talks << Talk {{names[parent], me}, parent, i};
                 talk << int(talks.size()) - 1;
                 t.under[parent] << i;
                 continue;

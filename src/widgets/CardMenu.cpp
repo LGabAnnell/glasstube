@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "widgets/CardMenu.h"
 
 #include "app/VideoFolder.h"
@@ -206,10 +209,13 @@ void CardMenu::hideEvent(QHideEvent *)
 
 void CardMenu::fill(QMenu *m, const Video &v, QWidget *from, const QRect &origin)
 {
-    connect(m->addAction(Glyphs::theme("view-list-text"), tr("Check transcript")), &QAction::triggered, from, [from, v, origin] { VideoFolder::open(from, v, VideoFolder::Transcript, origin); });
-    connect(m->addAction(Glyphs::theme("dialog-messages"), tr("View comments")), &QAction::triggered, from, [from, v, origin] { VideoFolder::open(from, v, VideoFolder::Comments, origin); });
+    connect(m->addAction(Glyphs::theme("view-list-text"), tr("Check transcript")), &QAction::triggered, from,
+            [from, v, origin] { VideoFolder::open(from, v, VideoFolder::Transcript, origin); });
+    connect(m->addAction(Glyphs::theme("dialog-messages"), tr("View comments")), &QAction::triggered, from,
+            [from, v, origin] { VideoFolder::open(from, v, VideoFolder::Comments, origin); });
     if (v.kind == Video::Video_ && YouTube::isReal(v.id))
-        connect(m->addAction(Glyphs::theme("insert-image", "image-x-generic"), tr("Save thumbnail")), &QAction::triggered, from, [v] { Screenshot::saveThumbnail(v); });
+        connect(m->addAction(Glyphs::theme("insert-image", "image-x-generic"), tr("Save thumbnail")), &QAction::triggered, from,
+                [v] { Screenshot::saveThumbnail(v); });
 }
 
 void CardMenu::drop()
@@ -221,9 +227,12 @@ void CardMenu::drop()
     const QRect t = VideoDelegate::thumbRect(m_view->layout(), m_view->visualRect(m_index));
     const QRect origin(m_view->viewport()->mapToGlobal(t.topLeft()), t.size());
     m_drop = new CardDrop(m_view->window(), this);
-    connect(m_drop->add("view-list-text", tr("Check transcript")), &QToolButton::clicked, m_view, [view = m_view, v, origin] { VideoFolder::open(view, v, VideoFolder::Transcript, origin); });
-    connect(m_drop->add("dialog-messages", tr("View comments")), &QToolButton::clicked, m_view, [view = m_view, v, origin] { VideoFolder::open(view, v, VideoFolder::Comments, origin); });
-    connect(m_drop->add("folder-download", tr("Download video…")), &QToolButton::clicked, m_view, [view = m_view, v] { DownloadDialog::ask(v, view->window()); });
+    connect(m_drop->add("view-list-text", tr("Check transcript")), &QToolButton::clicked, m_view,
+            [view = m_view, v, origin] { VideoFolder::open(view, v, VideoFolder::Transcript, origin); });
+    connect(m_drop->add("dialog-messages", tr("View comments")), &QToolButton::clicked, m_view,
+            [view = m_view, v, origin] { VideoFolder::open(view, v, VideoFolder::Comments, origin); });
+    connect(m_drop->add("folder-download", tr("Download video…")), &QToolButton::clicked, m_view,
+            [view = m_view, v] { DownloadDialog::ask(v, view->window()); });
     connect(m_drop, &CardDrop::entered, m_away, &QTimer::stop);
     connect(m_drop, &CardDrop::left, m_away, qOverload<>(&QTimer::start));
     connect(m_drop, &CardDrop::closed, this, [this] {
@@ -264,5 +273,5 @@ void CardMenu::paintEvent(QPaintEvent *)
     p.drawEllipse(rect());
     p.setPen(QPen(Qt::white, 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     const QPointF c = QRectF(rect()).center();
-    p.drawPolyline(QPolygonF{c + QPointF(-5, -2.5), c + QPointF(0, 3), c + QPointF(5, -2.5)});
+    p.drawPolyline(QPolygonF {c + QPointF(-5, -2.5), c + QPointF(0, 3), c + QPointF(5, -2.5)});
 }

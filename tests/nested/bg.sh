@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+# SPDX-License-Identifier: MIT
 cd /tmp/claude-1000/-home-musab/0a41c3eb-eb89-4214-96c6-26ccf0aea78f/scratchpad/vk
 rm -rf bgc; mkdir -p bgc/glasstube bgd
 printf '[notify]\non=true\n' > bgc/glasstube/glasstube.ini

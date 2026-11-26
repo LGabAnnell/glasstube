@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "widgets/TabStrip.h"
 
 #include "theme/Glyphs.h"
@@ -8,6 +11,7 @@
 #include <QMouseEvent>
 #include <QToolButton>
 #include <QVariantAnimation>
+
 #include <utility>
 
 /// Speaker and close button together, at the end of the tab.

@@ -1,17 +1,21 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "watch/TimedText.h"
 
 #include <QDir>
 #include <QFontDatabase>
 #include <QGuiApplication>
 #include <QPainterPath>
-#include <QScreen>
 #include <QRawFont>
 #include <QRegularExpression>
+#include <QScreen>
 #include <QSet>
 #include <QSettings>
 #include <QStaticText>
 #include <QTextBoundaryFinder>
 #include <QXmlStreamReader>
+
 #include <algorithm>
 #include <cmath>
 using namespace Qt::StringLiterals;
@@ -23,7 +27,8 @@ static QSettings settings()
 
 bool CaptionOverrides::any() const
 {
-    return font || !qFuzzyCompare(size, 1.0) || ink.isValid() || back.isValid() || window.isValid() || inkAlpha >= 0 || backAlpha >= 0 || windowAlpha >= 0 || edge >= 0;
+    return font || !qFuzzyCompare(size, 1.0) || ink.isValid() || back.isValid() || window.isValid() || inkAlpha >= 0 || backAlpha >= 0 || windowAlpha >= 0
+        || edge >= 0;
 }
 
 CaptionOverrides CaptionOverrides::load()
@@ -76,15 +81,19 @@ TimedText TimedText::parse(const QByteArray &xml)
     QXmlStreamReader x(xml);
     bool right = false, body = false, looks = false;
     QSet<int> used;
-    const auto num = [](const QXmlStreamAttributes &a, const char *k, int d) { return a.hasAttribute(QLatin1String(k)) ? a.value(QLatin1String(k)).toInt() : d; };
+    const auto num
+        = [](const QXmlStreamAttributes &a, const char *k, int d) { return a.hasAttribute(QLatin1String(k)) ? a.value(QLatin1String(k)).toInt() : d; };
     // The pen a paragraph names is the base of its spans' pens.
     QHash<int, QXmlStreamAttributes> penAttrs;
     const auto applyPen = [&](Pen p, const QXmlStreamAttributes &a) {
         p.size = num(a, "sz", p.size);
         p.font = num(a, "fs", p.font);
-        if (a.hasAttribute("b"_L1)) p.bold = num(a, "b", 0);
-        if (a.hasAttribute("i"_L1)) p.italic = num(a, "i", 0);
-        if (a.hasAttribute("u"_L1)) p.underline = num(a, "u", 0);
+        if (a.hasAttribute("b"_L1))
+            p.bold = num(a, "b", 0);
+        if (a.hasAttribute("i"_L1))
+            p.italic = num(a, "i", 0);
+        if (a.hasAttribute("u"_L1))
+            p.underline = num(a, "u", 0);
         p.ink = color(a.value("fc"_L1).toString(), num(a, "fo", -1), p.ink);
         p.back = color(a.value("bc"_L1).toString(), num(a, "bo", -1), p.back);
         p.edge = num(a, "et", p.edge);
@@ -101,8 +110,10 @@ TimedText TimedText::parse(const QByteArray &xml)
     int merged = 1 << 20; // ids for paragraph pen + span pen
     QHash<QPair<int, int>, int> pairs;
     const auto penId = [&](int outer, int inner) {
-        if (outer < 0) return inner < 0 ? -1 : inner;
-        if (inner < 0) return outer;
+        if (outer < 0)
+            return inner < 0 ? -1 : inner;
+        if (inner < 0)
+            return outer;
         const auto key = qMakePair(outer, inner);
         if (const auto it = pairs.constFind(key); it != pairs.cend())
             return *it;
@@ -164,7 +175,7 @@ TimedText TimedText::parse(const QByteArray &xml)
                         span = num(x.attributes(), "p", -1);
                         at = x.attributes().value("t"_L1).toDouble() / 1000;
                     } else if (x.name() == "br"_L1) {
-                        p.runs << Run{u"\n"_s, penId(own, -1), p.start + at};
+                        p.runs << Run {u"\n"_s, penId(own, -1), p.start + at};
                     }
                 } else if (x.isEndElement()) {
                     --depth;
@@ -175,7 +186,7 @@ TimedText TimedText::parse(const QByteArray &xml)
                     if (!p.runs.isEmpty() && p.runs.last().pen == id && qFuzzyCompare(p.runs.last().at + 1, p.start + at + 1) && t.m_pens.value(id).ruby == 0)
                         p.runs.last().text += x.text();
                     else
-                        p.runs << Run{x.text().toString(), id, p.start + at};
+                        p.runs << Run {x.text().toString(), id, p.start + at};
                     if (id >= 0)
                         used.insert(id);
                 }
@@ -190,7 +201,8 @@ TimedText TimedText::parse(const QByteArray &xml)
     const Pen plain;
     for (int id : std::as_const(used)) {
         const Pen p = t.m_pens.value(id);
-        looks |= p.size != plain.size || p.font || p.edge || p.offset != 1 || p.ruby || p.emphasis || p.bold || p.italic || p.underline || p.ink != plain.ink || p.back != plain.back;
+        looks |= p.size != plain.size || p.font || p.edge || p.offset != 1 || p.ruby || p.emphasis || p.bold || p.italic || p.underline || p.ink != plain.ink
+            || p.back != plain.back;
     }
     qsizetype timed = 0, lines = 0, windows = 0;
     double before = -1;
@@ -221,7 +233,7 @@ QList<Cue> TimedText::cues() const
     for (const Para &p : m_paras) {
         if (p.append)
             continue;
-        Cue c{p.start, p.end, {}, {}};
+        Cue c {p.start, p.end, {}, {}};
         for (const Run &r : p.runs) {
             const Pen pn = pen(r.pen);
             if (pn.ruby == 2 || pn.ruby == 4 || pn.ruby == 5)
@@ -278,13 +290,20 @@ static QStringList families(int style)
     }();
     Q_UNUSED(loaded)
     switch (style) {
-    case 1: return {u"Courier New"_s, u"Courier"_s, u"Nimbus Mono L"_s, u"Cutive Mono"_s, u"Liberation Mono"_s};
-    case 2: return {u"Times New Roman"_s, u"Times"_s, u"Georgia"_s, u"Cambria"_s, u"PT Serif Caption"_s};
-    case 3: return {u"DejaVu Sans Mono"_s, u"Lucida Console"_s, u"Monaco"_s, u"Consolas"_s, u"PT Mono"_s};
-    case 5: return {u"Comic Sans MS"_s, u"Impact"_s, u"Handlee"_s};
-    case 6: return {u"Monotype Corsiva"_s, u"URW Chancery L"_s, u"Apple Chancery"_s, u"Dancing Script"_s};
-    case 7: return {u"Carrois Gothic SC"_s};
-    default: return {u"YouTube Noto"_s, u"Roboto"_s, u"Arial"_s, u"Helvetica"_s, u"Verdana"_s, u"PT Sans Caption"_s, u"Noto Sans"_s, u"DejaVu Sans"_s};
+    case 1:
+        return {u"Courier New"_s, u"Courier"_s, u"Nimbus Mono L"_s, u"Cutive Mono"_s, u"Liberation Mono"_s};
+    case 2:
+        return {u"Times New Roman"_s, u"Times"_s, u"Georgia"_s, u"Cambria"_s, u"PT Serif Caption"_s};
+    case 3:
+        return {u"DejaVu Sans Mono"_s, u"Lucida Console"_s, u"Monaco"_s, u"Consolas"_s, u"PT Mono"_s};
+    case 5:
+        return {u"Comic Sans MS"_s, u"Impact"_s, u"Handlee"_s};
+    case 6:
+        return {u"Monotype Corsiva"_s, u"URW Chancery L"_s, u"Apple Chancery"_s, u"Dancing Script"_s};
+    case 7:
+        return {u"Carrois Gothic SC"_s};
+    default:
+        return {u"YouTube Noto"_s, u"Roboto"_s, u"Arial"_s, u"Helvetica"_s, u"Verdana"_s, u"PT Sans Caption"_s, u"Noto Sans"_s, u"DejaVu Sans"_s};
     }
 }
 
@@ -334,23 +353,28 @@ static QFont fontFor(const TimedText::Pen &p, double base, const CaptionOverride
     return f;
 }
 
-struct Piece {
+struct Piece
+{
     QString text;
     TimedText::Pen pen;
     QFont font;
     double x = 0, w = 0, up = 0; // up: raised above the base line
-    QString above, below;        // ruby
+    QString above, below; // ruby
     QFont small;
 };
 
-struct TimedText::Line {
+struct TimedText::Line
+{
     QList<Piece> pieces;
     double w = 0, ascent = 0, descent = 0, head = 0, foot = 0;
     double height() const { return head + ascent + descent + foot; }
 };
 
 /// A line's height as browsers take it: the font's own "hhea" numbers, in whole pixels.
-struct Extent { double up, down; };
+struct Extent
+{
+    double up, down;
+};
 static Extent extent(const QFont &f)
 {
     static QHash<QString, Extent> cache;
@@ -358,7 +382,7 @@ static Extent extent(const QFont &f)
     auto it = cache.find(key);
     if (it == cache.end()) {
         const QFontMetricsF fm(f);
-        Extent e{fm.ascent(), fm.descent()};
+        Extent e {fm.ascent(), fm.descent()};
         const QRawFont raw = QRawFont::fromFont(f);
         if (const QByteArray t = raw.fontTable("hhea"); t.size() >= 8 && raw.unitsPerEm() > 0) {
             const auto at = [&](int i) { return qint16((uchar(t[i]) << 8) | uchar(t[i + 1])); };
@@ -370,7 +394,8 @@ static Extent extent(const QFont &f)
 }
 
 /// Shaped once and kept: art made of captions repeats the same few letters by the thousand.
-struct Shaped {
+struct Shaped
+{
     QStaticText text;
     double w = 0;
 };
@@ -425,7 +450,8 @@ static void drawEdge(QPainter *p, const QPointF &at, const Piece &pc, int edge, 
     }
 }
 
-QRectF TimedText::paintWindow(QPainter *p, const QRectF &pic, double floor, double t, const QList<const Para *> &paras, const CaptionOverrides &o, const QPointF &moved) const
+QRectF TimedText::paintWindow(QPainter *p, const QRectF &pic, double floor, double t, const QList<const Para *> &paras, const CaptionOverrides &o,
+                              const QPointF &moved) const
 {
     const Para &head = *paras.last();
     Style style = m_styles.value(head.style);
@@ -440,7 +466,7 @@ QRectF TimedText::paintWindow(QPainter *p, const QRectF &pic, double floor, doub
     const bool vertical = style.print == 2 || style.print == 3;
 
     QList<Line> lines;
-    lines << Line{};
+    lines << Line {};
     const double room = pic.width() * 0.96;
     const auto add = [&](const QString &text, const Pen &pn, bool newline) {
         Line *l = &lines.last();
@@ -480,7 +506,7 @@ QRectF TimedText::paintWindow(QPainter *p, const QRectF &pic, double floor, doub
                     l->pieces << part;
                     pc.text = pc.text.mid(cut + 1);
                 }
-                lines << Line{};
+                lines << Line {};
                 l = &lines.last();
                 if (cut < 0)
                     break;
@@ -501,7 +527,7 @@ QRectF TimedText::paintWindow(QPainter *p, const QRectF &pic, double floor, doub
                 l->ascent = ex.up;
                 l->descent = ex.down;
             }
-            lines << Line{};
+            lines << Line {};
         }
     };
     for (const Para *para : paras) {
@@ -525,7 +551,7 @@ QRectF TimedText::paintWindow(QPainter *p, const QRectF &pic, double floor, doub
                 add(parts[i], pn, i + 1 < parts.size());
         }
         if (paras.size() > 1 && para != paras.last() && !lines.last().pieces.isEmpty())
-            lines << Line{};
+            lines << Line {};
     }
     while (lines.size() > 1 && lines.last().pieces.isEmpty())
         lines.removeLast();
@@ -579,7 +605,10 @@ QRectF TimedText::paintWindow(QPainter *p, const QRectF &pic, double floor, doub
         p->setFont(pc.font);
         const int edge = o.edge >= 0 ? o.edge : pc.pen.edge;
         if (edge)
-            drawEdge(p, b, pc, edge, o.edge >= 0 ? QColor(34, 34, 34, pc.pen.ink.alpha()) : QColor(pc.pen.edgeInk.red(), pc.pen.edgeInk.green(), pc.pen.edgeInk.blue(), pc.pen.ink.alpha()), scale);
+            drawEdge(p, b, pc, edge,
+                     o.edge >= 0 ? QColor(34, 34, 34, pc.pen.ink.alpha())
+                                 : QColor(pc.pen.edgeInk.red(), pc.pen.edgeInk.green(), pc.pen.edgeInk.blue(), pc.pen.ink.alpha()),
+                     scale);
         p->setPen(pc.pen.ink);
         p->drawStaticText(b - QPointF(0, QFontMetricsF(pc.font).ascent()), shaped(pc.text, pc.font).text);
     };
@@ -680,7 +709,7 @@ QRectF TimedText::paint(QPainter *p, const QRectF &pic, double floor, double t, 
     QSet<QString> done;
     for (int i : std::as_const(list)) {
         const Para &para = m_paras[i];
-        QList<const Para *> group{&para};
+        QList<const Para *> group {&para};
         if (!para.window.isEmpty()) { // paragraphs of one window follow each other in it
             if (done.contains(para.window))
                 continue;

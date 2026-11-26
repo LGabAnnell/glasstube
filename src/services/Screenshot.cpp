@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "services/Screenshot.h"
 
 #include "data/Library.h"
@@ -13,13 +16,14 @@
 #include <QImageReader>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
-#include <QUrl>
-#include <memory>
 #include <QPointer>
 #include <QProcess>
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <QTimer>
+#include <QUrl>
+
+#include <memory>
 using namespace Qt::StringLiterals;
 
 QString Screenshot::folder()
@@ -47,7 +51,8 @@ QString Screenshot::file(const QString &title, double seconds, const QSize &size
 {
     static const QRegularExpression bad(u"[/\\\\:*?\"<>|\\x00-\\x1f]"_s);
     const int s = int(seconds);
-    const QString at = s >= 3600 ? u"%1h%2m%3s"_s.arg(s / 3600).arg(s / 60 % 60, 2, 10, '0'_L1).arg(s % 60, 2, 10, '0'_L1) : u"%1m%2s"_s.arg(s / 60).arg(s % 60, 2, 10, '0'_L1);
+    const QString at = s >= 3600 ? u"%1h%2m%3s"_s.arg(s / 3600).arg(s / 60 % 60, 2, 10, '0'_L1).arg(s % 60, 2, 10, '0'_L1)
+                                 : u"%1m%2s"_s.arg(s / 60).arg(s % 60, 2, 10, '0'_L1);
     const QString name = QString(title.isEmpty() ? u"Video"_s : title).replace(bad, u"_"_s).left(110).trimmed();
     const QString base = QDir(folder()).filePath(u"%1 [%2] %3x%4"_s.arg(name, at).arg(size.width()).arg(size.height()));
     QString path = base + u".png"_s;
@@ -58,7 +63,7 @@ QString Screenshot::file(const QString &title, double seconds, const QSize &size
 
 QStringList Screenshot::arguments(const QString &address, const QString &agent, double seconds, const QString &to)
 {
-    QStringList a{u"-nostdin"_s, u"-v"_s, u"error"_s, u"-y"_s};
+    QStringList a {u"-nostdin"_s, u"-v"_s, u"error"_s, u"-y"_s};
     if (!agent.isEmpty())
         a << u"-user_agent"_s << agent;
     return a << u"-ss"_s << QString::number(seconds, 'f', 3) << u"-i"_s << address << u"-an"_s << u"-frames:v"_s << u"1"_s << to;
@@ -92,7 +97,8 @@ void Screenshot::take(VideoSurface *video, const VideoInfo &info)
             // Made out of sight, so that the folder only ever holds finished pictures.
             const QString work = QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + u"/glasstube/shots"_s;
             QDir().mkpath(work);
-            const QString better = work + u"/%1.png"_s.arg(QFileInfo(path).completeBaseName().right(60).replace('/'_L1, '_'_L1) + QString::number(qApp->applicationPid()));
+            const QString better
+                = work + u"/%1.png"_s.arg(QFileInfo(path).completeBaseName().right(60).replace('/'_L1, '_'_L1) + QString::number(qApp->applicationPid()));
             auto *p = new QProcess(qApp);
             QObject::connect(qApp, &QCoreApplication::aboutToQuit, p, [p, better] {
                 p->disconnect();
@@ -127,7 +133,7 @@ void Screenshot::saveThumbnail(const Video &v)
     }
     static QNetworkAccessManager *net = new QNetworkAccessManager(qApp);
     // Largest first; not every video has the larger ones.
-    const QStringList files{u"maxresdefault.jpg"_s, u"sddefault.jpg"_s, u"hqdefault.jpg"_s, u"mqdefault.jpg"_s};
+    const QStringList files {u"maxresdefault.jpg"_s, u"sddefault.jpg"_s, u"hqdefault.jpg"_s, u"mqdefault.jpg"_s};
     auto next = std::make_shared<std::function<void(int)>>();
     *next = [v, files, next](int i) {
         if (i >= files.size()) {
@@ -145,7 +151,8 @@ void Screenshot::saveThumbnail(const Video &v)
                 return;
             }
             static const QRegularExpression bad(u"[/\\\\:*?\"<>|\\x00-\\x1f]"_s);
-            const QString base = QDir(folder()).filePath(QString(v.title.isEmpty() ? v.id : v.title).replace(bad, u"_"_s).left(110).trimmed() + u" [%1] thumbnail"_s.arg(v.id));
+            const QString base = QDir(folder()).filePath(QString(v.title.isEmpty() ? v.id : v.title).replace(bad, u"_"_s).left(110).trimmed()
+                                                         + u" [%1] thumbnail"_s.arg(v.id));
             QString path = base + u".jpg"_s;
             for (int n = 2; QFileInfo::exists(path); ++n)
                 path = u"%1 (%2).jpg"_s.arg(base).arg(n);

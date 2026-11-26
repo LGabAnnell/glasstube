@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "watch/TranscriptPanel.h"
 
 #include "data/Library.h"
@@ -76,7 +79,10 @@ TranscriptPanel::TranscriptPanel(QWidget *parent)
     col->addWidget(m_list, 1);
 
     const auto jump = [this](QListWidgetItem *i) { Q_EMIT seek(i->data(Qt::UserRole).toDouble()); };
-    connect(m_list, &QListWidget::itemClicked, this, [this, jump](QListWidgetItem *i) { if (!m_reading) jump(i); });
+    connect(m_list, &QListWidget::itemClicked, this, [this, jump](QListWidgetItem *i) {
+        if (!m_reading)
+            jump(i);
+    });
     connect(m_list, &QListWidget::itemActivated, this, jump);
     connect(m_filter, &QLineEdit::textChanged, this, [this](const QString &t) {
         for (int i = 0; i < m_list->count(); ++i)
@@ -99,9 +105,11 @@ TranscriptPanel::TranscriptPanel(QWidget *parent)
     connect(m_save, &QToolButton::clicked, this, [this] {
         static const QRegularExpression bad(u"[/\\\\:*?\"<>|\\x00-\\x1f]"_s);
         QString filter;
-        const QString txt = tr("Text (*.txt)"), timed = tr("Text with times (*.txt)"), srt = tr("SubRip subtitles (*.srt)"), vtt = tr("WebVTT subtitles (*.vtt)");
-        QString path = QFileDialog::getSaveFileName(this, tr("Save transcript"), QDir::home().filePath(QString(m_title).replace(bad, u"_"_s).left(120) + u".txt"_s),
-                                                    QStringList{m_stamps->isChecked() ? timed : txt, m_stamps->isChecked() ? txt : timed, srt, vtt}.join(u";;"_s), &filter);
+        const QString txt = tr("Text (*.txt)"), timed = tr("Text with times (*.txt)"), srt = tr("SubRip subtitles (*.srt)"),
+                      vtt = tr("WebVTT subtitles (*.vtt)");
+        QString path = QFileDialog::getSaveFileName(
+            this, tr("Save transcript"), QDir::home().filePath(QString(m_title).replace(bad, u"_"_s).left(120) + u".txt"_s),
+            QStringList {m_stamps->isChecked() ? timed : txt, m_stamps->isChecked() ? txt : timed, srt, vtt}.join(u";;"_s), &filter);
         if (path.isEmpty())
             return;
         auto format = filter == srt ? YouTube::Srt : filter == vtt ? YouTube::Vtt : filter == timed ? YouTube::Timestamps : YouTube::Plain;

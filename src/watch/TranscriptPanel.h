@@ -1,5 +1,9 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include "services/YouTube.h"
+
 #include <QWidget>
 class QComboBox;
 class QLabel;

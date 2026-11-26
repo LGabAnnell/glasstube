@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include "data/Sample.h"
 #include "theme/Glass.h"
@@ -32,6 +35,7 @@ protected:
     /// Side by side when wide, stacked when narrow; `small` is how tall the first part is then.
     void adaptSplit(QSplitter *s, int small);
     QVBoxLayout *body() const { return m_body; }
+
 public:
     void addVideoView(VideoView *v);
 
@@ -52,7 +56,7 @@ public:
     explicit GroupList(QWidget *parent = nullptr);
     void clear();
     VideoView *add(const QString &title, const QList<Video> &videos, int layout, bool removable = false);
-    void finish() {}
+    void finish() { }
     void addWidget(QWidget *w);
     QScrollArea *area() const { return m_area; }
     int groups() const { return m_groups; }

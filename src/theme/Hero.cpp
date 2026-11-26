@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "theme/Hero.h"
 
 #include "theme/Motion.h"
@@ -8,12 +11,14 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QTimer>
+
 #include <cmath>
 #include <memory>
 
 namespace
 {
-struct Remembered {
+struct Remembered
+{
     QString id;
     QPixmap pm;
     QRect from;

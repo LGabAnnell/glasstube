@@ -1,15 +1,18 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "app/Desktop.h"
 #include "app/MainWindow.h"
+#include "app/TabPage.h"
 #include "data/Library.h"
 #include "data/Settings.h"
-#include "services/Notifier.h"
-#include "app/TabPage.h"
 #include "services/Engine.h"
-#include "widgets/SmoothScroll.h"
+#include "services/Notifier.h"
 #include "watch/PlayerOverlay.h"
 #include "watch/SeekBar.h"
 #include "watch/VideoSurface.h"
 #include "watch/WatchPage.h"
+#include "widgets/SmoothScroll.h"
 
 #include <QApplication>
 #include <QCommandLineParser>
@@ -18,6 +21,7 @@
 #include <QMouseEvent>
 #include <QTabWidget>
 #include <QTimer>
+
 #include <clocale>
 using namespace Qt::StringLiterals;
 
@@ -78,7 +82,7 @@ int main(int argc, char **argv)
     const QString s = args.value(screen);
     for (const QString &link : args.positionalArguments())
         w.openLink(link, false);
-    static const QStringList modes{u"watch"_s, u"controls"_s, u"pip"_s, u"theater"_s, u"fullscreen"_s, u"tabs"_s};
+    static const QStringList modes {u"watch"_s, u"controls"_s, u"pip"_s, u"theater"_s, u"fullscreen"_s, u"tabs"_s};
     if (!s.isEmpty() && !modes.contains(s)) {
         w.page()->goSection(s);
     } else if (!s.isEmpty()) {

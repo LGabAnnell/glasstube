@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "app/BellMenu.h"
 
 #include "services/Engine.h"
@@ -77,10 +80,13 @@ BellMenu::BellMenu(QWidget *window)
             close();
         Q_EMIT openVideo(v, newTab);
     });
-    connect(m_view, &VideoView::openSection, this, [this](const QString &s) {
-        close();
-        Q_EMIT openSection(s);
-    }, Qt::QueuedConnection);
+    connect(
+        m_view, &VideoView::openSection, this,
+        [this](const QString &s) {
+            close();
+            Q_EMIT openSection(s);
+        },
+        Qt::QueuedConnection);
     connect(&Engine::self(), &Engine::accountsChanged, this, [this] {
         m_at = 0;
         m_model->setVideos({});
@@ -145,23 +151,27 @@ void BellMenu::load()
     m_loading = true;
     m_busy->show();
     auto list = std::make_shared<QList<Video>>();
-    e.groups(u"section"_s, {{u"name"_s, u"notifications"_s}}, this, [list](const QList<FeedGroup> &groups) {
-        for (const FeedGroup &g : groups)
-            *list += g.items;
-    }, [this, list, now](const QString &error) {
-        m_loading = false;
-        m_busy->hide();
-        const bool failed = !error.isEmpty() && error != "Nothing here."_L1;
-        if (!failed) {
-            m_at = now;
-            m_model->setVideos(*list);
-        }
-        if (m_model->rowCount()) {
-            show(0);
-            return;
-        }
-        m_state->set(failed ? u"dialog-warning"_s : u"notifications"_s, failed ? tr("Could not load this") : tr("No notifications"), failed ? error : QString());
-        m_state->setAction(failed ? tr("Try again") : QString(), [this] { load(); });
-        show(1);
-    });
+    e.groups(
+        u"section"_s, {{u"name"_s, u"notifications"_s}}, this,
+        [list](const QList<FeedGroup> &groups) {
+            for (const FeedGroup &g : groups)
+                *list += g.items;
+        },
+        [this, list, now](const QString &error) {
+            m_loading = false;
+            m_busy->hide();
+            const bool failed = !error.isEmpty() && error != "Nothing here."_L1;
+            if (!failed) {
+                m_at = now;
+                m_model->setVideos(*list);
+            }
+            if (m_model->rowCount()) {
+                show(0);
+                return;
+            }
+            m_state->set(failed ? u"dialog-warning"_s : u"notifications"_s, failed ? tr("Could not load this") : tr("No notifications"),
+                         failed ? error : QString());
+            m_state->setAction(failed ? tr("Try again") : QString(), [this] { load(); });
+            show(1);
+        });
 }

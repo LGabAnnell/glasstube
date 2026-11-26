@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 // Every note, from every video: found by words, tags and colors.
 #include "pages/NotesPage.h"
 
@@ -27,6 +30,7 @@
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
+
 #include <algorithm>
 using namespace Qt::StringLiterals;
 
@@ -86,13 +90,16 @@ NotesPage::NotesPage()
     connect(m_search, &QLineEdit::textChanged, wait, qOverload<>(&QTimer::start));
     connect(wait, &QTimer::timeout, this, [this] { fill(); });
     connect(m_sort, &QComboBox::currentIndexChanged, this, [this] { fill(); });
-    connect(&Notes::self(), &Notes::changed, this, [this] {
-        const auto rows = m_area->findChildren<NoteRow *>();
-        if (std::any_of(rows.begin(), rows.end(), [](NoteRow *r) { return r->editing(); }))
-            return; // after it is saved
-        tags();
-        fill();
-    }, Qt::QueuedConnection);
+    connect(
+        &Notes::self(), &Notes::changed, this,
+        [this] {
+            const auto rows = m_area->findChildren<NoteRow *>();
+            if (std::any_of(rows.begin(), rows.end(), [](NoteRow *r) { return r->editing(); }))
+                return; // after it is saved
+            tags();
+            fill();
+        },
+        Qt::QueuedConnection);
     connect(&Thumbs::self(), &Thumbs::arrived, this, [this] { pictures(); });
     tags();
     fill();
@@ -184,8 +191,8 @@ void NotesPage::fill()
         pic->setProperty("video", QVariant::fromValue(v.id));
         m_pictures << pic;
         hr->addWidget(pic);
-        auto *words = new QLabel(u"<b>%1</b><br><small>%2</small>"_s.arg(v.title.toHtmlEscaped(),
-            QStringList{v.channel, (g.size() == 1 ? tr("1 note") : tr("%1 notes").arg(g.size()))}.join(u" · "_s).toHtmlEscaped()));
+        auto *words = new QLabel(u"<b>%1</b><br><small>%2</small>"_s.arg(
+            v.title.toHtmlEscaped(), QStringList {v.channel, (g.size() == 1 ? tr("1 note") : tr("%1 notes").arg(g.size()))}.join(u" · "_s).toHtmlEscaped()));
         words->setWordWrap(true);
         QSizePolicy wraps = words->sizePolicy();
         wraps.setHorizontalPolicy(QSizePolicy::Ignored);

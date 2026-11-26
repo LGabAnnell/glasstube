@@ -1,6 +1,10 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "services/Storyboard.h"
 
 #include "services/YouTube.h"
+
 #include <QJsonArray>
 
 Storyboard Storyboard::parse(const QJsonObject &o)

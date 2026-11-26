@@ -1,7 +1,9 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "app/TabPage.h"
 
 #include "app/Folder.h"
-
 #include "data/Settings.h"
 #include "pages/Pages.h"
 #include "services/YouTube.h"
@@ -34,7 +36,7 @@ void TabPage::go(const Place &p)
 void TabPage::later(const Video &v)
 {
     m_history.resize(m_at + 1);
-    m_history << Place{{}, v};
+    m_history << Place {{}, v};
     ++m_at;
     m_asleep = true;
     Q_EMIT changed();

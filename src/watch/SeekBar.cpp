@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "watch/SeekBar.h"
 
 #include <QMouseEvent>
@@ -75,7 +78,9 @@ void SeekBar::paintEvent(QPaintEvent *)
         if (draft)
             p.setPen(QPen(QColor(255, 255, 255, 230), 1));
         const double x0 = xAt(g.start), x1 = qMax(x0 + 3, xAt(g.end));
-        p.drawRect(g.action == QLatin1String("poi") ? QRectF(x0 - 1.5, mid - 5, 3, 10) : draft ? QRectF(x0, mid - 3, x1 - x0, 6) : QRectF(x0, mid - 1.5, x1 - x0, 3));
+        p.drawRect(g.action == QLatin1String("poi") ? QRectF(x0 - 1.5, mid - 5, 3, 10)
+                       : draft                      ? QRectF(x0, mid - 3, x1 - x0, 6)
+                                                    : QRectF(x0, mid - 1.5, x1 - x0, 3));
         p.setPen(Qt::NoPen);
     }
     p.setBrush(accent);

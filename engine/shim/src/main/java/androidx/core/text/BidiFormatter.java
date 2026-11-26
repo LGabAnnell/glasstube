@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 package androidx.core.text;
 
 /** Qt lays out mixed-direction text itself. */

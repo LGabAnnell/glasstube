@@ -1,11 +1,15 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "theme/Glass.h"
 
-#include <KWindowEffects>
 #include <QApplication>
 #include <QEvent>
 #include <QPainter>
 #include <QStyle>
 #include <QWindow>
+
+#include <KWindowEffects>
 
 Glass::Glass(QWidget *window)
     : QObject(window)

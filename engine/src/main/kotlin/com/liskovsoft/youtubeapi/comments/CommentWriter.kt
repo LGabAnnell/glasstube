@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 package com.liskovsoft.youtubeapi.comments
 
 import com.google.gson.Gson

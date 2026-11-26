@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+# SPDX-License-Identifier: MIT
 # run1.sh BINARY [test…]: one test program in the hidden compositor; output in BINARY.log
 cd /tmp/claude-1000/-home-musab/0a41c3eb-eb89-4214-96c6-26ccf0aea78f/scratchpad/vk; b=$1; shift
 h=./itest.sh; [ $b = layout_test ] && h=./ltest.sh

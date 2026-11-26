@@ -1,8 +1,12 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "data/Transcripts.h"
 
 #include "data/Library.h"
 #include "data/Settings.h"
 #include "services/Engine.h"
+#include "widgets/RichText.h"
 
 #include <QDir>
 #include <QFile>
@@ -12,8 +16,8 @@
 #include <QStandardPaths>
 #include <QTimer>
 #include <QUuid>
+
 #include <algorithm>
-#include "widgets/RichText.h"
 using namespace Qt::StringLiterals;
 
 Transcripts &Transcripts::self()
@@ -24,7 +28,8 @@ Transcripts &Transcripts::self()
 
 QString Transcripts::folder() const
 {
-    return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + (Engine::live() ? u"/glasstube/transcripts"_s : u"/glasstube/transcripts-sample"_s);
+    return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
+        + (Engine::live() ? u"/glasstube/transcripts"_s : u"/glasstube/transcripts-sample"_s);
 }
 
 Transcripts::Transcripts()
@@ -50,7 +55,7 @@ Transcripts::Transcripts()
         t.saved = QDateTime::fromString(o["saved"_L1].toString(), Qt::ISODate);
         const auto cues = o["cues"_L1].toArray();
         for (const auto &c : cues)
-            t.cues << Cue{c.toArray().at(0).toDouble(), c.toArray().at(1).toDouble(), c.toArray().at(2).toString(), {}};
+            t.cues << Cue {c.toArray().at(0).toDouble(), c.toArray().at(1).toDouble(), c.toArray().at(2).toString(), {}};
         if (!t.video.id.isEmpty() && !t.cues.isEmpty())
             m_list << t;
     }
@@ -62,14 +67,22 @@ void Transcripts::write(const SavedTranscript &t) const
 {
     QJsonArray cues;
     for (const Cue &c : t.cues)
-        cues << QJsonArray{c.start, c.end, c.text};
+        cues << QJsonArray {c.start, c.end, c.text};
     QDir().mkpath(folder());
     QSaveFile f(folder() + '/'_L1 + t.key() + u".json"_s);
     if (!f.open(QIODevice::WriteOnly))
         return;
-    f.write(QJsonDocument(QJsonObject{{u"id"_s, t.video.id}, {u"title"_s, t.video.title}, {u"channel"_s, t.video.channel}, {u"channelId"_s, t.video.channelId},
-                                      {u"seconds"_s, t.video.seconds}, {u"language"_s, t.language}, {u"languageName"_s, t.languageName}, {u"note"_s, t.note},
-                                      {u"tags"_s, QJsonArray::fromStringList(t.tags)}, {u"saved"_s, t.saved.toString(Qt::ISODate)}, {u"cues"_s, cues}})
+    f.write(QJsonDocument(QJsonObject {{u"id"_s, t.video.id},
+                                       {u"title"_s, t.video.title},
+                                       {u"channel"_s, t.video.channel},
+                                       {u"channelId"_s, t.video.channelId},
+                                       {u"seconds"_s, t.video.seconds},
+                                       {u"language"_s, t.language},
+                                       {u"languageName"_s, t.languageName},
+                                       {u"note"_s, t.note},
+                                       {u"tags"_s, QJsonArray::fromStringList(t.tags)},
+                                       {u"saved"_s, t.saved.toString(Qt::ISODate)},
+                                       {u"cues"_s, cues}})
                 .toJson(QJsonDocument::Compact));
     f.commit();
 }
@@ -91,7 +104,7 @@ void Transcripts::save(const Video &v, const QString &language, const QString &n
 {
     if (cues.isEmpty() || v.id.isEmpty())
         return;
-    SavedTranscript t{v, language, name, {}, {}, QDateTime::currentDateTime(), cues};
+    SavedTranscript t {v, language, name, {}, {}, QDateTime::currentDateTime(), cues};
     const QString key = t.key();
     for (auto &old : m_list)
         if (old.key() == key) { // again: newer words, same notes
@@ -148,12 +161,12 @@ QList<Transcripts::Hit> Transcripts::search(const QString &text) const
     const auto words = text.simplified().split(' '_L1, Qt::SkipEmptyParts);
     for (const auto &t : m_list) {
         if (words.isEmpty()) {
-            out << Hit{t.key(), -1};
+            out << Hit {t.key(), -1};
             continue;
         }
         const QString head = t.video.title + ' '_L1 + t.video.channel + ' '_L1 + t.note + ' '_L1 + t.tags.join(' '_L1);
         if (std::all_of(words.begin(), words.end(), [&](const QString &w) { return head.contains(w, Qt::CaseInsensitive); })) {
-            out << Hit{t.key(), -1};
+            out << Hit {t.key(), -1};
             continue;
         }
         int found = -1;
@@ -164,7 +177,7 @@ QList<Transcripts::Hit> Transcripts::search(const QString &text) const
                     found = i;
             }
         if (found >= 0)
-            out << Hit{t.key(), found};
+            out << Hit {t.key(), found};
     }
     return out;
 }
@@ -185,7 +198,9 @@ QString Transcripts::markdown(const SavedTranscript &t)
     if (!t.note.isEmpty())
         out += u"> %1\n\n"_s.arg(QString(t.note).replace('\n'_L1, u"\n> "_s));
     for (const Cue &c : t.cues)
-        out += u"- [%1](%2&t=%3) %4\n"_s.arg(Sample::duration(c.start), YouTube::url(t.video.id)).arg(int(c.start)).arg(QString(c.text).replace('\n'_L1, ' '_L1));
+        out += u"- [%1](%2&t=%3) %4\n"_s.arg(Sample::duration(c.start), YouTube::url(t.video.id))
+                   .arg(int(c.start))
+                   .arg(QString(c.text).replace('\n'_L1, ' '_L1));
     return out;
 }
 
@@ -212,9 +227,10 @@ Transcripts::Work Transcripts::work() const
 void Transcripts::fetch(const QList<Video> &videos, const QString &language, const QString &group)
 {
     for (const Video &v : videos) {
-        if (v.id.isEmpty() || v.kind != Video::Video_ || std::any_of(m_jobs.begin(), m_jobs.end(), [&](const Job &j) { return j.video.id == v.id && j.language == language && j.group == group; }))
+        if (v.id.isEmpty() || v.kind != Video::Video_
+            || std::any_of(m_jobs.begin(), m_jobs.end(), [&](const Job &j) { return j.video.id == v.id && j.language == language && j.group == group; }))
             continue;
-        m_jobs << Job{v, language, group};
+        m_jobs << Job {v, language, group};
         ++m_batch;
     }
     if (!m_jobs.isEmpty() && !m_busy)
@@ -238,25 +254,26 @@ int Transcripts::fetchLinks(const QString &text, const QString &language, const 
         } else if (l.kind == Link::List) {
             ++n;
             ++m_reading;
-            YouTube::run({u"--flat-playlist"_s, u"--no-warnings"_s, u"--playlist-end"_s, u"500"_s, u"--print"_s, u"%(id)s\t%(title)s\t%(channel)s"_s, u"--"_s, u"https://www.youtube.com/playlist?list="_s + l.id}, this,
-                         [this, language, group, epoch = m_epoch](const QByteArray &out, const QString &error) {
-                if (epoch != m_epoch)
-                    return; // stopped meanwhile
-                --m_reading;
-                QList<Video> list;
-                const auto rows = QString::fromUtf8(out).split('\n'_L1, Qt::SkipEmptyParts);
-                for (const QString &r : rows) {
-                    Video v;
-                    v.id = r.section('\t'_L1, 0, 0);
-                    v.title = r.section('\t'_L1, 1, 1);
-                    v.channel = r.section('\t'_L1, 2, 2);
-                    if (YouTube::isReal(v.id))
-                        list << v;
-                }
-                if (list.isEmpty())
-                    Q_EMIT Library::self().notice(tr("The playlist could not be read: %1").arg(error.left(120)), {});
-                fetch(list, language, group);
-            });
+            YouTube::run({u"--flat-playlist"_s, u"--no-warnings"_s, u"--playlist-end"_s, u"500"_s, u"--print"_s, u"%(id)s\t%(title)s\t%(channel)s"_s, u"--"_s,
+                          u"https://www.youtube.com/playlist?list="_s + l.id},
+                         this, [this, language, group, epoch = m_epoch](const QByteArray &out, const QString &error) {
+                             if (epoch != m_epoch)
+                                 return; // stopped meanwhile
+                             --m_reading;
+                             QList<Video> list;
+                             const auto rows = QString::fromUtf8(out).split('\n'_L1, Qt::SkipEmptyParts);
+                             for (const QString &r : rows) {
+                                 Video v;
+                                 v.id = r.section('\t'_L1, 0, 0);
+                                 v.title = r.section('\t'_L1, 1, 1);
+                                 v.channel = r.section('\t'_L1, 2, 2);
+                                 if (YouTube::isReal(v.id))
+                                     list << v;
+                             }
+                             if (list.isEmpty())
+                                 Q_EMIT Library::self().notice(tr("The playlist could not be read: %1").arg(error.left(120)), {});
+                             fetch(list, language, group);
+                         });
         }
     }
     fetch(videos, language, group);
@@ -313,7 +330,7 @@ void Transcripts::next()
             finish(ticket, tr("This video has no transcript."));
             return;
         }
-        const QString key = SavedTranscript{v, code, {}, {}, {}, {}, {}}.key();
+        const QString key = SavedTranscript {v, code, {}, {}, {}, {}, {}}.key();
         if (has(v.id, code)) {
             addToGroup(job.group, {key});
             ++m_known;
@@ -374,7 +391,7 @@ void Transcripts::finish(int ticket, const QString &error)
     if (m_jobs.isEmpty() && m_reading == 0) {
         if (m_batch > 1) {
             const TranscriptGroup *g = group(job.group);
-            QStringList parts{g ? tr("%1 transcripts kept in “%2”").arg(m_got).arg(g->name) : tr("%1 transcripts kept").arg(m_got)};
+            QStringList parts {g ? tr("%1 transcripts kept in “%2”").arg(m_got).arg(g->name) : tr("%1 transcripts kept").arg(m_got)};
             if (m_known)
                 parts << tr("%1 were already there").arg(m_known);
             if (!m_failed.isEmpty())
@@ -405,7 +422,7 @@ void Transcripts::readGroups()
     const auto list = QJsonDocument::fromJson(f.readAll()).array();
     for (const auto &x : list) {
         const QJsonObject o = x.toObject();
-        TranscriptGroup g{o["id"_L1].toString(), o["name"_L1].toString(), {}};
+        TranscriptGroup g {o["id"_L1].toString(), o["name"_L1].toString(), {}};
         for (const auto &k : o["keys"_L1].toArray())
             g.keys << k.toString();
         if (!g.id.isEmpty())
@@ -417,7 +434,7 @@ void Transcripts::writeGroups()
 {
     QJsonArray list;
     for (const auto &g : std::as_const(m_groups))
-        list << QJsonObject{{u"id"_s, g.id}, {u"name"_s, g.name}, {u"keys"_s, QJsonArray::fromStringList(g.keys)}};
+        list << QJsonObject {{u"id"_s, g.id}, {u"name"_s, g.name}, {u"keys"_s, QJsonArray::fromStringList(g.keys)}};
     QDir().mkpath(folder());
     QSaveFile f(folder() + u"/groups.list"_s);
     if (f.open(QIODevice::WriteOnly)) {
@@ -462,7 +479,7 @@ QString Transcripts::createGroup(const QString &name)
     for (const auto &g : std::as_const(m_groups))
         if (g.name.compare(n, Qt::CaseInsensitive) == 0)
             return g.id;
-    m_groups << TranscriptGroup{QUuid::createUuid().toString(QUuid::Id128), n, {}};
+    m_groups << TranscriptGroup {QUuid::createUuid().toString(QUuid::Id128), n, {}};
     const QString id = m_groups.last().id;
     writeGroups();
     return id;
@@ -557,7 +574,8 @@ QString Transcripts::together(const QString &title, const QList<const SavedTrans
             out += u"## %1. "_s.arg(n) + markdown(*t).mid(2) + '\n'_L1;
             continue;
         }
-        out += u"%1. %2\n%3\n%4\n"_s.arg(QString::number(n), t->video.title, QStringList{t->video.channel, t->languageName}.join(u" · "_s), YouTube::url(t->video.id));
+        out += u"%1. %2\n%3\n%4\n"_s.arg(QString::number(n), t->video.title, QStringList {t->video.channel, t->languageName}.join(u" · "_s),
+                                         YouTube::url(t->video.id));
         if (!t->note.isEmpty())
             out += tr("Note: %1").arg(t->note) + '\n'_L1;
         out += '\n'_L1 + YouTube::render(t->cues, style == Times ? YouTube::Timestamps : YouTube::Plain).trimmed() + u"\n\n"_s;

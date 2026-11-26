@@ -1,37 +1,45 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 #include "data/Sample.h"
+
 #include <QCache>
 #include <QColor>
 #include <QHash>
+#include <QImage>
 #include <QJsonObject>
 #include <QMap>
-#include <QImage>
-#include <QPixmap>
-#include <QThreadPool>
-#include <QSet>
 #include <QObject>
+#include <QPixmap>
+#include <QSet>
+#include <QThreadPool>
+
 #include <functional>
 
 /// Everything known about one video.
-struct VideoInfo {
+struct VideoInfo
+{
     Video video;
     QString description, subscribers;
     qint64 likes = -1, dislikes = -1;
     QList<Chapter> chapters;
-    QList<int> heights;           // available, highest first
-    QStringList codecs;           // av01, vp9, avc1
+    QList<int> heights; // available, highest first
+    QStringList codecs; // av01, vp9, avc1
     QMap<QString, QString> subtitles; // code -> name; automatic ones end in "·auto"
-    QMap<int, qint64> sizes;      // rough bytes per height, video plus audio
+    QMap<int, qint64> sizes; // rough bytes per height, video plus audio
     QList<QPair<double, double>> heat; // how often it is replayed: middle of a part, 0 to 1
 };
 
-struct Cue {
+struct Cue
+{
     double start, end;
     QString text;
     QList<QPair<double, QString>> words = {}; // when each is said, in automatic captions
 };
 
-struct Segment {
+struct Segment
+{
     QString id, category, action; // skip, mute, poi
     double start, end;
 };
@@ -70,7 +78,8 @@ QString shortCount(qint64 n);
 namespace SponsorBlock
 {
 enum Action { Off, Mark, Ask, Skip };
-struct Category {
+struct Category
+{
     QString id, name;
     QColor color;
     Action normal;
@@ -109,7 +118,12 @@ Q_SIGNALS:
 private:
     Thumbs();
     /// Decoded and scaled on other threads; the interface only ever draws what is ready.
-    struct Shape { QSize size; qreal dpr; bool round; };
+    struct Shape
+    {
+        QSize size;
+        qreal dpr;
+        bool round;
+    };
     enum Rank { Now, Sharp, Idle }; // missing on screen; better on screen; soon on screen
     void fetch(const QString &url, Rank r = Now);
     void pump();

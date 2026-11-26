@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "watch/EndScreen.h"
 
 #include "services/YouTube.h"
@@ -6,6 +9,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+
 #include <cmath>
 using namespace Qt::StringLiterals;
 
@@ -15,7 +19,10 @@ EndScreen::EndScreen(QWidget *parent)
     setMouseTracking(true);
     hide();
     parent->installEventFilter(this);
-    connect(&Thumbs::self(), &Thumbs::arrived, this, [this] { if (isVisible()) update(); });
+    connect(&Thumbs::self(), &Thumbs::arrived, this, [this] {
+        if (isVisible())
+            update();
+    });
 }
 
 void EndScreen::begin(const QList<Video> &list, double seconds)
@@ -62,10 +69,10 @@ void EndScreen::arrange()
     if (m_of > 0 && m_left > 0) {
         const double card = qMin(r.width() * (m_small ? 0.5 : 0.36), 380.0), h = card * 9 / 16;
         const QRectF c((r.width() - card) / 2, (r.height() - bottom - h) / 2 - (m_small ? 0 : 20), card, h);
-        m_spots << Spot{c, -1};
+        m_spots << Spot {c, -1};
         m_ring = QRectF(c.center() - QPointF(28, 28), QSizeF(56, 56));
         if (!m_small)
-            m_spots << Spot{QRectF(r.center().x() - 60, c.bottom() + 58, 120, 34), -2};
+            m_spots << Spot {QRectF(r.center().x() - 60, c.bottom() + 58, 120, 34), -2};
         return;
     }
     const int cols = r.width() > 760 ? 4 : r.width() > 480 ? 3 : 2, rows = r.height() > 520 ? 3 : r.height() > 300 ? 2 : 1;
@@ -73,9 +80,9 @@ void EndScreen::arrange()
     const int fit = qMax(1, qMin(rows, int((r.height() - bottom - 20) / (h + gap))));
     const double x0 = (r.width() - (w * cols + gap * (cols - 1))) / 2, y0 = qMax(8.0, (r.height() - bottom - (h * fit + gap * (fit - 1))) / 2);
     for (int i = 0; i < qMin(int(m_list.size()), cols * fit); ++i)
-        m_spots << Spot{QRectF(x0 + (i % cols) * (w + gap), y0 + (i / cols) * (h + gap), w, h), i};
+        m_spots << Spot {QRectF(x0 + (i % cols) * (w + gap), y0 + (i / cols) * (h + gap), w, h), i};
     if (m_list.isEmpty())
-        m_spots << Spot{QRectF(r.center() - QPointF(60, 20), QSizeF(120, 40)), -3};
+        m_spots << Spot {QRectF(r.center() - QPointF(60, 20), QSizeF(120, 40)), -3};
 }
 
 void EndScreen::paintEvent(QPaintEvent *)

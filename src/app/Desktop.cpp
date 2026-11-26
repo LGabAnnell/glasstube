@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "app/Desktop.h"
 
 #include "app/MainWindow.h"
@@ -22,6 +25,7 @@
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QTimer>
+
 #include <KWindowSystem>
 using namespace Qt::StringLiterals;
 
@@ -76,7 +80,7 @@ void Desktop::openInApp(const QString &link, const QString &token)
         return;
     QProcess p;
     p.setProgram(QCoreApplication::applicationFilePath());
-    p.setArguments(link.isEmpty() ? QStringList() : QStringList{link});
+    p.setArguments(link.isEmpty() ? QStringList() : QStringList {link});
     auto env = QProcessEnvironment::systemEnvironment();
     env.remove(u"QT_QPA_PLATFORM"_s); // the service itself runs without a screen
     if (!token.isEmpty())
@@ -118,9 +122,11 @@ void Desktop::installEntry()
     QSaveFile f(entryPath());
     if (!f.open(QIODevice::WriteOnly))
         return;
-    f.write(u"[Desktop Entry]\nType=Application\nName=GlassTube\nGenericName=YouTube Player\nComment=Watch YouTube\nExec=\"%1\" %U\nIcon=multimedia-video-player\n"
-            "Terminal=false\nCategories=AudioVideo;Video;Player;Qt;KDE;\nMimeType=x-scheme-handler/glasstube;\nStartupNotify=true\nStartupWMClass=glasstube\nKeywords=YouTube;Video;Shorts;Music;\n"_s
-                .arg(QCoreApplication::applicationFilePath()).toUtf8());
+    f.write(
+        u"[Desktop Entry]\nType=Application\nName=GlassTube\nGenericName=YouTube Player\nComment=Watch YouTube\nExec=\"%1\" %U\nIcon=multimedia-video-player\n"
+        "Terminal=false\nCategories=AudioVideo;Video;Player;Qt;KDE;\nMimeType=x-scheme-handler/glasstube;\nStartupNotify=true\nStartupWMClass=glasstube\nKeywords=YouTube;Video;Shorts;Music;\n"_s
+            .arg(QCoreApplication::applicationFilePath())
+            .toUtf8());
     f.commit();
 }
 
@@ -196,17 +202,27 @@ public:
     double most() const { return 2; }
     QString status() const { return !v() ? u"Stopped"_s : v()->playing() ? u"Playing"_s : u"Paused"_s; }
     double rate() const { return v() ? v()->speed() : 1; }
-    void setRate(double r) { if (v() && r > 0) v()->setSpeed(qBound(0.25, r, 2.0)); }
+    void setRate(double r)
+    {
+        if (v() && r > 0)
+            v()->setSpeed(qBound(0.25, r, 2.0));
+    }
     double volume() const { return v() ? v()->volume() / 100.0 : 1; }
-    void setVolume(double x) { if (v()) v()->setVolume(qBound(0, int(x * 100), 100)); }
+    void setVolume(double x)
+    {
+        if (v())
+            v()->setVolume(qBound(0, int(x * 100), 100));
+    }
     qlonglong position() const { return v() ? qlonglong(v()->position() * 1e6) : 0; }
     QVariantMap metadata() const
     {
         if (!page())
             return {{u"mpris:trackid"_s, QVariant::fromValue(QDBusObjectPath(u"/org/mpris/MediaPlayer2/TrackList/NoTrack"_s))}};
         const Video x = page()->video();
-        QVariantMap m{{u"mpris:trackid"_s, QVariant::fromValue(QDBusObjectPath(u"/org/glasstube/video"_s))}, {u"xesam:title"_s, x.title}, {u"xesam:artist"_s, QStringList{x.channel}},
-                      {u"mpris:length"_s, qlonglong(v()->duration() * 1e6)}};
+        QVariantMap m {{u"mpris:trackid"_s, QVariant::fromValue(QDBusObjectPath(u"/org/glasstube/video"_s))},
+                       {u"xesam:title"_s, x.title},
+                       {u"xesam:artist"_s, QStringList {x.channel}},
+                       {u"mpris:length"_s, qlonglong(v()->duration() * 1e6)}};
         if (YouTube::isReal(x.id)) {
             m[u"mpris:artUrl"_s] = u"https://i.ytimg.com/vi/%1/mqdefault.jpg"_s.arg(x.id);
             m[u"xesam:url"_s] = YouTube::url(x.id);
@@ -214,14 +230,42 @@ public:
         return m;
     }
 public Q_SLOTS:
-    void Next() { if (page()) page()->playNext(); }
-    void Previous() { if (page()) Q_EMIT page()->previousRequested(); }
-    void Pause() { if (v()) v()->setPaused(true); }
-    void Play() { if (v()) v()->setPaused(false); }
-    void PlayPause() { if (v()) v()->setPaused(!v()->paused()); }
+    void Next()
+    {
+        if (page())
+            page()->playNext();
+    }
+    void Previous()
+    {
+        if (page())
+            Q_EMIT page()->previousRequested();
+    }
+    void Pause()
+    {
+        if (v())
+            v()->setPaused(true);
+    }
+    void Play()
+    {
+        if (v())
+            v()->setPaused(false);
+    }
+    void PlayPause()
+    {
+        if (v())
+            v()->setPaused(!v()->paused());
+    }
     void Stop() { Pause(); }
-    void Seek(qlonglong by) { if (v()) v()->seek(qBound(0.0, v()->position() + by / 1e6, v()->duration())); }
-    void SetPosition(const QDBusObjectPath &, qlonglong to) { if (v()) v()->seek(to / 1e6); }
+    void Seek(qlonglong by)
+    {
+        if (v())
+            v()->seek(qBound(0.0, v()->position() + by / 1e6, v()->duration()));
+    }
+    void SetPosition(const QDBusObjectPath &, qlonglong to)
+    {
+        if (v())
+            v()->seek(to / 1e6);
+    }
     void OpenUri(const QString &u) { m_w->openLink(u, false); }
 Q_SIGNALS:
     void Seeked(qlonglong position);

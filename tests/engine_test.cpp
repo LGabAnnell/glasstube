@@ -1,50 +1,54 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 // Talks to YouTube through the real engine, signed out. Needs network and a (nested) compositor.
 #include "app/MainWindow.h"
 #include "app/PlaylistFolder.h"
-#include "app/VideoFolder.h"
-#include "watch/TranscriptPanel.h"
-#include <QListWidget>
 #include "app/TabPage.h"
-#include "data/Library.h"
+#include "app/VideoFolder.h"
 #include "data/CommentArchive.h"
+#include "data/Library.h"
 #include "data/Transcripts.h"
 #include "dialogs/DownloadDialog.h"
-#include "services/ShortsPool.h"
 #include "pages/ChannelVideos.h"
-#include "shorts/ShortsView.h"
-#include <QComboBox>
-#include <QElapsedTimer>
-#include <QImageReader>
-#include "services/Screenshot.h"
-#include <QDir>
-#include <QStandardPaths>
-#include <QThread>
-#include "widgets/Shelf.h"
 #include "services/Engine.h"
+#include "services/Screenshot.h"
+#include "services/ShortsPool.h"
 #include "services/StreamResolver.h"
-#include "widgets/RichText.h"
+#include "shorts/ShortsView.h"
 #include "watch/ChatPanel.h"
 #include "watch/CommentsPanel.h"
 #include "watch/PlayerOverlay.h"
 #include "watch/SeekBar.h"
+#include "watch/TranscriptPanel.h"
 #include "watch/VideoSurface.h"
 #include "watch/WatchPage.h"
 #include "widgets/ChannelHeader.h"
 #include "widgets/Common.h"
+#include "widgets/RichText.h"
+#include "widgets/Shelf.h"
 #include "widgets/VideoCards.h"
 
 #include <QApplication>
+#include <QComboBox>
+#include <QDir>
+#include <QElapsedTimer>
+#include <QImageReader>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QSignalSpy>
+#include <QStandardPaths>
 #include <QTabWidget>
 #include <QTemporaryDir>
-#include <QSignalSpy>
 #include <QTest>
+#include <QThread>
 #include <QTimer>
 #include <QToolButton>
+
 #include <clocale>
 using namespace Qt::StringLiterals;
 
@@ -182,9 +186,14 @@ private Q_SLOTS:
         // the newest of some channels
         QList<Video> found;
         int next = -2;
-        const QSet<QString> mine{u"UCX6OQ3DkcsbYNE6H8uQQuVA"_s, u"UC-lHJZR3Gqxm24_Vd_AJ5Yw"_s};
+        const QSet<QString> mine {u"UCX6OQ3DkcsbYNE6H8uQQuVA"_s, u"UC-lHJZR3Gqxm24_Vd_AJ5Yw"_s};
         QString said;
-        ShortsPool::self().subscriptions(0, this, [&](const QList<Video> &l) { found += l; }, [&](int n, const QString &e) { next = n; said = e; });
+        ShortsPool::self().subscriptions(
+            0, this, [&](const QList<Video> &l) { found += l; },
+            [&](int n, const QString &e) {
+                next = n;
+                said = e;
+            });
         QTRY_VERIFY(next != -2);
         QVERIFY(found.isEmpty() && said.contains(u"Sign in"_s)); // signed out: nothing instead of something else
         next = -2;
@@ -291,7 +300,8 @@ private Q_SLOTS:
         QTRY_VERIFY_WITH_TIMEOUT(!a.fetching(v.id), 90000);
         const auto *c = a.find(v.id);
         QVERIFY(c);
-        qInfo("%d comments and %d replies of '%s' in %.1f s", int(c->list.size()), c->total() - int(c->list.size()), qPrintable(c->video.title), t.elapsed() / 1000.0);
+        qInfo("%d comments and %d replies of '%s' in %.1f s", int(c->list.size()), c->total() - int(c->list.size()), qPrintable(c->video.title),
+              t.elapsed() / 1000.0);
         QCOMPARE(c->list.size(), 50);
         QVERIFY(c->total() > 50 && c->video.title.contains(u"Never Gonna"_s));
         for (const Comment &x : c->list)
@@ -364,12 +374,14 @@ private Q_SLOTS:
     void homeRows() // signed out
     {
         w->page()->goSection(u"Home"_s);
-        QTRY_VERIFY_WITH_TIMEOUT([this] {
-            int shorts = 0;
-            for (auto *s : w->page()->currentWidget()->findChildren<Shelf *>())
-                shorts += s->isVisible() && s->view()->layout() == VideoView::Portrait && s->count() > 3;
-            return shorts == 1;
-        }(), 30000);
+        QTRY_VERIFY_WITH_TIMEOUT(
+            [this] {
+                int shorts = 0;
+                for (auto *s : w->page()->currentWidget()->findChildren<Shelf *>())
+                    shorts += s->isVisible() && s->view()->layout() == VideoView::Portrait && s->count() > 3;
+                return shorts == 1;
+            }(),
+            30000);
         QTest::qWait(3000);
         shot(u"home-rows"_s);
     }
@@ -380,13 +392,19 @@ private Q_SLOTS:
             auto *s = w->watch()->surface();
             QTRY_VERIFY_WITH_TIMEOUT(!s->loading() && s->position() > 0.5, 40000);
             QTest::qWait(1500);
-            qInfo("%s: %s, decoder: %s, dropped %s + %s", id, qPrintable(s->videoFacts()), qPrintable(s->gpuDecoder()), qPrintable(s->property("decoder-frame-drop-count")), qPrintable(s->property("frame-drop-count")));
+            qInfo("%s: %s, decoder: %s, dropped %s + %s", id, qPrintable(s->videoFacts()), qPrintable(s->gpuDecoder()),
+                  qPrintable(s->property("decoder-frame-drop-count")), qPrintable(s->property("frame-drop-count")));
             QVERIFY(!s->gpuDecoder().isEmpty());
         }
     }
     void home()
     {
-        auto find = [this] { for (auto *b : w->page()->currentWidget()->findChildren<QPushButton *>()) if (b->isVisible()) return b; return (QPushButton *)nullptr; };
+        auto find = [this] {
+            for (auto *b : w->page()->currentWidget()->findChildren<QPushButton *>())
+                if (b->isVisible())
+                    return b;
+            return (QPushButton *)nullptr;
+        };
         QTRY_VERIFY_WITH_TIMEOUT(find() || cards() > 0, 15000); // sign-in prompt, or videos
         shot(u"home"_s);
     }
@@ -436,12 +454,14 @@ private Q_SLOTS:
         auto *page = w->page()->currentWidget();
         const int full = h->height();
         QScrollBar *bar = nullptr;
-        QTRY_VERIFY_WITH_TIMEOUT([&] { // its rows come one by one
-            for (auto *a : page->findChildren<QScrollArea *>())
-                if (a->isVisible() && a->verticalScrollBar()->maximum() > 800)
-                    bar = a->verticalScrollBar();
-            return bar != nullptr;
-        }(), 15000);
+        QTRY_VERIFY_WITH_TIMEOUT(
+            [&] { // its rows come one by one
+                for (auto *a : page->findChildren<QScrollArea *>())
+                    if (a->isVisible() && a->verticalScrollBar()->maximum() > 800)
+                        bar = a->verticalScrollBar();
+                return bar != nullptr;
+            }(),
+            15000);
         bar->setValue(500);
         QTRY_VERIFY(h->compact() && h->height() < full / 2);
         shot(u"channel-folded"_s);
@@ -452,12 +472,14 @@ private Q_SLOTS:
             chips->pick(QString::fromLatin1(tab));
             Q_EMIT chips->picked(QString::fromLatin1(tab));
             VideoView *view = nullptr;
-            QTRY_VERIFY2_WITH_TIMEOUT([&] {
-                for (auto *v : page->findChildren<VideoView *>())
-                    if (v->isVisible() && v->model() && v->model()->rowCount() > 5)
-                        view = v;
-                return view && view->model()->rowCount() > 5;
-            }(), tab, 20000);
+            QTRY_VERIFY2_WITH_TIMEOUT(
+                [&] {
+                    for (auto *v : page->findChildren<VideoView *>())
+                        if (v->isVisible() && v->model() && v->model()->rowCount() > 5)
+                            view = v;
+                    return view && view->model()->rowCount() > 5;
+                }(),
+                tab, 20000);
             const Video v = view->model()->index(0, 0).data(VideoModel::VideoRole).value<Video>();
             QCOMPARE(v.kind, qstrcmp(tab, "Playlists") == 0 ? Video::List : Video::Video_);
             QCOMPARE(v.shorts, qstrcmp(tab, "Shorts") == 0);
@@ -478,9 +500,13 @@ private Q_SLOTS:
         bool reading = true;
         int known = 0;
         QTRY_VERIFY((all = page->findChild<ChannelVideos *>()) && all->isVisible());
-        connect(all, &ChannelVideos::counted, this, [&](int, int k, bool r) { known = k; reading = r; });
+        connect(all, &ChannelVideos::counted, this, [&](int, int k, bool r) {
+            known = k;
+            reading = r;
+        });
         QTRY_VERIFY_WITH_TIMEOUT(!reading, 60000);
-        qInfo("%d videos read in %.1f s; the oldest: %s (%s)", known, took.elapsed() / 1000.0, qPrintable(all->videos()[0].title), qPrintable(all->videos()[0].age));
+        qInfo("%d videos read in %.1f s; the oldest: %s (%s)", known, took.elapsed() / 1000.0, qPrintable(all->videos()[0].title),
+              qPrintable(all->videos()[0].age));
         QVERIFY(known > 1000 && all->videos()[0].age.contains(u"1"_s) && all->videos()[0].age.contains(u"year"_s));
         shot(u"channel-oldest"_s);
         sort->setCurrentIndex(3);
@@ -495,12 +521,14 @@ private Q_SLOTS:
         search->setFocus();
         QTest::keyClicks(search, u"donut"_s);
         ChannelVideos *found = nullptr;
-        QTRY_VERIFY_WITH_TIMEOUT([&] {
-            for (auto *c : page->findChildren<ChannelVideos *>())
-                if (c->isVisible() && c != all && !c->videos().isEmpty())
-                    found = c;
-            return found != nullptr;
-        }(), 20000);
+        QTRY_VERIFY_WITH_TIMEOUT(
+            [&] {
+                for (auto *c : page->findChildren<ChannelVideos *>())
+                    if (c->isVisible() && c != all && !c->videos().isEmpty())
+                        found = c;
+                return found != nullptr;
+            }(),
+            20000);
         qInfo("%d found for donut: %s", int(found->videos().size()), qPrintable(found->videos()[0].title));
         shot(u"channel-search"_s);
         search->clear();
@@ -508,11 +536,13 @@ private Q_SLOTS:
         chips->pick(u"About"_s);
         Q_EMIT chips->picked(u"About"_s);
         bool joined = false;
-        QTRY_VERIFY_WITH_TIMEOUT([&] {
-            for (auto *l : page->findChildren<QLabel *>())
-                joined |= l->isVisible() && l->text().contains(u"Joined"_s);
-            return joined;
-        }(), 15000);
+        QTRY_VERIFY_WITH_TIMEOUT(
+            [&] {
+                for (auto *l : page->findChildren<QLabel *>())
+                    joined |= l->isVisible() && l->text().contains(u"Joined"_s);
+                return joined;
+            }(),
+            15000);
         shot(u"channel-about"_s);
     }
     void watch()
@@ -578,7 +608,8 @@ private Q_SLOTS:
         QTRY_VERIFY_WITH_TIMEOUT(QImageReader(dir.filePath(files().value(0))).size().height() > playing.height(), 120000);
         QCOMPARE(files().size(), 1);
         qInfo("screenshot: %dx%d after %lld ms, then %dx%d after %lld ms (%s)", playing.width(), playing.height(), first,
-              QImageReader(dir.filePath(files().first())).size().width(), QImageReader(dir.filePath(files().first())).size().height(), t.elapsed(), qPrintable(files().first()));
+              QImageReader(dir.filePath(files().first())).size().width(), QImageReader(dir.filePath(files().first())).size().height(), t.elapsed(),
+              qPrintable(files().first()));
         s->setPaused(false);
     }
     void resolverOnceAndFast()
@@ -648,12 +679,14 @@ private Q_SLOTS:
         f->close(false);
         v.id = u"aqz-KE-bpKQ"_s; // no captions
         f = VideoFolder::open(page, v, VideoFolder::Transcript);
-        QTRY_VERIFY_WITH_TIMEOUT([&] {
-            for (auto *l : f->transcript()->findChildren<QLabel *>())
-                if (l->isVisible() && l->text().contains(u"no transcript"_s))
-                    return true;
-            return f->transcript()->list()->count() > 0;
-        }(), 40000);
+        QTRY_VERIFY_WITH_TIMEOUT(
+            [&] {
+                for (auto *l : f->transcript()->findChildren<QLabel *>())
+                    if (l->isVisible() && l->text().contains(u"no transcript"_s))
+                        return true;
+                return f->transcript()->list()->count() > 0;
+            }(),
+            40000);
         qInfo("second: %d lines", f->transcript()->list()->count());
         f->close(false);
     }
@@ -756,7 +789,7 @@ private Q_SLOTS:
     void liveChat()
     {
         QList<FeedGroup> got;
-        Engine::self().groups(u"section"_s, {{u"name"_s, u"live"_s}}, this, [&](const QList<FeedGroup> &g) { got += g; }, [](const QString &) {});
+        Engine::self().groups(u"section"_s, {{u"name"_s, u"live"_s}}, this, [&](const QList<FeedGroup> &g) { got += g; }, [](const QString &) { });
         Video live;
         auto find = [&] {
             for (const auto &g : got)

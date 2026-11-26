@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+
 #include "watch/PipWindow.h"
 
 #include "watch/PlayerOverlay.h"
@@ -71,7 +74,10 @@ function pin(w) {
     return true;
 }
 if (!workspace.windowList().some(pin)) workspace.windowAdded.connect(pin);
-)").arg(QCoreApplication::applicationPid()).arg(windowTitle(), m_quiet ? u"true"_s : u"false"_s).toUtf8());
+)")
+                    .arg(QCoreApplication::applicationPid())
+                    .arg(windowTitle(), m_quiet ? u"true"_s : u"false"_s)
+                    .toUtf8());
     file->flush();
     const QString name = u"glasstube-pip-%1"_s.arg(QCoreApplication::applicationPid());
     auto bus = QDBusConnection::sessionBus();
@@ -114,16 +120,33 @@ void PipWindow::keyPressEvent(QKeyEvent *e)
 {
     switch (e->key()) {
     case Qt::Key_Space:
-    case Qt::Key_K: m_overlay->togglePlay(); break;
+    case Qt::Key_K:
+        m_overlay->togglePlay();
+        break;
     case Qt::Key_Left:
-    case Qt::Key_J: m_overlay->skip(-10); break;
+    case Qt::Key_J:
+        m_overlay->skip(-10);
+        break;
     case Qt::Key_Right:
-    case Qt::Key_L: m_overlay->skip(10); break;
-    case Qt::Key_Up: m_overlay->changeVolume(5); break;
-    case Qt::Key_Down: m_overlay->changeVolume(-5); break;
-    case Qt::Key_M: m_overlay->toggleMute(); break;
-    case Qt::Key_P: Q_EMIT m_overlay->pipRequested(); break;
-    case Qt::Key_Escape: close(); break;
-    default: QWidget::keyPressEvent(e);
+    case Qt::Key_L:
+        m_overlay->skip(10);
+        break;
+    case Qt::Key_Up:
+        m_overlay->changeVolume(5);
+        break;
+    case Qt::Key_Down:
+        m_overlay->changeVolume(-5);
+        break;
+    case Qt::Key_M:
+        m_overlay->toggleMute();
+        break;
+    case Qt::Key_P:
+        Q_EMIT m_overlay->pipRequested();
+        break;
+    case Qt::Key_Escape:
+        close();
+        break;
+    default:
+        QWidget::keyPressEvent(e);
     }
 }
