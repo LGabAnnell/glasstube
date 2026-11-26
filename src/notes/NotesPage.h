@@ -22,6 +22,9 @@ public:
     QList<Note> shown() const;
 
 private:
+    void addFilters();
+    void addList();
+    void connectChanges();
     void tags();
     void fill();
     void pictures();

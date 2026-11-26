@@ -57,6 +57,16 @@ NotesPage::NotesPage()
     save->setMenu(m);
     addHeader(save);
 
+    addFilters();
+    addList();
+    connectChanges();
+    tags();
+    fill();
+}
+
+/// Colors and tags that narrow the list down.
+void NotesPage::addFilters()
+{
     auto *filters = new QWidget;
     auto *fr = new QVBoxLayout(filters);
     fr->setContentsMargins(6, 0, 6, 4);
@@ -76,7 +86,10 @@ NotesPage::NotesPage()
     m_tagFlow = new FlowLayout(m_tagBox, 2);
     fr->addWidget(m_tagBox);
     body()->addWidget(filters);
+}
 
+void NotesPage::addList()
+{
     m_stack = new QStackedWidget;
     m_area = new QScrollArea;
     seeThrough(m_area);
@@ -86,7 +99,11 @@ NotesPage::NotesPage()
     m_empty = new EmptyState(u"document-edit"_s, tr("No notes yet"), tr("While a video plays, press N or the pen button to write a note at that moment."));
     m_stack->addWidget(m_empty);
     body()->addWidget(m_stack, 1);
+}
 
+/// Searching waits for a pause in typing; the list follows every change to the notes.
+void NotesPage::connectChanges()
+{
     auto *wait = new QTimer(this);
     wait->setSingleShot(true);
     wait->setInterval(150);
@@ -104,8 +121,6 @@ NotesPage::NotesPage()
         },
         Qt::QueuedConnection);
     connect(&Thumbnails::self(), &Thumbnails::arrived, this, [this] { pictures(); });
-    tags();
-    fill();
 }
 
 void NotesPage::tags()

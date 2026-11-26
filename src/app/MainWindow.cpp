@@ -98,6 +98,17 @@ MainWindow::MainWindow(const QString &clip, bool glass)
     });
     buildActions();
 
+    connectTabs();
+    connectLibrary();
+    newTab();
+    m_stack->setFocus();
+    if (Engine::live())
+        QTimer::singleShot(300, this, [] { StreamResolver::self().warmUp(); });
+}
+
+/// The glass, the tab bar and links opened anywhere in the window.
+void MainWindow::connectTabs()
+{
     connect(m_glass, &Glass::changed, this, [this] {
         const auto all = findChildren<GlassPane *>();
         for (auto *p : all)
@@ -120,6 +131,11 @@ MainWindow::MainWindow(const QString &clip, bool glass)
         if (TabPage *t = m_pages.value(id); t && t->player())
             t->player()->surface()->setMuted(!t->player()->surface()->muted());
     });
+}
+
+/// Notices with Undo, cards flying to the queue, and the queue's count in the sidebar.
+void MainWindow::connectLibrary()
+{
     m_toast = new Toast(this);
     connect(&Library::self(), &Library::notice, m_toast, &Toast::show);
     connect(&Library::self(), &Library::queuedFrom, this, [this](const QPixmap &pm, const QRect &from) {
@@ -141,10 +157,6 @@ MainWindow::MainWindow(const QString &clip, bool glass)
     };
     connect(&Library::self(), &Library::queueChanged, this, queueCount);
     queueCount();
-    newTab();
-    m_stack->setFocus();
-    if (Engine::live())
-        QTimer::singleShot(300, this, [] { StreamResolver::self().warmUp(); });
 }
 
 TabBar *MainWindow::tabs() const

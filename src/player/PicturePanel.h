@@ -18,6 +18,8 @@ public:
     QSlider *slider(const QString &name) const; // "zoom", "x", "y", "contrast", …
 
 private:
+    void addHeader(class QVBoxLayout *col);
+    void addSliders(class QVBoxLayout *col);
     QSlider *row(const QString &name, const QString &text, int from, int to);
     void change();
     VideoSurface *m_video;

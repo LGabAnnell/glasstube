@@ -33,6 +33,19 @@ PicturePanel::PicturePanel(VideoSurface *video, QWidget *overlay)
     auto *col = new QVBoxLayout(this);
     col->setContentsMargins(14, 8, 10, 10);
     col->setSpacing(4);
+    addHeader(col);
+    addSliders(col);
+    auto *hint = new QLabel(tr("Ctrl + wheel zooms, dragging moves."));
+    QFont small = font();
+    small.setPointSizeF(small.pointSizeF() * 0.85);
+    hint->setFont(small);
+    col->addWidget(hint);
+    connect(m_video, &VideoSurface::lookChanged, this, &PicturePanel::sync);
+    hide();
+}
+
+void PicturePanel::addHeader(QVBoxLayout *col)
+{
     auto *head = new QHBoxLayout;
     auto *title = new QLabel(tr("Picture"));
     QFont f = font();
@@ -44,6 +57,13 @@ PicturePanel::PicturePanel(VideoSurface *video, QWidget *overlay)
     head->addWidget(reset);
     head->addWidget(shut);
     col->addLayout(head);
+    connect(reset, &QToolButton::clicked, this, [this] { m_video->setLook({}); });
+    connect(shut, &QToolButton::clicked, this, &QWidget::hide);
+}
+
+/// One slider per property; zoom also shows its size in percent.
+void PicturePanel::addSliders(QVBoxLayout *col)
+{
     auto *grid = new QGridLayout;
     grid->setHorizontalSpacing(8);
     grid->setVerticalSpacing(2);
@@ -78,15 +98,6 @@ PicturePanel::PicturePanel(VideoSurface *video, QWidget *overlay)
         m_values << v;
         connect(s, &QSlider::valueChanged, this, &PicturePanel::change);
     }
-    auto *hint = new QLabel(tr("Ctrl + wheel zooms, dragging moves."));
-    QFont small = font();
-    small.setPointSizeF(small.pointSizeF() * 0.85);
-    hint->setFont(small);
-    col->addWidget(hint);
-    connect(reset, &QToolButton::clicked, this, [this] { m_video->setLook({}); });
-    connect(shut, &QToolButton::clicked, this, &QWidget::hide);
-    connect(m_video, &VideoSurface::lookChanged, this, &PicturePanel::sync);
-    hide();
 }
 
 QSlider *PicturePanel::slider(const QString &name) const

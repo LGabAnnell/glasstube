@@ -35,6 +35,14 @@ NotesPanel::NotesPanel(QWidget *parent)
     auto *col = new QVBoxLayout(this);
     col->setContentsMargins(0, 6, 0, 0);
     col->setSpacing(4);
+    addHeader(col);
+    addEditor(col);
+    addList(col);
+}
+
+/// A new note, finding notes, and the menu.
+void NotesPanel::addHeader(QVBoxLayout *col)
+{
     auto *head = new QHBoxLayout;
     head->setSpacing(2);
     m_add = flatButton("list-add", tr("New note"), tr("Write a note at this moment (N)"));
@@ -73,7 +81,11 @@ NotesPanel::NotesPanel(QWidget *parent)
     more->setMenu(m);
     head->addWidget(more);
     col->addLayout(head);
+}
 
+/// Writing a new note; saving it pauses no more and keeps its color for the next.
+void NotesPanel::addEditor(QVBoxLayout *col)
+{
     m_editor = new NoteEditor;
     m_editor->hide();
     col->addWidget(m_editor);
@@ -91,7 +103,10 @@ NotesPanel::NotesPanel(QWidget *parent)
         Settings::Notes::lastColor.set(n.color); // the next one starts in the same color
         Q_EMIT writingChanged(false);
     });
+}
 
+void NotesPanel::addList(QVBoxLayout *col)
+{
     m_stack = new QStackedWidget;
     m_area = new QScrollArea;
     seeThrough(m_area);

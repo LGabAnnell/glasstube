@@ -60,6 +60,8 @@ protected:
     bool eventFilter(QObject *o, QEvent *e) override;
 
 private:
+    void connectTabs();
+    void connectLibrary();
     void buildToolBars();
     QAction *addBarAction(const char *icon, const QString &text, const QKeySequence &key, std::function<void()> f);
     void addBarSpacer();

@@ -36,6 +36,9 @@ Q_SIGNALS:
     void openSection(const QString &section);
 
 private:
+    void addHeader(class QVBoxLayout *col);
+    void addEditor(class QVBoxLayout *col);
+    void addList(class QVBoxLayout *col);
     void fill();
     void apply();
     Video m_video;
