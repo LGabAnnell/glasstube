@@ -1511,6 +1511,7 @@ private Q_SLOTS:
     void twoColumns()
     {
         w->resize(1580, 920);
+        QTRY_VERIFY(w->width() > 1300); // the compositor answers a resize in its own time (and fits it to the screen)
         w->openVideo(Sample::section(u"Home"_s)[0], false);
         QTest::qWait(300);
         auto *p = w->watch();
@@ -1656,6 +1657,8 @@ private Q_SLOTS:
     }
     void preview()
     {
+        if (CardPreview::wanted() && !CardPreview::enabled())
+            QSKIP("the network is metered (a phone's connection, say): previews stay off on it");
         w->page()->goSection(u"Home"_s);
         QTest::qWait(1200);
         VideoView *v = nullptr;
@@ -1911,8 +1914,8 @@ private Q_SLOTS:
         QTRY_VERIFY(shorts());
         auto *s = shorts();
         QTRY_VERIFY_WITH_TIMEOUT(s->current() && s->current()->ready(), 8000);
+        QTRY_VERIFY(s->sideBySide()); // the compositor answers a resize in its own time (and fits it to the screen)
         QTest::qWait(600);
-        QVERIFY(s->sideBySide());
         const QRect video = s->current()->geometry(), grid = s->grid()->parentWidget()->geometry();
         QVERIFY2(video.left() < 60, qPrintable(QString::number(video.left()))); // the Short at the left
         // comments beside it (open by default), the grid at the right, nothing over anything
@@ -1932,6 +1935,15 @@ private Q_SLOTS:
             return -1;
         };
         QCOMPARE(marked(), s->at());
+        { // marked by its outline and pill alone: no list row's bar down the side of its words
+            const QRect card = g->visualRect(model->index(s->at()));
+            const QImage img = g->viewport()->grab().toImage();
+            const qreal dpr = img.devicePixelRatio();
+            const int y = card.bottom() - 20; // beside the title and views, under the outlined picture
+            const QColor edge = img.pixelColor(QPoint(card.left() + 3, y) * dpr), inside = img.pixelColor(QPoint(card.left() + 6, y) * dpr);
+            QVERIFY2(qAbs(edge.lightness() - inside.lightness()) < 12 && qAbs(edge.hue() - inside.hue()) < 20,
+                     qPrintable(edge.name() + u" beside "_s + inside.name()));
+        }
         shot(u"shorts_side"_s);
         // a left click on a card further on: straight there, nothing leaves the grid, the mark moves
         const int from = s->at(), rows = model->rowCount();

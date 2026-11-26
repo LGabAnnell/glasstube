@@ -148,7 +148,7 @@ void VideoDelegate::paintMotion(const Card &c) const
     }
 }
 
-/// Under the pointer or chosen: a tint. The video playing now: a stronger tint and a bar at its side.
+/// Under the pointer or chosen: a tint. The video playing now: a stronger tint, and in a list a bar at its side.
 void VideoDelegate::paintBackground(const Card &c) const
 {
     const bool selected = c.o.state & QStyle::State_Selected;
@@ -167,6 +167,8 @@ void VideoDelegate::paintBackground(const Card &c) const
     tint.setAlphaF(0.20f);
     c.p->setBrush(tint);
     c.p->drawRoundedRect(r, 8, 8);
+    if (m_layout != VideoView::Compact) // a card in a grid has its own mark (see paintPlayingMark); a bar beside its words would be a stray line
+        return;
     c.p->setBrush(c.o.palette.color(QPalette::Highlight));
     c.p->drawRoundedRect(QRectF(c.o.rect.left() + 2, c.o.rect.top() + 14, 3, c.o.rect.height() - 28), 1.5, 1.5);
 }
