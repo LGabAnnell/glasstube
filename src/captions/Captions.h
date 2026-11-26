@@ -46,6 +46,8 @@ public:
 
 private:
     QList<int> showing(double time) const;
+    QRectF paintAsYouTube(QPainter *p, const QRectF &picture, double floor, double time);
+    QRectF paintOwnLook(QPainter *p, const QRectF &picture, double floor, double time);
     TimedText m_timed;
     CaptionOverrides m_overrides = CaptionOverrides::load();
     QPixmap m_cache;

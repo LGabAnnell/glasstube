@@ -76,9 +76,12 @@ public:
     QRectF paint(QPainter *p, const QRectF &picture, double floor, double t, const CaptionOverrides &o, const QPointF &moved = {}) const;
 
 private:
-    struct Line;
     QRectF paintWindow(QPainter *p, const QRectF &pic, double floor, double t, const QList<const Para *> &paras, const CaptionOverrides &o,
                        const QPointF &moved) const;
+    friend class Srv3Reader;
+    std::pair<Style, Place> windowLook(const Para &head) const;
+    bool pensHaveLooks(const QSet<int> &usedPens) const;
+    void judgeLooks(const QSet<int> &usedPens);
     Pen pen(int i) const { return m_pens.value(i); }
     QHash<int, Pen> m_pens;
     QHash<int, Style> m_styles;

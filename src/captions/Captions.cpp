@@ -120,88 +120,175 @@ QString Captions::textAt(double t) const
     return l.join('\n'_L1);
 }
 
-QRectF Captions::paint(QPainter *p, const QRectF &pic, double floor, double time)
+namespace
 {
-    if (asYouTube()) {
-        // Thousands of colored letters can be on the picture: drawn once, then kept until they change.
-        const qreal dpr = p->device()->devicePixelRatioF();
-        const QPointF moved = m_style.place - CaptionStyle().place;
-        const QString key = u"%1 %2 %3 %4 %5 %6 %7 %8"_s.arg(m_timed.key(time))
-                                .arg(pic.width())
-                                .arg(pic.height())
-                                .arg(dpr)
-                                .arg(int(floor - pic.top()))
-                                .arg(moved.x())
-                                .arg(moved.y())
-                                .arg(m_revision);
-        if (key != m_cacheKey) {
-            m_cacheKey = key;
-            m_cacheBox = {};
-            if (m_timed.showing(time).isEmpty()) {
-                m_cache = {};
-            } else {
-                if (m_cache.size() != (pic.size() * dpr).toSize()) {
-                    m_cache = QPixmap((pic.size() * dpr).toSize());
-                    m_cache.setDevicePixelRatio(dpr);
-                }
-                m_cache.fill(Qt::transparent);
-                QPainter q(&m_cache);
-                m_cacheBox = m_timed.paint(&q, QRectF(QPointF(), pic.size()), floor - pic.top(), time, m_overrides, moved);
-            }
-        }
-        if (!m_cache.isNull())
-            p->drawPixmap(pic.topLeft(), m_cache);
-        return m_cacheBox.isEmpty() ? QRectF() : m_cacheBox.translated(pic.topLeft());
-    }
-    const auto list = showing(time);
-    if (list.isEmpty() || pic.height() < 80)
-        return {};
-    QFont f = QGuiApplication::font();
-    f.setPixelSize(qMax(11, int(std::pow(pic.height() / 720.0, 0.72) * 34 * m_style.scale)));
-    f.setWeight(m_style.bold ? QFont::DemiBold : QFont::Medium);
-    f.setHintingPreference(QFont::PreferNoHinting);
-    const QFontMetricsF fm(f);
-    const double maxW = pic.width() * 0.86, padX = fm.height() * 0.42, padY = fm.height() * 0.14, gap = fm.height() * 0.12;
+/// One line on screen, and where its text sits in its cue.
+struct CaptionLine
+{
+    QString text;
+    double w;
+    int cue;
+    qsizetype from;
+};
 
-    struct Line
-    {
-        QString text;
-        double w;
-        int cue;
-        qsizetype from; // where in the cue's text
-    };
-    QList<Line> lines;
-    for (int i : list) {
-        const auto parts = m_cues[i].text.split('\n'_L1);
+QFont captionFont(const QRectF &pic, const CaptionStyle &style)
+{
+    QFont f = QGuiApplication::font();
+    f.setPixelSize(qMax(11, int(std::pow(pic.height() / 720.0, 0.72) * 34 * style.scale)));
+    f.setWeight(style.bold ? QFont::DemiBold : QFont::Medium);
+    f.setHintingPreference(QFont::PreferNoHinting);
+    return f;
+}
+
+/// The cues showing, wrapped to `width`; at most the last four lines.
+QList<CaptionLine> wrapCues(const QList<Cue> &cues, const QList<int> &showing, const QFont &f, double width)
+{
+    const QFontMetricsF fm(f);
+    QList<CaptionLine> lines;
+    for (int i : showing) {
+        const auto parts = cues[i].text.split('\n'_L1);
         qsizetype from = 0;
         for (const QString &part : parts) {
-            QTextLayout tl(part, f);
+            QTextLayout layout(part, f);
             QTextOption o;
             o.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
-            tl.setTextOption(o);
-            tl.beginLayout();
-            for (QTextLine l = tl.createLine(); l.isValid(); l = tl.createLine()) {
-                l.setLineWidth(maxW);
-                const QString t = part.mid(l.textStart(), l.textLength()).trimmed();
-                const qsizetype lead = part.mid(l.textStart(), l.textLength()).indexOf(t);
-                lines << Line {t, fm.horizontalAdvance(t), i, from + l.textStart() + lead};
+            layout.setTextOption(o);
+            layout.beginLayout();
+            for (QTextLine l = layout.createLine(); l.isValid(); l = layout.createLine()) {
+                l.setLineWidth(width);
+                const QString text = part.mid(l.textStart(), l.textLength()).trimmed();
+                const qsizetype lead = part.mid(l.textStart(), l.textLength()).indexOf(text);
+                lines << CaptionLine {text, fm.horizontalAdvance(text), i, from + l.textStart() + lead};
             }
-            tl.endLayout();
+            layout.endLayout();
             from += part.size() + 1;
         }
     }
     while (lines.size() > 4)
         lines.removeFirst();
+    return lines;
+}
 
+void paintGround(QPainter *p, const QRectF &box, double lineHeight, CaptionStyle::Back back)
+{
+    if (back == CaptionStyle::Glass) {
+        QLinearGradient g(box.topLeft(), box.bottomLeft());
+        g.setColorAt(0, QColor(38, 40, 46, 190));
+        g.setColorAt(1, QColor(12, 13, 16, 205));
+        p->setBrush(g);
+        p->setPen(QPen(QColor(255, 255, 255, 38), 1));
+        p->drawRoundedRect(box, lineHeight * 0.32, lineHeight * 0.32);
+    } else if (back == CaptionStyle::Box) {
+        p->setPen(Qt::NoPen);
+        p->setBrush(QColor(0, 0, 0, 225));
+        p->drawRect(box);
+    }
+}
+
+/// How far into the line its words have been said by `time`, in pixels, easing into each word.
+double spokenWidth(const Cue &c, const CaptionLine &l, const QFontMetricsF &fm, double time)
+{
+    qsizetype at = 0;
+    double lit = 0;
+    for (qsizetype k = 0; k < c.words.size(); ++k) {
+        const QString &word = c.words[k].second;
+        const qsizetype pos = c.text.indexOf(word, at);
+        if (pos < 0)
+            continue;
+        at = pos + word.size();
+        if (pos < l.from || pos >= l.from + l.text.size())
+            continue; // on another line
+        const double start = c.words[k].first, next = k + 1 < c.words.size() ? c.words[k + 1].first : qMin(c.end, start + 0.5);
+        const double a = fm.horizontalAdvance(l.text.left(pos - l.from));
+        const double b = fm.horizontalAdvance(l.text.left(qMin(l.text.size(), pos - l.from + word.size())));
+        if (time >= start)
+            lit = a + (b - a) * qBound(0.0, (time - start) / qMax(0.06, qMin(0.28, next - start)), 1.0);
+    }
+    return lit;
+}
+
+/// What has been said, in full color, with a soft edge on the word being said.
+void paintSpoken(QPainter *p, const QPainterPath &text, double left, double lit, const QColor &color, const QFontMetricsF &fm)
+{
+    if (lit <= 0)
+        return;
+    const double edge = fm.height() * 0.35;
+    QLinearGradient g(left + lit - edge * 0.2, 0, left + lit + edge, 0);
+    g.setColorAt(0, color);
+    QColor out = color;
+    out.setAlpha(0);
+    g.setColorAt(1, out);
+    p->fillPath(text, g);
+}
+
+void paintLetters(QPainter *p, const QPainterPath &text, const CaptionStyle &style, const QFontMetricsF &fm, bool dimmed)
+{
+    if (style.back == CaptionStyle::Outline)
+        p->strokePath(text, QPen(QColor(0, 0, 0, 215), qMax(2.5, fm.height() * 0.15), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    else // a hint of depth
+        p->fillPath(text.translated(0, qMax(1.0, fm.height() * 0.03)), QColor(0, 0, 0, 120));
+    QColor dim = style.color;
+    dim.setAlphaF(0.55f);
+    p->fillPath(text, dimmed ? dim : style.color);
+}
+}
+
+QRectF Captions::paint(QPainter *p, const QRectF &pic, double floor, double time)
+{
+    return asYouTube() ? paintAsYouTube(p, pic, floor, time) : paintOwnLook(p, pic, floor, time);
+}
+
+/// Thousands of colored letters can be on the picture: drawn once, then kept until they change.
+QRectF Captions::paintAsYouTube(QPainter *p, const QRectF &pic, double floor, double time)
+{
+    const qreal dpr = p->device()->devicePixelRatioF();
+    const QPointF moved = m_style.place - CaptionStyle().place;
+    const QString key = u"%1 %2 %3 %4 %5 %6 %7 %8"_s.arg(m_timed.key(time))
+                            .arg(pic.width())
+                            .arg(pic.height())
+                            .arg(dpr)
+                            .arg(int(floor - pic.top()))
+                            .arg(moved.x())
+                            .arg(moved.y())
+                            .arg(m_revision);
+    if (key != m_cacheKey) {
+        m_cacheKey = key;
+        m_cacheBox = {};
+        if (m_timed.showing(time).isEmpty()) {
+            m_cache = {};
+        } else {
+            if (m_cache.size() != (pic.size() * dpr).toSize()) { // the same picture is reused while the size stays
+                m_cache = QPixmap((pic.size() * dpr).toSize());
+                m_cache.setDevicePixelRatio(dpr);
+            }
+            m_cache.fill(Qt::transparent);
+            QPainter q(&m_cache);
+            m_cacheBox = m_timed.paint(&q, QRectF(QPointF(), pic.size()), floor - pic.top(), time, m_overrides, moved);
+        }
+    }
+    if (!m_cache.isNull())
+        p->drawPixmap(pic.topLeft(), m_cache);
+    return m_cacheBox.isEmpty() ? QRectF() : m_cacheBox.translated(pic.topLeft());
+}
+
+/// Our own look: lines centered on rounded grounds, new ones sliding up, words lit as they are said.
+QRectF Captions::paintOwnLook(QPainter *p, const QRectF &pic, double floor, double time)
+{
+    const auto list = showing(time);
+    if (list.isEmpty() || pic.height() < 80)
+        return {};
+    const QFont f = captionFont(pic, m_style);
+    const QFontMetricsF fm(f);
+    const double padX = fm.height() * 0.42, padY = fm.height() * 0.14, gap = fm.height() * 0.12;
+    const QList<CaptionLine> lines = wrapCues(m_cues, list, f, pic.width() * 0.86);
     const double lh = fm.height() + 2 * padY, total = lines.size() * lh + (lines.size() - 1) * gap;
     const double bottom = qMin(floor, pic.top() + m_style.place.y() * pic.height());
-    double y = qMax(pic.top() + 4, bottom - total);
     const double cx = pic.left() + m_style.place.x() * pic.width();
+    double y = qMax(pic.top() + 4, bottom - total);
     QRectF all;
-
     p->save();
     p->setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing);
-    for (const Line &l : lines) {
+    for (const CaptionLine &l : lines) {
         const Cue &c = m_cues[l.cue];
         // New lines slide up and fade in; the line before steps back.
         const double in = qBound(0.0, (time - c.start) / 0.18, 1.0), ease = 1 - std::pow(1 - in, 3);
@@ -211,57 +298,14 @@ QRectF Captions::paint(QPainter *p, const QRectF &pic, double floor, double time
         const double x = qBound(pic.left() + 4, cx - w / 2, qMax(pic.left() + 4, pic.right() - w - 4));
         const QRectF box(x, y + (1 - ease) * lh * 0.35, w, lh);
         all |= box;
-        if (m_style.back == CaptionStyle::Glass) {
-            QLinearGradient g(box.topLeft(), box.bottomLeft());
-            g.setColorAt(0, QColor(38, 40, 46, 190));
-            g.setColorAt(1, QColor(12, 13, 16, 205));
-            p->setBrush(g);
-            p->setPen(QPen(QColor(255, 255, 255, 38), 1));
-            p->drawRoundedRect(box, lh * 0.32, lh * 0.32);
-        } else if (m_style.back == CaptionStyle::Box) {
-            p->setPen(Qt::NoPen);
-            p->setBrush(QColor(0, 0, 0, 225));
-            p->drawRect(box);
-        }
+        paintGround(p, box, lh, m_style.back);
         const QPointF base(box.left() + padX, box.top() + padY + fm.ascent());
         QPainterPath text;
         text.addText(base, f, l.text);
-        if (m_style.back == CaptionStyle::Outline) {
-            p->strokePath(text, QPen(QColor(0, 0, 0, 215), qMax(2.5, fm.height() * 0.15), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-        } else { // a hint of depth
-            p->fillPath(text.translated(0, qMax(1.0, fm.height() * 0.03)), QColor(0, 0, 0, 120));
-        }
-        const bool light = m_style.words && c.words.size() > 1 && !older && !l.text.isRightToLeft();
-        QColor dim = m_style.color;
-        dim.setAlphaF(0.55f);
-        p->fillPath(text, light ? dim : m_style.color);
-        if (light) { // what has been said, with a soft edge on the current word
-            qsizetype at = 0;
-            double lit = 0;
-            for (qsizetype k = 0; k < c.words.size(); ++k) {
-                const QString &word = c.words[k].second;
-                const qsizetype pos = c.text.indexOf(word, at);
-                if (pos < 0)
-                    continue;
-                at = pos + word.size();
-                if (pos < l.from || pos >= l.from + l.text.size())
-                    continue;
-                const double start = c.words[k].first, next = k + 1 < c.words.size() ? c.words[k + 1].first : qMin(c.end, start + 0.5);
-                const double a = fm.horizontalAdvance(l.text.left(pos - l.from)),
-                             b = fm.horizontalAdvance(l.text.left(qMin(l.text.size(), pos - l.from + word.size())));
-                if (time >= start)
-                    lit = a + (b - a) * qBound(0.0, (time - start) / qMax(0.06, qMin(0.28, next - start)), 1.0);
-            }
-            if (lit > 0) {
-                const double edge = fm.height() * 0.35;
-                QLinearGradient g(base.x() + lit - edge * 0.2, 0, base.x() + lit + edge, 0);
-                g.setColorAt(0, m_style.color);
-                QColor out = m_style.color;
-                out.setAlpha(0);
-                g.setColorAt(1, out);
-                p->fillPath(text, g);
-            }
-        }
+        const bool wordByWord = m_style.words && c.words.size() > 1 && !older && !l.text.isRightToLeft();
+        paintLetters(p, text, m_style, fm, wordByWord);
+        if (wordByWord)
+            paintSpoken(p, text, base.x(), spokenWidth(c, l, fm, time), m_style.color, fm);
         y += lh + gap;
     }
     p->restore();
