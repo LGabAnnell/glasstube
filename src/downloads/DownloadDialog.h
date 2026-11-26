@@ -24,6 +24,11 @@ public:
     void setInfo(const VideoInfo &info, const QString &error);
 
 private:
+    QWidget *buildVideoOptions();
+    QWidget *buildAudioOptions();
+    class QLayout *buildCommonOptions();
+    QLayout *buildFolderRow();
+    void restoreChoices();
     void refresh();
     VideoInfo m_info;
     QTabBar *m_kind;

@@ -105,6 +105,23 @@ CommentsPanel::CommentsPanel(QWidget *parent)
 {
     auto *col = new QVBoxLayout(this);
     col->setContentsMargins(6, 8, 0, 0);
+    col->addLayout(buildHeader());
+    addSearch(col);
+    m_composer = new Composer(tr("Add a comment…"), tr("Comment"), true);
+    m_composer->setClock([this] { return m_position; });
+    col->addWidget(m_composer);
+    m_area = new QScrollArea;
+    seeThrough(m_area);
+    m_area->setWidgetResizable(true);
+    m_area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    col->addWidget(m_area, 1);
+    connect(m_sort, &QComboBox::currentIndexChanged, this, [this](int i) { setSort(Sort(i)); });
+    connect(m_composer, &Composer::posted, this, &CommentsPanel::post);
+}
+
+/// How many, timed comments only, saving, searching and sorting.
+QLayout *CommentsPanel::buildHeader()
+{
     auto *head = new QHBoxLayout;
     m_count = new QLabel;
     QFont f = m_count->font();
@@ -135,7 +152,12 @@ CommentsPanel::CommentsPanel(QWidget *parent)
     m_sort->setToolTip(tr("Sort comments"));
     m_sort->setSizeAdjustPolicy(QComboBox::AdjustToContents);
     head->addWidget(m_sort);
-    col->addLayout(head);
+    return head;
+}
+
+/// The search field opens from the header; searching reaches further than what is loaded.
+void CommentsPanel::addSearch(QVBoxLayout *col)
+{
     m_search = new QLineEdit;
     m_search->setPlaceholderText(tr("Search these comments, or @name"));
     m_search->setClearButtonEnabled(true);
@@ -160,45 +182,39 @@ CommentsPanel::CommentsPanel(QWidget *parent)
         filter();
         goOn();
     });
-    m_composer = new Composer(tr("Add a comment…"), tr("Comment"), true);
-    m_composer->setClock([this] { return m_position; });
-    col->addWidget(m_composer);
-    m_area = new QScrollArea;
-    seeThrough(m_area);
-    m_area->setWidgetResizable(true);
-    m_area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    col->addWidget(m_area, 1);
-    connect(m_sort, &QComboBox::currentIndexChanged, this, [this](int i) { setSort(Sort(i)); });
-    connect(m_composer, &Composer::posted, this, [this](const QString &t) {
-        if (m_live) {
-            if (!Engine::self().signedIn()) {
-                m_composer->begin(t);
-                Q_EMIT Library::self().notice(tr("Sign in to comment"), {});
-                return;
-            }
-            m_composer->setEnabled(false);
-            CommentActions::create(this, m_video, {}, t, [this, t, id = m_video.id](const QString &comment, const QString &error) {
-                m_composer->setEnabled(true);
-                if (id != m_video.id)
-                    return;
-                if (!error.isEmpty()) { // keep what was written
-                    m_composer->begin(t);
-                    Q_EMIT Library::self().notice(tr("Comment not posted: %1").arg(error), {});
-                    return;
-                }
-                m_composer->done();
-                Comment c = ownComment(t);
-                c.id = comment;
-                c.mine = !comment.isEmpty();
-                m_list.push_front(c);
-                addItem(&m_list.front(), 0);
-                m_area->verticalScrollBar()->setValue(0);
-                Q_EMIT Library::self().notice(tr("Comment posted"), {});
-            });
-            return;
-        }
+}
+
+/// Made-up videos keep comments here; real ones need the account.
+void CommentsPanel::post(const QString &t)
+{
+    if (!m_live) {
         Library::self().comments(m_video).prepend(ownComment(t));
         rebuild();
+        return;
+    }
+    if (!Engine::self().signedIn()) {
+        m_composer->begin(t);
+        Q_EMIT Library::self().notice(tr("Sign in to comment"), {});
+        return;
+    }
+    m_composer->setEnabled(false);
+    CommentActions::create(this, m_video, {}, t, [this, t, id = m_video.id](const QString &comment, const QString &error) {
+        m_composer->setEnabled(true);
+        if (id != m_video.id)
+            return;
+        if (!error.isEmpty()) { // keep what was written
+            m_composer->begin(t);
+            Q_EMIT Library::self().notice(tr("Comment not posted: %1").arg(error), {});
+            return;
+        }
+        m_composer->done();
+        Comment c = ownComment(t);
+        c.id = comment;
+        c.mine = !comment.isEmpty();
+        m_list.push_front(c);
+        addItem(&m_list.front(), 0);
+        m_area->verticalScrollBar()->setValue(0);
+        Q_EMIT Library::self().notice(tr("Comment posted"), {});
     });
 }
 

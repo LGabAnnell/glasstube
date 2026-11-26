@@ -66,47 +66,7 @@ using namespace Qt::StringLiterals;
 DownloadsPage::DownloadsPage()
     : Page(tr("Downloads"))
 {
-    auto *add = flatButton("list-add", tr("Add links…"), tr("Download from pasted links or a playlist"));
-    m_pause = flatButton("media-playback-pause", tr("Pause all"));
-    m_resume = flatButton("media-playback-start", tr("Resume all"));
-    auto *folder = flatButton("folder-download", tr("Folder"), tr("Open the download folder"));
-    auto *more = flatButton("overflow-menu", {}, tr("More"));
-    more->setPopupMode(QToolButton::InstantPopup);
-    for (auto *b : {add, m_pause, m_resume, folder, more})
-        addHeader(b);
-    auto *m = new QMenu(more);
-    QMenu *at = m->addMenu(tr("At the same time"));
-    QMenu *limit = m->addMenu(tr("Speed limit for each"));
-    connect(m, &QMenu::aboutToShow, this, [at, limit] {
-        at->clear();
-        for (int n : {1, 2, 3, 4, 6}) {
-            QAction *a = at->addAction(QString::number(n));
-            a->setCheckable(true);
-            a->setChecked(Download::atOnce() == n);
-            connect(a, &QAction::triggered, a, [n] {
-                Download::setAtOnce(n);
-                Library::self().resumeDownload(nullptr);
-            });
-        }
-        limit->clear();
-        const std::pair<QString, qint64> steps[]
-            = {{tr("None"), 0}, {u"256 KB/s"_s, 256 << 10}, {u"512 KB/s"_s, 512 << 10}, {u"1 MB/s"_s, 1 << 20}, {u"2 MB/s"_s, 2 << 20}, {u"5 MB/s"_s, 5 << 20}};
-        for (const auto &[t, v] : steps) {
-            QAction *a = limit->addAction(t);
-            a->setCheckable(true);
-            a->setChecked(Download::speedLimit() == v);
-            connect(a, &QAction::triggered, a, [v = v] { Download::setSpeedLimit(v); });
-        }
-    });
-    m->addSeparator();
-    connect(m->addAction(Glyphs::theme("edit-clear-all"), tr("Clear finished from the list")), &QAction::triggered, this, [] {
-        const auto list = Library::self().downloads();
-        for (Download *d : list)
-            if (d->state() == Download::Done)
-                Library::self().removeDownload(d);
-    });
-    more->setMenu(m);
-
+    addHeaderTools();
     auto *row = new QHBoxLayout;
     row->setContentsMargins(4, 0, 8, 0);
     m_chips = new ChipBar({tr("All"), tr("In progress"), tr("Finished"), tr("Failed")});
@@ -137,10 +97,6 @@ DownloadsPage::DownloadsPage()
     body()->addWidget(m_stack, 1);
 
     auto &lib = Library::self();
-    connect(add, &QToolButton::clicked, this, [this] { addLinks(); });
-    connect(m_pause, &QToolButton::clicked, &lib, &Library::pauseDownloads);
-    connect(m_resume, &QToolButton::clicked, &lib, &Library::resumeDownloads);
-    connect(folder, &QToolButton::clicked, this, [] { QDesktopServices::openUrl(QUrl::fromLocalFile(Settings::Downloads::downloadFolder())); });
     connect(&lib, &Library::downloadsChanged, this, [this] { fill(); }, Qt::QueuedConnection);
     connect(m_chips, &ChipBar::picked, this, [this] { fill(); });
     connect(m_search, &QLineEdit::textChanged, this, [this] { fill(); });
@@ -152,6 +108,65 @@ DownloadsPage::DownloadsPage()
     });
     tick->start(1000);
     fill();
+}
+
+/// Adding links, pausing and resuming all, the folder, and the menu.
+void DownloadsPage::addHeaderTools()
+{
+    auto &lib = Library::self();
+    auto *add = flatButton("list-add", tr("Add links…"), tr("Download from pasted links or a playlist"));
+    m_pause = flatButton("media-playback-pause", tr("Pause all"));
+    m_resume = flatButton("media-playback-start", tr("Resume all"));
+    auto *folder = flatButton("folder-download", tr("Folder"), tr("Open the download folder"));
+    auto *more = flatButton("overflow-menu", {}, tr("More"));
+    more->setPopupMode(QToolButton::InstantPopup);
+    for (auto *b : {add, m_pause, m_resume, folder, more})
+        addHeader(b);
+    connect(add, &QToolButton::clicked, this, [this] { addLinks(); });
+    connect(m_pause, &QToolButton::clicked, &lib, &Library::pauseDownloads);
+    connect(m_resume, &QToolButton::clicked, &lib, &Library::resumeDownloads);
+    connect(folder, &QToolButton::clicked, this, [] { QDesktopServices::openUrl(QUrl::fromLocalFile(Settings::Downloads::downloadFolder())); });
+    more->setMenu(buildMoreMenu(more));
+}
+
+QMenu *DownloadsPage::buildMoreMenu(QWidget *parent)
+{
+    auto *m = new QMenu(parent);
+    QMenu *at = m->addMenu(tr("At the same time"));
+    QMenu *limit = m->addMenu(tr("Speed limit for each"));
+    connect(m, &QMenu::aboutToShow, this, [at, limit] { fillLimitMenus(at, limit); });
+    m->addSeparator();
+    connect(m->addAction(Glyphs::theme("edit-clear-all"), tr("Clear finished from the list")), &QAction::triggered, this, [] {
+        const auto list = Library::self().downloads();
+        for (Download *d : list)
+            if (d->state() == Download::Done)
+                Library::self().removeDownload(d);
+    });
+    return m;
+}
+
+/// How many at once and how fast each: filled when the menu opens, so they show what is set now.
+void DownloadsPage::fillLimitMenus(QMenu *at, QMenu *limit)
+{
+    at->clear();
+    for (int n : {1, 2, 3, 4, 6}) {
+        QAction *a = at->addAction(QString::number(n));
+        a->setCheckable(true);
+        a->setChecked(Download::atOnce() == n);
+        connect(a, &QAction::triggered, a, [n] {
+            Download::setAtOnce(n);
+            Library::self().resumeDownload(nullptr);
+        });
+    }
+    limit->clear();
+    const std::pair<QString, qint64> steps[]
+        = {{tr("None"), 0}, {u"256 KB/s"_s, 256 << 10}, {u"512 KB/s"_s, 512 << 10}, {u"1 MB/s"_s, 1 << 20}, {u"2 MB/s"_s, 2 << 20}, {u"5 MB/s"_s, 5 << 20}};
+    for (const auto &[t, v] : steps) {
+        QAction *a = limit->addAction(t);
+        a->setCheckable(true);
+        a->setChecked(Download::speedLimit() == v);
+        connect(a, &QAction::triggered, a, [v = v] { Download::setSpeedLimit(v); });
+    }
 }
 
 bool DownloadsPage::busy(Download *d)

@@ -47,6 +47,31 @@ DownloadDialog::DownloadDialog(const VideoInfo &info, QWidget *parent)
     m_kind->addTab(Glyphs::theme("audio-x-generic"), tr("Audio only"));
     col->addWidget(m_kind);
 
+    col->addWidget(buildVideoOptions());
+    col->addWidget(buildAudioOptions());
+    col->addLayout(buildCommonOptions());
+    m_note = new QLabel;
+    m_note->setForegroundRole(QPalette::PlaceholderText);
+    m_note->setWordWrap(true);
+    col->addWidget(m_note);
+    col->addStretch();
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Cancel);
+    m_ok = buttons->addButton(tr("Download"), QDialogButtonBox::AcceptRole);
+    m_ok->setIcon(Glyphs::theme("folder-download"));
+    col->addWidget(buttons);
+    connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    restoreChoices();
+    for (auto *c : {m_quality, m_container, m_codec, m_audio})
+        connect(c, &QComboBox::currentIndexChanged, this, &DownloadDialog::refresh);
+    connect(m_kind, &QTabBar::currentChanged, this, &DownloadDialog::refresh);
+    connect(m_folder, &QLineEdit::textChanged, this, &DownloadDialog::refresh);
+    setInfo(info, {});
+}
+
+/// Quality, container, codec and subtitles: for a download with a picture.
+QWidget *DownloadDialog::buildVideoOptions()
+{
     m_videoBox = new QWidget;
     auto *vf = new QFormLayout(m_videoBox);
     vf->setContentsMargins(0, 0, 0, 0);
@@ -64,8 +89,11 @@ DownloadDialog::DownloadDialog(const VideoInfo &info, QWidget *parent)
     vf->addRow(tr("Subtitles:"), m_subs);
     m_embedSubs = new QCheckBox(tr("Put subtitles inside the file"));
     vf->addRow(QString(), m_embedSubs);
-    col->addWidget(m_videoBox);
+    return m_videoBox;
+}
 
+QWidget *DownloadDialog::buildAudioOptions()
+{
     m_audioBox = new QWidget;
     auto *af = new QFormLayout(m_audioBox);
     af->setContentsMargins(0, 0, 0, 0);
@@ -76,8 +104,12 @@ DownloadDialog::DownloadDialog(const VideoInfo &info, QWidget *parent)
     m_audio->addItem(tr("FLAC: converted, large, no quality gain"), u"flac"_s);
     m_audio->addItem(tr("WAV: converted, very large"), u"wav"_s);
     af->addRow(tr("Format:"), m_audio);
-    col->addWidget(m_audioBox);
+    return m_audioBox;
+}
 
+/// What goes into the file besides the video, and where it is saved.
+QLayout *DownloadDialog::buildCommonOptions()
+{
     auto *common = new QFormLayout;
     m_meta = new QCheckBox(tr("Add title, channel and chapters"));
     m_thumb = new QCheckBox(tr("Add the thumbnail as cover"));
@@ -88,6 +120,12 @@ DownloadDialog::DownloadDialog(const VideoInfo &info, QWidget *parent)
     common->addRow(m_thumb);
     common->addRow(m_thumbFile);
     common->addRow(m_sponsor);
+    common->addRow(tr("Save to:"), buildFolderRow());
+    return common;
+}
+
+QLayout *DownloadDialog::buildFolderRow()
+{
     auto *folder = new QHBoxLayout;
     m_folder = new QLineEdit;
     auto *browse = new QToolButton;
@@ -100,19 +138,12 @@ DownloadDialog::DownloadDialog(const VideoInfo &info, QWidget *parent)
     });
     folder->addWidget(m_folder);
     folder->addWidget(browse);
-    common->addRow(tr("Save to:"), folder);
-    col->addLayout(common);
-    m_note = new QLabel;
-    m_note->setForegroundRole(QPalette::PlaceholderText);
-    m_note->setWordWrap(true);
-    col->addWidget(m_note);
-    col->addStretch();
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Cancel);
-    m_ok = buttons->addButton(tr("Download"), QDialogButtonBox::AcceptRole);
-    m_ok->setIcon(Glyphs::theme("folder-download"));
-    col->addWidget(buttons);
-    connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
-    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    return folder;
+}
+
+/// The choices of the last download.
+void DownloadDialog::restoreChoices()
+{
     const auto pick = [](QComboBox *c, const QString &v) { c->setCurrentIndex(qMax(0, c->findData(v))); };
     m_kind->setCurrentIndex(Settings::Downloads::audioOnly.get());
     pick(m_container, Settings::Downloads::container.get());
@@ -122,13 +153,7 @@ DownloadDialog::DownloadDialog(const VideoInfo &info, QWidget *parent)
     m_thumb->setChecked(Settings::Downloads::thumbnailCover.get());
     m_thumbFile->setChecked(Settings::Downloads::thumbnailFile.get());
     m_sponsor->setChecked(Settings::Downloads::removeSponsors.get());
-    QString dir = QStandardPaths::writableLocation(QStandardPaths::MoviesLocation);
     m_folder->setText(Settings::Downloads::downloadFolder());
-    for (auto *c : {m_quality, m_container, m_codec, m_audio})
-        connect(c, &QComboBox::currentIndexChanged, this, &DownloadDialog::refresh);
-    connect(m_kind, &QTabBar::currentChanged, this, &DownloadDialog::refresh);
-    connect(m_folder, &QLineEdit::textChanged, this, &DownloadDialog::refresh);
-    setInfo(info, {});
 }
 
 void DownloadDialog::setInfo(const VideoInfo &info, const QString &error)

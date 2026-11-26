@@ -32,6 +32,10 @@ protected:
     void showEvent(QShowEvent *) override { load(); }
 
 private:
+    void connectControls();
+    void keep(bool on);
+    void copy();
+    void saveToFile();
     void load();
     void fill();
     void kept();

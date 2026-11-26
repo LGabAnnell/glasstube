@@ -33,6 +33,11 @@ public:
     ChannelHeader *header() const { return m_head; }
 
 private:
+    QWidget *createTools();
+    void createPages();
+    void connectSearch();
+    void subscribe(bool on);
+    void setNotified(bool on);
     FeedView *feed(VideoView::Layout layout, FeedView::Mode mode);
     void drop(const QString &tab);
     void fold(QScrollBar *bar, QWidget *of);

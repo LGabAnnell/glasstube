@@ -20,6 +20,9 @@ public:
     DownloadsPage();
 
 private:
+    void addHeaderTools();
+    class QMenu *buildMoreMenu(QWidget *parent);
+    static void fillLimitMenus(QMenu *at, QMenu *limit);
     static bool busy(Download *d);
     void fill();
     void totals();

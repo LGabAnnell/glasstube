@@ -98,93 +98,139 @@ QString TabPage::title() const
 
 void TabPage::apply(bool restart)
 {
-    const auto open = [this](const Video &v, bool newTab) {
-        if (newTab)
-            Q_EMIT openInNewTab(v);
-        else
-            goVideo(v);
-    };
-    if (onVideo()) {
-        if (!m_watch) {
-            m_watch = new WatchPage;
-            m_watch->setClip(m_clip);
-            addWidget(m_watch);
-            connect(m_watch, &WatchPage::openVideo, this, open);
-            connect(m_watch, &WatchPage::previousRequested, this, &TabPage::back);
-            connect(m_watch, &WatchPage::fullscreenRequested, this, &TabPage::fullscreenRequested);
-            connect(m_watch, &WatchPage::theaterRequested, this, &TabPage::theaterRequested);
-            connect(m_watch, &WatchPage::playbackChanged, this, &TabPage::playbackChanged);
-            connect(m_watch, &WatchPage::openSection, this, &TabPage::goSection);
-            connect(m_watch, &WatchPage::infoChanged, this, [this] {
-                for (Place &p : m_history)
-                    if (p.section.isEmpty() && p.video.id == m_watch->video().id)
-                        p.video = m_watch->video();
-                Q_EMIT changed();
-            });
-            connect(m_watch, &WatchPage::pipReturned, this, [this] {
-                Q_EMIT activateRequested();
-                if (!onVideo())
-                    goVideo(m_watch->video());
-            });
-        }
-        if (m_watch->leftBehind()) // it comes back where it was
-            m_watch->setPip(false);
-        // Copy: play() can be re-entered through signals that replace the history.
-        const Video v = place().video;
-        setCurrentWidget(m_watch);
-        m_watch->play(v, restart);
-    } else {
-        // Leaving a playing video does not stop it, unless that is wanted.
-        QImage frame;
-        QRect from;
-        const bool shorts = place().section == "Shorts"_L1 || place().section.startsWith("Short:"_L1);
-        if (m_watch && shorts) { // they have sound of their own
-            if (m_watch->leftBehind())
-                m_watch->setPip(false);
-            if (!m_watch->pip())
-                m_watch->surface()->setPaused(true);
-        } else if (m_watch && !m_watch->outside()) {
-            const QString leave = Settings::Player::whenLeft.get();
-            const bool going = m_watch->surface()->playing() || (m_watch->surface()->loading() && !m_watch->surface()->paused());
-            if (going && leave == "pip"_L1) {
-                if (m_watch->isVisible())
-                    m_watch->setPip(true, true);
-            } else if (!going || leave != "sound"_L1) {
-                m_watch->surface()->setPaused(true);
-                if (m_watch->isVisible() && m_watch->surface()->position() > 0) // a paused one goes back into its card
-                    frame = m_watch->surface()->grabFramebuffer(), from = QRect(m_watch->surface()->mapToGlobal(QPoint()), m_watch->surface()->size());
-            }
-        }
-        const QString key = place().section;
-        if (restart)
-            if (Page *old = m_sections.take(key)) {
-                removeWidget(old);
-                old->deleteLater();
-            }
-        Page *&page = m_sections[key];
-        if (!page) {
-            page = Page::create(key);
-            addWidget(page);
-            connect(page, &Page::openVideo, this, open);
-            connect(page, &Page::openSection, this, &TabPage::goSection, Qt::QueuedConnection); // the page may be mid-signal
-        }
-        setCurrentWidget(page);
-        if (!frame.isNull())
-            for (auto *v : page->findChildren<VideoView *>()) {
-                if (!v->isVisible() || !v->model())
-                    continue;
-                for (int row = 0; row < v->model()->rowCount(); ++row) {
-                    const QModelIndex i = v->model()->index(row, 0);
-                    if (i.data(VideoModel::VideoRole).value<Video>().id != m_watch->video().id)
-                        continue;
-                    const QRect t = VideoDelegate::thumbRect(v->layout(), v->visualRect(i));
-                    if (v->viewport()->visibleRegion().intersects(t))
-                        Hero::back(window(), QPixmap::fromImage(frame), from, QRect(v->viewport()->mapToGlobal(t.topLeft()), t.size()));
-                    row = v->model()->rowCount();
-                }
-            }
-    }
+    if (onVideo())
+        showVideo(restart);
+    else
+        showSection(restart);
     Q_EMIT changed();
+}
+
+void TabPage::openFromPage(const Video &v, bool newTab)
+{
+    if (newTab)
+        Q_EMIT openInNewTab(v);
+    else
+        goVideo(v);
+}
+
+/// The tab's watch page, made the first time a video is opened in it.
+void TabPage::ensureWatchPage()
+{
+    if (m_watch)
+        return;
+    m_watch = new WatchPage;
+    m_watch->setClip(m_clip);
+    addWidget(m_watch);
+    connect(m_watch, &WatchPage::openVideo, this, &TabPage::openFromPage);
+    connect(m_watch, &WatchPage::previousRequested, this, &TabPage::back);
+    connect(m_watch, &WatchPage::fullscreenRequested, this, &TabPage::fullscreenRequested);
+    connect(m_watch, &WatchPage::theaterRequested, this, &TabPage::theaterRequested);
+    connect(m_watch, &WatchPage::playbackChanged, this, &TabPage::playbackChanged);
+    connect(m_watch, &WatchPage::openSection, this, &TabPage::goSection);
+    connect(m_watch, &WatchPage::infoChanged, this, [this] {
+        for (Place &p : m_history)
+            if (p.section.isEmpty() && p.video.id == m_watch->video().id)
+                p.video = m_watch->video();
+        Q_EMIT changed();
+    });
+    connect(m_watch, &WatchPage::pipReturned, this, [this] {
+        Q_EMIT activateRequested();
+        if (!onVideo())
+            goVideo(m_watch->video());
+    });
+}
+
+void TabPage::showVideo(bool restart)
+{
+    ensureWatchPage();
+    if (m_watch->leftBehind()) // it comes back where it was
+        m_watch->setPip(false);
+    // Copy: play() can be re-entered through signals that replace the history.
+    const Video v = place().video;
+    setCurrentWidget(m_watch);
+    m_watch->play(v, restart);
+}
+
+/// A section such as Home or a channel. A video that was playing goes on, floats, or pauses, as set.
+void TabPage::showSection(bool restart)
+{
+    const auto [frame, from] = leaveVideo();
+    Page *page = pageFor(place().section, restart);
+    setCurrentWidget(page);
+    if (!frame.isNull())
+        flyBackToCard(page, frame, from);
+}
+
+/// What happens to the video when its page is left. Returns its last picture and where it was, when it pauses there.
+std::pair<QImage, QRect> TabPage::leaveVideo()
+{
+    QImage frame;
+    QRect from;
+    const bool shorts = place().section == "Shorts"_L1 || place().section.startsWith("Short:"_L1);
+    if (m_watch && shorts) { // they have sound of their own
+        if (m_watch->leftBehind())
+            m_watch->setPip(false);
+        if (!m_watch->pip())
+            m_watch->surface()->setPaused(true);
+    } else if (m_watch && !m_watch->outside()) {
+        const QString leave = Settings::Player::whenLeft.get();
+        const bool going = m_watch->surface()->playing() || (m_watch->surface()->loading() && !m_watch->surface()->paused());
+        if (going && leave == "pip"_L1) {
+            if (m_watch->isVisible())
+                m_watch->setPip(true, true);
+        } else if (!going || leave != "sound"_L1) {
+            m_watch->surface()->setPaused(true);
+            if (m_watch->isVisible() && m_watch->surface()->position() > 0) { // a paused one goes back into its card
+                frame = m_watch->surface()->grabFramebuffer();
+                from = QRect(m_watch->surface()->mapToGlobal(QPoint()), m_watch->surface()->size());
+            }
+        }
+    }
+    return {frame, from};
+}
+
+/// Each section's page is made once and kept; reloading makes it anew.
+Page *TabPage::pageFor(const QString &key, bool restart)
+{
+    if (restart)
+        if (Page *old = m_sections.take(key)) {
+            removeWidget(old);
+            old->deleteLater();
+        }
+    Page *&page = m_sections[key];
+    if (!page) {
+        page = Page::create(key);
+        addWidget(page);
+        connect(page, &Page::openVideo, this, &TabPage::openFromPage);
+        connect(page, &Page::openSection, this, &TabPage::goSection, Qt::QueuedConnection); // the page may be mid-signal
+    }
+    return page;
+}
+
+/// A paused video's picture flies back into its card, if that card is in sight.
+void TabPage::flyBackToCard(Page *page, const QImage &frame, const QRect &from)
+{
+    for (auto *v : page->findChildren<VideoView *>()) {
+        if (!v->isVisible() || !v->model())
+            continue;
+        const QModelIndex i = cardOf(v, m_watch->video().id);
+        if (!i.isValid())
+            continue;
+        const QRect t = VideoDelegate::thumbRect(v->layout(), v->visualRect(i));
+        if (v->viewport()->visibleRegion().intersects(t))
+            Hero::back(window(), QPixmap::fromImage(frame), from, QRect(v->viewport()->mapToGlobal(t.topLeft()), t.size()));
+    }
+}
+
+/// The first card of a video in a list.
+QModelIndex TabPage::cardOf(VideoView *view, const QString &id)
+{
+    for (int row = 0; row < view->model()->rowCount(); ++row) {
+        const QModelIndex i = view->model()->index(row, 0);
+        if (i.data(VideoModel::VideoRole).value<Video>().id == id)
+            return i;
+    }
+    return {};
 }
 
 bool TabPage::audible() const

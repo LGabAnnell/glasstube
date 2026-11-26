@@ -85,6 +85,16 @@ ChannelFeed::ChannelFeed(Page *page)
         m_search->setFocus();
         m_search->selectAll();
     });
+    col->addWidget(createTools());
+    m_stack = new QStackedWidget;
+    col->addWidget(m_stack, 1);
+    createPages();
+    connectSearch();
+}
+
+/// Sorting and filters, shown on tabs that list videos.
+QWidget *ChannelFeed::createTools()
+{
     m_tools = new QWidget;
     auto *flow = new FlowLayout(m_tools, 4);
     m_sort = new QComboBox;
@@ -105,14 +115,21 @@ ChannelFeed::ChannelFeed(Page *page)
     flow->addWidget(m_count);
     m_reset->hide();
     m_tools->hide();
-    col->addWidget(m_tools);
-    m_stack = new QStackedWidget;
-    col->addWidget(m_stack, 1);
+    return m_tools;
+}
+
+void ChannelFeed::createPages()
+{
     m_home = feed(VideoView::Grid, FeedView::Rows);
     m_home->onGroups = [this](const QList<FeedGroup> &groups) { details(groups); };
     m_stack->addWidget(m_home);
     connect(m_tabs, &ChipBar::picked, this, [this](const QString &n) { go(n); });
     connect(m_sort, &QComboBox::currentIndexChanged, this, [this] { sorted(); });
+}
+
+/// Searching waits for a pause in typing; an emptied field goes back to the tab.
+void ChannelFeed::connectSearch()
+{
     auto *typing = new QTimer(this);
     typing->setSingleShot(true);
     typing->setInterval(450);
@@ -135,30 +152,40 @@ ChannelFeed::ChannelFeed(Page *page)
         m_tabs->pick(tr("About"));
         go(tr("About"));
     });
-    connect(m_head, &ChannelHeader::subscribeClicked, this, [this](bool on) {
-        if (!Engine::self().signedIn()) {
-            m_head->setSubscribed(false);
-            (new SignInDialog(window()))->open();
-            return;
-        }
-        m_head->setSubscribed(on);
-        if (on)
-            Hero::burst(m_head->subscribe(), palette().color(QPalette::Highlight));
-        Engine::self().act(u"subscribe"_s, {{u"channelId"_s, m_id}, {u"on"_s, on}}, [self = QPointer(this), on, id = m_id](const QString &error) {
-            ShortsPool::self().forgetChannels();
-            if (self && !error.isEmpty() && self->m_id == id)
-                self->m_head->setSubscribed(!on);
-        });
-    });
-    connect(m_head->bell(), &QToolButton::clicked, this, [this](bool on) {
-        auto o = NotifyOptions::load();
-        o.muted.removeAll(m_info.name);
-        if (!on)
-            o.muted << m_info.name;
-        o.save();
-        bell();
-    });
+    connect(m_head, &ChannelHeader::subscribeClicked, this, &ChannelFeed::subscribe);
+
+    connect(m_head->bell(), &QToolButton::clicked, this, &ChannelFeed::setNotified);
+
     connect(m_head->more(), &QToolButton::clicked, this, [this] { menu(); });
+}
+
+/// Signed out, subscribing asks to sign in first.
+void ChannelFeed::subscribe(bool on)
+{
+    if (!Engine::self().signedIn()) {
+        m_head->setSubscribed(false);
+        (new SignInDialog(window()))->open();
+        return;
+    }
+    m_head->setSubscribed(on);
+    if (on)
+        Hero::burst(m_head->subscribe(), palette().color(QPalette::Highlight));
+    Engine::self().act(u"subscribe"_s, {{u"channelId"_s, m_id}, {u"on"_s, on}}, [self = QPointer(this), on, id = m_id](const QString &error) {
+        ShortsPool::self().forgetChannels();
+        if (self && !error.isEmpty() && self->m_id == id)
+            self->m_head->setSubscribed(!on);
+    });
+}
+
+/// The bell: notifications about this channel, or none.
+void ChannelFeed::setNotified(bool on)
+{
+    auto o = NotifyOptions::load();
+    o.muted.removeAll(m_info.name);
+    if (!on)
+        o.muted << m_info.name;
+    o.save();
+    bell();
 }
 
 void ChannelFeed::show(const QString &id, const QString &name, const QString &image, bool isSubscribed)

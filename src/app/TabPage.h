@@ -5,7 +5,11 @@
 #include "sample/Sample.h"
 
 #include <QHash>
+#include <QImage>
+#include <QRect>
 #include <QStackedWidget>
+
+#include <utility>
 
 class Page;
 class WatchPage;
@@ -56,6 +60,14 @@ protected:
     void resizeEvent(QResizeEvent *e) override;
 
 private:
+    void openFromPage(const Video &v, bool newTab);
+    void ensureWatchPage();
+    void showVideo(bool restart);
+    void showSection(bool restart);
+    std::pair<QImage, QRect> leaveVideo();
+    Page *pageFor(const QString &key, bool restart);
+    static QModelIndex cardOf(class VideoView *view, const QString &id);
+    void flyBackToCard(Page *page, const QImage &frame, const QRect &from);
     void go(const Place &p);
     void step(int d);
     void apply(bool restart = false);

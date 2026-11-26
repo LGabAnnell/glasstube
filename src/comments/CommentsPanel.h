@@ -71,6 +71,9 @@ Q_SIGNALS:
     void timedChanged(const QList<TimedComment> &list);
 
 private:
+    class QLayout *buildHeader();
+    void addSearch(class QVBoxLayout *col);
+    void post(const QString &text);
     void collectTimed();
     void rebuild();
     void count();

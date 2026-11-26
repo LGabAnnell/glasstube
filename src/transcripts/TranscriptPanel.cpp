@@ -46,18 +46,8 @@ TranscriptPanel::TranscriptPanel(QWidget *parent)
     m_save = flatButton("document-save", {}, tr("Save transcript…"));
     m_keep = flatButton("bookmark-new", {}, tr("Keep in Transcripts"));
     m_keep->setCheckable(true);
-    connect(m_keep, &QToolButton::clicked, this, [this](bool on) {
-        const QString lang = m_language->currentData().toString();
-        if (on)
-            Transcripts::self().save(m_video, lang, m_language->currentText(), m_cues);
-        else
-            for (const auto &t : Transcripts::self().all())
-                if (t.video.id == m_id && t.language == lang) {
-                    Transcripts::self().remove(t.key());
-                    break;
-                }
-        kept();
-    });
+    connect(m_keep, &QToolButton::clicked, this, &TranscriptPanel::keep);
+
     connect(&Transcripts::self(), &Transcripts::changed, this, &TranscriptPanel::kept);
     for (auto *b : {m_keep, m_stamps, m_copy, m_save})
         top->addWidget(b);
@@ -80,6 +70,13 @@ TranscriptPanel::TranscriptPanel(QWidget *parent)
     m_list->setSpacing(1);
     col->addWidget(m_list, 1);
 
+    connectControls();
+    message({});
+}
+
+/// A click plays from that line, unless reading without a video; the filter hides other lines.
+void TranscriptPanel::connectControls()
+{
     const auto jump = [this](QListWidgetItem *i) { Q_EMIT seek(i->data(Qt::UserRole).toDouble()); };
     connect(m_list, &QListWidget::itemClicked, this, [this, jump](QListWidgetItem *i) {
         if (!m_reading)
@@ -94,35 +91,57 @@ TranscriptPanel::TranscriptPanel(QWidget *parent)
         if (isVisible())
             load();
     });
-    connect(m_copy, &QToolButton::clicked, this, [this] {
-        QList<Cue> some; // the marked lines, or everything
-        if (m_reading)
-            for (int i = 0; i < m_list->count() && i < m_cues.size(); ++i)
-                if (m_list->item(i)->isSelected() && !m_list->item(i)->isHidden())
-                    some << m_cues[i];
-        const bool part = some.size() > 1;
-        QGuiApplication::clipboard()->setText(YouTube::render(part ? some : m_cues, m_stamps->isChecked() ? YouTube::Timestamps : YouTube::Plain));
-        Q_EMIT Library::self().notice(part ? tr("%1 lines copied").arg(some.size()) : tr("Transcript copied"), {});
-    });
-    connect(m_save, &QToolButton::clicked, this, [this] {
-        QString filter;
-        const QString txt = tr("Text (*.txt)"), timed = tr("Text with times (*.txt)"), srt = tr("SubRip subtitles (*.srt)"),
-                      vtt = tr("WebVTT subtitles (*.vtt)");
-        QString path = QFileDialog::getSaveFileName(
-            this, tr("Save transcript"), QDir::home().filePath(FileNames::safe(m_title) + u".txt"_s),
-            QStringList {m_stamps->isChecked() ? timed : txt, m_stamps->isChecked() ? txt : timed, srt, vtt}.join(u";;"_s), &filter);
-        if (path.isEmpty())
-            return;
-        auto format = filter == srt ? YouTube::Srt : filter == vtt ? YouTube::Vtt : filter == timed ? YouTube::Timestamps : YouTube::Plain;
-        if (path.endsWith(".srt"_L1, Qt::CaseInsensitive))
-            format = YouTube::Srt;
-        else if (path.endsWith(".vtt"_L1, Qt::CaseInsensitive))
-            format = YouTube::Vtt;
-        QSaveFile f(path);
-        const bool ok = f.open(QIODevice::WriteOnly) && f.write(YouTube::render(m_cues, format).toUtf8()) >= 0 && f.commit();
-        Q_EMIT Library::self().notice(ok ? tr("Transcript saved") : tr("Could not save: %1").arg(f.errorString()), {});
-    });
-    message({});
+    connect(m_copy, &QToolButton::clicked, this, &TranscriptPanel::copy);
+
+    connect(m_save, &QToolButton::clicked, this, &TranscriptPanel::saveToFile);
+}
+
+/// Kept, it is listed in Transcripts, in the language shown; unkept, it goes from there.
+void TranscriptPanel::keep(bool on)
+{
+    const QString lang = m_language->currentData().toString();
+    if (on)
+        Transcripts::self().save(m_video, lang, m_language->currentText(), m_cues);
+    else
+        for (const auto &t : Transcripts::self().all())
+            if (t.video.id == m_id && t.language == lang) {
+                Transcripts::self().remove(t.key());
+                break;
+            }
+    kept();
+}
+
+/// The marked lines, or everything; with times if the clock button is on.
+void TranscriptPanel::copy()
+{
+    QList<Cue> some;
+    if (m_reading)
+        for (int i = 0; i < m_list->count() && i < m_cues.size(); ++i)
+            if (m_list->item(i)->isSelected() && !m_list->item(i)->isHidden())
+                some << m_cues[i];
+    const bool part = some.size() > 1;
+    QGuiApplication::clipboard()->setText(YouTube::render(part ? some : m_cues, m_stamps->isChecked() ? YouTube::Timestamps : YouTube::Plain));
+    Q_EMIT Library::self().notice(part ? tr("%1 lines copied").arg(some.size()) : tr("Transcript copied"), {});
+}
+
+/// As text, with or without times, or as subtitles; the kind of file follows the filter or the name typed.
+void TranscriptPanel::saveToFile()
+{
+    QString filter;
+    const QString txt = tr("Text (*.txt)"), timed = tr("Text with times (*.txt)"), srt = tr("SubRip subtitles (*.srt)"), vtt = tr("WebVTT subtitles (*.vtt)");
+    QString path
+        = QFileDialog::getSaveFileName(this, tr("Save transcript"), QDir::home().filePath(FileNames::safe(m_title) + u".txt"_s),
+                                       QStringList {m_stamps->isChecked() ? timed : txt, m_stamps->isChecked() ? txt : timed, srt, vtt}.join(u";;"_s), &filter);
+    if (path.isEmpty())
+        return;
+    auto format = filter == srt ? YouTube::Srt : filter == vtt ? YouTube::Vtt : filter == timed ? YouTube::Timestamps : YouTube::Plain;
+    if (path.endsWith(".srt"_L1, Qt::CaseInsensitive))
+        format = YouTube::Srt;
+    else if (path.endsWith(".vtt"_L1, Qt::CaseInsensitive))
+        format = YouTube::Vtt;
+    QSaveFile f(path);
+    const bool ok = f.open(QIODevice::WriteOnly) && f.write(YouTube::render(m_cues, format).toUtf8()) >= 0 && f.commit();
+    Q_EMIT Library::self().notice(ok ? tr("Transcript saved") : tr("Could not save: %1").arg(f.errorString()), {});
 }
 
 void TranscriptPanel::setReading()

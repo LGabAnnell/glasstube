@@ -3,6 +3,7 @@
 
 #include "comments/CommentsDialog.h"
 
+#include "comments/SaveCommentsDialog.h"
 #include "library/Library.h"
 #include "settings/Settings.h"
 #include "theme/Glyphs.h"
@@ -58,103 +59,8 @@ QString CommentsDialog::askFile(QWidget *parent, const Video &v)
 
 void CommentsDialog::ask(QWidget *parent, const Video &v, const QString &key)
 {
-    auto *d = new QDialog(parent->window());
+    auto *d = new SaveCommentsDialog(parent->window(), v, key);
     d->setAttribute(Qt::WA_DeleteOnClose);
-    d->setWindowTitle(QObject::tr("Save comments"));
-    auto *col = new QVBoxLayout(d);
-    auto *title = new QLabel(v.title);
-    title->setWordWrap(true);
-    title->setTextFormat(Qt::PlainText);
-    QFont f = title->font();
-    f.setBold(true);
-    title->setFont(f);
-    col->addWidget(title);
-    auto set = Settings::CommentExport::portion.get();
-    auto *all = new QRadioButton(QObject::tr("The whole comment section"));
-    auto *first = new QRadioButton(QObject::tr("The first"));
-    auto *part = new QRadioButton(QObject::tr("From number"));
-    const auto spin = [](int v) {
-        auto *s = new QSpinBox;
-        s->setRange(1, 1000000);
-        s->setGroupSeparatorShown(true);
-        s->setValue(v);
-        return s;
-    };
-    auto *count = spin(Settings::CommentExport::count.get());
-    auto *from = spin(Settings::CommentExport::from.get());
-    auto *to = spin(Settings::CommentExport::to.get());
-    col->addWidget(all);
-    auto *r1 = new QHBoxLayout;
-    r1->addWidget(first);
-    r1->addWidget(count);
-    r1->addWidget(new QLabel(QObject::tr("comments")));
-    r1->addStretch();
-    col->addLayout(r1);
-    auto *r2 = new QHBoxLayout;
-    r2->addWidget(part);
-    r2->addWidget(from);
-    r2->addWidget(new QLabel(QObject::tr("to")));
-    r2->addWidget(to);
-    r2->addStretch();
-    col->addLayout(r2);
-    auto *replies = new QCheckBox(QObject::tr("With replies, at most"));
-    replies->setChecked(Settings::CommentExport::replies.get());
-    auto *each = new QSpinBox;
-    each->setRange(0, 100000);
-    each->setSpecialValueText(QObject::tr("all"));
-    each->setValue(Settings::CommentExport::repliesEach.get());
-    auto *r3 = new QHBoxLayout;
-    r3->addWidget(replies);
-    r3->addWidget(each);
-    r3->addWidget(new QLabel(QObject::tr("for each comment")));
-    r3->addStretch();
-    col->addSpacing(4);
-    col->addLayout(r3);
-    auto *hint = new QLabel(
-        QObject::tr("They come in YouTube's order, best first: about 40 a second, replies slower. You can stop at any time and keep what has arrived."));
-    hint->setWordWrap(true);
-    hint->setForegroundRole(QPalette::PlaceholderText);
-    col->addWidget(hint);
-    (set == "all"_L1 ? all : set == "part"_L1 ? part : first)->setChecked(true);
-    const auto enable = [=] {
-        count->setEnabled(first->isChecked());
-        from->setEnabled(part->isChecked());
-        to->setEnabled(part->isChecked());
-        each->setEnabled(replies->isChecked());
-    };
-    for (QAbstractButton *b : std::initializer_list<QAbstractButton *> {all, first, part, replies})
-        QObject::connect(b, &QAbstractButton::toggled, d, enable);
-    enable();
-    auto *box = new QDialogButtonBox(QDialogButtonBox::Cancel);
-    auto *file = box->addButton(QObject::tr("Export to a file…"), QDialogButtonBox::ActionRole);
-    auto *keep = box->addButton(QObject::tr("Save"), QDialogButtonBox::AcceptRole);
-    keep->setDefault(true);
-    col->addWidget(box);
-    QObject::connect(box, &QDialogButtonBox::rejected, d, &QDialog::reject);
-    const auto go = [=](bool toFile) {
-        CommentArchive::Options o;
-        if (first->isChecked())
-            o.to = count->value();
-        else if (part->isChecked()) {
-            o.from = qMin(from->value(), to->value());
-            o.to = qMax(from->value(), to->value());
-        }
-        o.replies = replies->isChecked();
-        o.repliesEach = each->value();
-        Settings::CommentExport::portion.set(all->isChecked() ? u"all"_s : part->isChecked() ? u"part"_s : u"first"_s);
-        Settings::CommentExport::count.set(count->value());
-        Settings::CommentExport::from.set(from->value());
-        Settings::CommentExport::to.set(to->value());
-        Settings::CommentExport::replies.set(o.replies);
-        Settings::CommentExport::repliesEach.set(o.repliesEach);
-        if (toFile && (o.file = askFile(d, v)).isEmpty())
-            return;
-        Q_EMIT Library::self().notice(QObject::tr("Saving comments…"), {});
-        CommentArchive::self().fetch(v, o, key);
-        d->accept();
-    };
-    QObject::connect(keep, &QPushButton::clicked, d, [go] { go(false); });
-    QObject::connect(file, &QPushButton::clicked, d, [go] { go(true); });
     d->open();
 }
 

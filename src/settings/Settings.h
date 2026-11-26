@@ -99,7 +99,7 @@ inline const Setting<int> edge {"captions/yt/edge", -1};
 
 namespace CommentExport
 {
-/// "all", "first" (the first `count`) or "range" (`from` to `to`).
+/// "all", "first" (the first `count`) or "part" (`from` to `to`).
 inline const Setting<QString> portion {"comments/portion", QStringLiteral("first")};
 inline const Setting<int> count {"comments/count", 200};
 inline const Setting<int> from {"comments/from", 1};
