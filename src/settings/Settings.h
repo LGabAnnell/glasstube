@@ -9,7 +9,7 @@
 #include <QStringList>
 #include <QVariant>
 
-/// The settings file, ~/.config/glasstube/glasstube.conf.
+/// The settings file, ~/.config/glasstube/glasstube.ini.
 inline QSettings appSettings()
 {
     return QSettings(QSettings::IniFormat, QSettings::UserScope, QStringLiteral("glasstube"), QStringLiteral("glasstube"));
