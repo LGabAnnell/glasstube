@@ -33,6 +33,7 @@ private:
     void paintChannelTile(const Card &c) const;
     void paintGridCard(const Card &c) const;
     void paintPortraitCard(const Card &c) const;
+    void paintPlayingMark(const Card &c, const QRect &thumb) const;
     void paintRow(const Card &c) const;
     void paintRemoveCross(const Card &c) const;
     void paintChapterRow(const Card &c, const QRect &box, const QRect &th) const;

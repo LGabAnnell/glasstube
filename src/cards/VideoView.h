@@ -38,6 +38,8 @@ public:
     void setShelf(bool on);
     bool shelf() const { return m_shelf; }
     void slide(int direction);
+    /// A click chooses the card (openVideo) instead of opening it the usual way, such as Shorts in the Shorts player.
+    void setChoosing(bool on) { m_choosing = on; }
     void setModel(QAbstractItemModel *m) override;
 
 Q_SIGNALS:
@@ -80,6 +82,7 @@ private:
     QPersistentModelIndex m_fallen;
     QList<QPair<int, double>> m_born; // first row, when
     bool m_waiting = false;
+    bool m_choosing = false;
     double m_shimmer = 0;
     Layout m_layout;
     bool m_fit = false, m_shelf = false;

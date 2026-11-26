@@ -89,9 +89,10 @@ void VideoModel::setCurrent(int row)
 {
     if (m_current == row)
         return;
-    m_current = row;
-    if (!m_videos.isEmpty())
-        Q_EMIT dataChanged(index(0), index(rowCount() - 1), {CurrentRole});
+    const int before = std::exchange(m_current, row);
+    for (const int r : {before, row})
+        if (r >= 0 && r < rowCount())
+            Q_EMIT dataChanged(index(r), index(r), {CurrentRole});
 }
 
 Qt::ItemFlags VideoModel::flags(const QModelIndex &i) const

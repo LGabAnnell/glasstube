@@ -35,8 +35,8 @@ public:
     bool commentsOpen() const { return m_commentsOpen; }
     /// `remember`: the user chose it, so the next Shorts open the same way.
     void showComments(bool on, bool remember = true);
-    /// What comes after the Short being watched; a click goes straight there.
-    class VideoView *comingUp() const { return m_upNext; }
+    /// Every Short in this list, the one being watched marked; a click goes straight to any of them.
+    class VideoView *grid() const { return m_grid; }
     void jumpTo(const Video &v);
     /// Wide windows: the Short at the left, comments and what comes next beside it.
     bool sideBySide() const;
@@ -67,8 +67,11 @@ private:
     void createActions();
     void createCommentSheet();
     void createTimers();
-    void createComingUp();
-    void syncComingUp();
+    void createGrid();
+    void syncGrid();
+    void markInGrid(int row);
+    void followInGrid();
+    void updateMoreButton();
     void placeColumns(const QRectF &video);
     void placeSheet();
     void subscribe(bool on);
@@ -100,9 +103,12 @@ private:
     QPushButton *m_subscribe;
     CommentsPanel *m_comments;
     QWidget *m_sheet;
-    QWidget *m_upNextBox;
-    VideoView *m_upNext;
-    class VideoModel *m_upNextModel;
+    QWidget *m_gridBox;
+    VideoView *m_grid;
+    class VideoModel *m_gridModel;
+    class QToolButton *m_gridMore;
+    qint64 m_gridTouched = 0; // when the user last scrolled the grid: it does not move under them for a while
+    bool m_gridMoving = false; // the grid is scrolling to the Short being watched
     bool m_wasSideBySide = false;
     void followCommentsChoice();
     QLabel *m_state;

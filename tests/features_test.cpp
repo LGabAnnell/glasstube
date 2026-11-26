@@ -1913,34 +1913,76 @@ private Q_SLOTS:
         QTRY_VERIFY_WITH_TIMEOUT(s->current() && s->current()->ready(), 8000);
         QTest::qWait(600);
         QVERIFY(s->sideBySide());
-        const QRect video = s->current()->geometry(), grid = s->comingUp()->parentWidget()->geometry();
+        const QRect video = s->current()->geometry(), grid = s->grid()->parentWidget()->geometry();
         QVERIFY2(video.left() < 60, qPrintable(QString::number(video.left()))); // the Short at the left
-        // comments beside it (open by default), what comes next at the right, nothing over anything
+        // comments beside it (open by default), the grid at the right, nothing over anything
         auto *comments = s->findChild<CommentsPanel *>();
         QTRY_VERIFY(comments->isVisible());
         const QRect talk = comments->parentWidget()->geometry();
         QVERIFY(talk.left() > video.right() && grid.left() >= talk.right());
         QVERIFY(grid.right() <= s->width() && grid.width() > 200);
-        auto *model = s->comingUp()->videoModel();
-        QCOMPARE(model->videos().first().id, s->items()[s->at() + 1].id);
+        // the grid holds the whole list, the Short being watched marked
+        auto *g = s->grid();
+        auto *model = g->videoModel();
+        QCOMPARE(model->rowCount(), s->items().size());
+        const auto marked = [&] {
+            for (int r = 0; r < model->rowCount(); ++r)
+                if (model->index(r).data(VideoModel::CurrentRole).toBool())
+                    return r;
+            return -1;
+        };
+        QCOMPARE(marked(), s->at());
         shot(u"shorts_side"_s);
-        // a card further on: straight there, and the grid starts after it
-        const int from = s->at();
-        Q_EMIT s->comingUp()->openVideo(model->videos()[2], false);
+        // a left click on a card further on: straight there, nothing leaves the grid, the mark moves
+        const int from = s->at(), rows = model->rowCount();
+        const auto click = [&](int row) {
+            g->scrollTo(model->index(row));
+            QTest::qWait(100);
+            const QPoint at = g->visualRect(model->index(row)).center();
+            QTest::mousePress(g->viewport(), Qt::LeftButton, {}, at);
+            QTest::mouseRelease(g->viewport(), Qt::LeftButton, {}, at);
+        };
+        click(from + 3);
         QCOMPARE(s->at(), from + 3);
-        QTRY_COMPARE(model->videos().first().id, s->items()[s->at() + 1].id);
+        QCOMPARE(model->rowCount(), rows);
+        QCOMPARE(marked(), from + 3);
+        QVERIFY(w->page()->currentWidget()->findChild<ShortsView *>() == s); // no new page
+        // and back to one already seen
+        click(from + 1);
+        QCOMPARE(s->at(), from + 1);
         s->step(1);
-        QTRY_COMPARE(model->videos().first().id, s->items()[s->at() + 1].id);
+        QTRY_COMPARE(marked(), s->at());
+        // ten Shorts on, the grid has kept the one being watched in sight
+        QTest::qWait(5200); // the clicks above count as looking around in the grid
+        for (int k = 0; k < 10; ++k) {
+            s->step(1);
+            QTest::qWait(120);
+        }
+        QTest::qWait(500);
+        QVERIFY(g->viewport()->rect().contains(g->visualRect(model->index(s->at())).center()));
+        shot(u"shorts_side_followed"_s);
+        // more from the bottom: the button, and scrolling to the end
+        const qsizetype had = s->items().size();
+        auto *button = s->findChild<QToolButton *>();
+        for (auto *b : s->grid()->parentWidget()->findChildren<QToolButton *>())
+            button = b;
+        QVERIFY(button && button->isVisible());
+        button->click();
+        QTRY_VERIFY(s->items().size() > had);
+        QTRY_COMPARE(model->rowCount(), s->items().size());
+        const qsizetype then = s->items().size();
+        g->verticalScrollBar()->setValue(g->verticalScrollBar()->maximum());
+        QTRY_VERIFY(s->items().size() > then);
         // closed comments give their room to the grid, and stay closed next time
         s->showComments(false);
         QTRY_VERIFY(!comments->isVisible());
-        QTRY_VERIFY(s->comingUp()->parentWidget()->geometry().left() < grid.left() - 100);
+        QTRY_VERIFY(s->grid()->parentWidget()->geometry().left() < grid.left() - 100);
         QVERIFY(!Settings::Shorts::comments.get());
         shot(u"shorts_side_closed"_s);
         // a medium window: no grid, the Short in the middle as before
         w->resize(1000, 800);
         QTest::qWait(600);
-        QVERIFY(!s->comingUp()->parentWidget()->isVisible());
+        QVERIFY(!s->grid()->parentWidget()->isVisible());
         QVERIFY(s->current()->geometry().left() > 100);
         Settings::Shorts::comments.reset();
         w->resize(1500, 920);

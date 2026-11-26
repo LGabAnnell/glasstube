@@ -390,6 +390,10 @@ void VideoView::mouseReleaseEvent(QMouseEvent *e)
 
 void VideoView::open(const Video &v, bool newTab)
 {
+    if (m_choosing && !newTab) {
+        Q_EMIT openVideo(v, false);
+        return;
+    }
     if (v.kind == Video::Video_ && !newTab && m_pressed.isValid() == false) {
         const QModelIndex at = indexAt(viewport()->mapFromGlobal(QCursor::pos()));
         const QModelIndex i = at.isValid() ? at : currentIndex();

@@ -22,6 +22,7 @@
 #include "theme/Glyphs.h"
 #include "theme/Hero.h"
 #include "theme/Metrics.h"
+#include "theme/Motion.h"
 #include "transcripts/TranscriptMenu.h"
 #include "widgets/ChipBar.h"
 #include "widgets/FlatButton.h"
@@ -42,6 +43,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPropertyAnimation>
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QScrollBar>
@@ -88,7 +90,7 @@ ShortsView::ShortsView(QWidget *parent)
     createActions();
     createCommentSheet();
     createTimers();
-    createComingUp();
+    createGrid();
     m_actions->hide();
 }
 
@@ -204,62 +206,99 @@ void ShortsView::createCommentSheet()
     });
 }
 
-/// The grid of what comes next, beside the Short on wide windows.
-void ShortsView::createComingUp()
+/// Beside the Short on wide windows: every Short in this list, to see where the scrolling goes and to go straight anywhere.
+void ShortsView::createGrid()
 {
-    m_upNextBox = new QWidget(this);
-    auto *col = new QVBoxLayout(m_upNextBox);
-    col->setContentsMargins(0, 8, 4, 0);
+    m_gridBox = new QWidget(this);
+    auto *col = new QVBoxLayout(m_gridBox);
+    col->setContentsMargins(0, 8, 4, 8);
     col->setSpacing(4);
-    auto *title = new QLabel(tr("Coming up"));
-    QFont f = title->font();
-    f.setBold(true);
-    title->setFont(f);
-    title->setContentsMargins(8, 0, 0, 0);
-    col->addWidget(title);
-    m_upNextModel = new VideoModel(this);
-    m_upNext = new VideoView(VideoView::Portrait);
-    seeThrough(m_upNext);
-    m_upNext->setModel(m_upNextModel);
-    m_upNext->setProperty("noMenu", true); // the cards are for jumping ahead
-    col->addWidget(m_upNext, 1);
-    connect(m_upNext, &VideoView::openVideo, this, [this](const Video &v) { jumpTo(v); });
-    connect(m_upNext->verticalScrollBar(), &QScrollBar::valueChanged, this, [this](int at) {
-        if (m_upNext->verticalScrollBar()->maximum() - at < 400)
-            more(); // looking further ahead than is loaded
+    m_gridModel = new VideoModel(this);
+    m_grid = new VideoView(VideoView::Portrait);
+    seeThrough(m_grid);
+    m_grid->setModel(m_gridModel);
+    m_grid->setChoosing(true);
+    m_grid->setProperty("noMenu", true);
+    col->addWidget(m_grid, 1);
+    connect(m_grid, &VideoView::openVideo, this, [this](const Video &v, bool newTab) {
+        if (!newTab)
+            jumpTo(v);
     });
-    m_upNextBox->hide();
+    auto *bar = m_grid->verticalScrollBar();
+    connect(bar, &QScrollBar::valueChanged, this, [this, bar](int at) {
+        if (!m_gridMoving)
+            m_gridTouched = QDateTime::currentMSecsSinceEpoch();
+        if (bar->maximum() - at < 300)
+            more(); // digging further than is loaded
+    });
+    m_gridMore = flatButton("arrow-down", tr("Load more Shorts"));
+    col->addWidget(m_gridMore, 0, Qt::AlignHCenter);
+    connect(m_gridMore, &QToolButton::clicked, this, [this] {
+        more();
+        updateMoreButton();
+    });
+    m_gridBox->hide();
 }
 
-/// Keeps the grid in step with the Shorts after this one: those passed leave the top, new ones join the end.
-/// Only when the list changed in some other way is it filled anew, which moves it back to the top.
-void ShortsView::syncComingUp()
+/// The grid holds the same Shorts as the player: new ones join the end; a different list replaces it.
+void ShortsView::syncGrid()
 {
-    const QList<Video> wanted = m_items.mid(m_at + 1);
-    const QList<Video> &shown = m_upNextModel->videos();
-    qsizetype passed = 0;
-    while (passed < shown.size() && !wanted.isEmpty() && shown[passed].id != wanted.first().id)
-        ++passed;
-    const bool continues = passed < shown.size() && shown.size() - passed <= wanted.size()
-        && std::equal(shown.begin() + passed, shown.end(), wanted.begin(), [](const Video &a, const Video &b) { return a.id == b.id; });
-    if (!continues) {
-        m_upNextModel->setVideos(wanted);
-        return;
+    const QList<Video> &shown = m_gridModel->videos();
+    const bool continues = shown.size() <= m_items.size()
+        && std::equal(shown.begin(), shown.end(), m_items.begin(), [](const Video &a, const Video &b) { return a.id == b.id; });
+    if (!continues || shown.isEmpty()) {
+        m_gridModel->setVideos(m_items);
+        m_gridTouched = 0;
+    } else if (m_items.size() > shown.size()) {
+        m_gridModel->append(m_items.mid(shown.size()));
     }
-    for (qsizetype i = 0; i < passed; ++i)
-        m_upNextModel->removeAt(0);
-    if (wanted.size() > m_upNextModel->rowCount())
-        m_upNextModel->append(wanted.mid(m_upNextModel->rowCount()));
+    markInGrid(m_at);
+    followInGrid();
+    updateMoreButton();
 }
 
-/// Straight to a Short further on, without playing the ones between.
+void ShortsView::markInGrid(int row)
+{
+    m_gridModel->setCurrent(m_items.isEmpty() ? -1 : qBound(0, row, int(m_items.size()) - 1));
+}
+
+/// Keeps the Short being watched in sight in the grid, unless the user is looking around in it just now.
+void ShortsView::followInGrid()
+{
+    if (!m_gridBox->isVisible() || m_at >= m_gridModel->rowCount())
+        return;
+    if (QDateTime::currentMSecsSinceEpoch() - m_gridTouched < 5000)
+        return;
+    const QRect r = m_grid->visualRect(m_gridModel->index(m_at));
+    const QRect seen = m_grid->viewport()->rect().adjusted(0, r.height() / 3, 0, -r.height() / 3);
+    if (seen.contains(r.center()))
+        return;
+    auto *bar = m_grid->verticalScrollBar();
+    const int to = qBound(0, bar->value() + r.center().y() - m_grid->viewport()->height() / 3, bar->maximum());
+    auto *glide = new QPropertyAnimation(bar, "value", this);
+    glide->setDuration(Motion::ms(320));
+    glide->setEasingCurve(QEasingCurve::OutCubic);
+    glide->setEndValue(to);
+    m_gridMoving = true;
+    connect(glide, &QPropertyAnimation::finished, this, [this] { m_gridMoving = false; });
+    glide->start(QAbstractAnimation::DeleteWhenStopped);
+}
+
+void ShortsView::updateMoreButton()
+{
+    m_gridMore->setVisible(m_endless || m_loading);
+    m_gridMore->setEnabled(!m_loading);
+    m_gridMore->setText(m_loading ? tr("Loading…") : tr("Load more Shorts"));
+}
+
+/// Straight to any Short in the list, without playing the ones between.
 void ShortsView::jumpTo(const Video &v)
 {
-    for (int i = m_at + 1; i < m_items.size(); ++i) {
-        if (m_items[i].id != v.id)
+    for (int i = 0; i < m_items.size(); ++i) {
+        if (m_items[i].id != v.id || i == m_at)
             continue;
-        if (i > m_at + 1)
-            m_pos.snap(i - 1); // a short slide from the one before, not a rush through all of them
+        if (qAbs(i - m_at) > 1)
+            m_pos.snap(i > m_at ? i - 1 : i + 1); // a short slide from its neighbour, not a rush through all of them
         settle(i);
         return;
     }
@@ -347,6 +386,7 @@ void ShortsView::chooseSource(bool subscriptions)
     m_detailsFor.clear();
     m_from = m_at = 0;
     m_items.clear();
+    syncGrid();
     m_pos.snap(0);
     for (auto *c : m_cells) {
         c->setActive(false);
@@ -366,7 +406,7 @@ void ShortsView::got(const QList<Video> &list)
     fillCells();
     if (first && !m_items.isEmpty())
         arrived();
-    syncComingUp();
+    syncGrid();
     layoutAll();
 }
 
@@ -384,7 +424,7 @@ void ShortsView::more()
             fillCells();
             arrived();
         }
-        syncComingUp();
+        syncGrid();
         layoutAll();
         return;
     }
@@ -402,6 +442,7 @@ void ShortsView::more()
                 m_loading = false;
                 m_from = next;
                 m_endless = next >= 0;
+                updateMoreButton();
                 if (m_items.isEmpty() && m_endless)
                     more();
                 else if (m_items.isEmpty())
@@ -422,6 +463,7 @@ void ShortsView::more()
             if (!error.isEmpty() && m_items.isEmpty())
                 m_state->setText(error);
             m_endless = error.isEmpty() && !m_token.isEmpty();
+            updateMoreButton();
             fillCells();
             if (m_endless && m_items.size() - m_at < 5)
                 more();
@@ -514,7 +556,7 @@ void ShortsView::arrived()
         m_rest->start();
     }
     Library::self().watched(current()->video());
-    syncComingUp();
+    syncGrid();
     layoutAll();
 }
 
@@ -590,6 +632,7 @@ QRectF ShortsView::videoRect() const
 
 void ShortsView::layoutAll()
 {
+    markInGrid(qRound(m_pos.target)); // where it is going; while dragging, where letting go would land
     const QRectF v = videoRect();
     ShortsPool::setWidth(int(v.width() * devicePixelRatioF()));
     const bool narrow = width() < Metrics::px(560);
@@ -629,10 +672,10 @@ void ShortsView::layoutAll()
     else
         placeSheet();
     const QSize chips = m_sources->sizeHint().expandedTo({Metrics::px(210), 0});
-    if (sideBySide() && m_upNextBox->isVisible() && m_isFeed) { // above what comes next, since the Short is at the left
-        const QRect g = m_upNextBox->geometry();
+    if (sideBySide() && m_gridBox->isVisible() && m_isFeed) { // above what comes next, since the Short is at the left
+        const QRect g = m_gridBox->geometry();
         m_sources->setGeometry(g.left() + 4, 8, qMin(chips.width(), g.width() - 8), chips.height());
-        m_upNextBox->setGeometry(g.adjusted(0, chips.height() + 12, 0, 0));
+        m_gridBox->setGeometry(g.adjusted(0, chips.height() + 12, 0, 0));
         m_sources->setVisible(true);
     } else {
         m_sources->setGeometry(10, 8, chips.width(), chips.height());
@@ -655,16 +698,19 @@ void ShortsView::placeColumns(const QRectF &shortAndButtons)
         m_sheet->raise();
     }
     const int grid = room - comments;
-    const bool showGrid = grid >= Metrics::px(200) && m_items.size() > m_at + 1;
-    m_upNextBox->setVisible(showGrid);
+    const bool showGrid = grid >= Metrics::px(200) && !m_items.isEmpty();
+    const bool appearing = showGrid && !m_gridBox->isVisible();
+    m_gridBox->setVisible(showGrid);
     if (showGrid)
-        m_upNextBox->setGeometry(left + comments, 0, grid, height());
+        m_gridBox->setGeometry(left + comments, 0, grid, height());
+    if (appearing)
+        QTimer::singleShot(0, this, [this] { followInGrid(); });
 }
 
 /// Medium and narrow windows: no grid; the comments slide in from the right edge, or up from the bottom.
 void ShortsView::placeSheet()
 {
-    m_upNextBox->hide();
+    m_gridBox->hide();
     if (m_panel.value <= 0.005) {
         m_sheet->hide();
         return;

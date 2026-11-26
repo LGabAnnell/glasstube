@@ -233,6 +233,33 @@ void VideoDelegate::paintPortraitCard(const Card &c) const
     c.p->setPen(CardPainting::faded(c.o.palette));
     c.p->setFont(c.o.font);
     c.p->drawText(QRect(box.left(), th.bottom() + 10 + c.fm.height() * used, box.width(), c.fm.height()), Qt::AlignLeft, c.v.views);
+    if (c.i.data(VideoModel::CurrentRole).toBool())
+        paintPlayingMark(c, th);
+}
+
+/// The Short being watched, in a grid of them: easy to find at a glance while scrolling.
+void VideoDelegate::paintPlayingMark(const Card &c, const QRect &thumb) const
+{
+    const QColor accent = c.o.palette.color(QPalette::Active, QPalette::Highlight); // as strong when the window is not focused
+    c.p->setRenderHint(QPainter::Antialiasing);
+    c.p->setBrush(Qt::NoBrush);
+    c.p->setPen(QPen(accent, 3));
+    c.p->drawRoundedRect(QRectF(thumb).adjusted(-1.5, -1.5, 1.5, 1.5), 9, 9);
+    const QString words = tr("Playing");
+    QFont f = c.bold;
+    f.setPointSizeF(f.pointSizeF() * 0.85);
+    const QFontMetrics fm(f);
+    const QRectF pill(thumb.left() + 8, thumb.top() + 8, fm.horizontalAdvance(words) + fm.height() + 14, fm.height() + 6);
+    c.p->setPen(Qt::NoPen);
+    c.p->setBrush(accent);
+    c.p->drawRoundedRect(pill, pill.height() / 2, pill.height() / 2);
+    const QColor ink = c.o.palette.color(QPalette::Active, QPalette::HighlightedText);
+    const double h = fm.height() * 0.55, x = pill.left() + 8, y = pill.center().y();
+    c.p->setBrush(ink);
+    c.p->drawPolygon(QPolygonF({QPointF(x, y - h / 2), QPointF(x + h * 0.85, y), QPointF(x, y + h / 2)})); // a play triangle
+    c.p->setPen(ink);
+    c.p->setFont(f);
+    c.p->drawText(pill.adjusted(fm.height() + 4, 0, 0, 0), Qt::AlignVCenter | Qt::AlignLeft, words);
 }
 
 /// A row of a side list: the thumbnail at the left, the words beside it, and a cross where it can be removed.
