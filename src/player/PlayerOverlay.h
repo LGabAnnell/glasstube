@@ -114,6 +114,25 @@ private:
     enum Feedback { None, Center, Left, Right, Top };
     void feedback(Feedback f, const QString &text, const QIcon &icon = {});
     void layoutBar();
+    struct Bar
+    {
+        int margin, y, height;
+    };
+    int placeInBar(QWidget *b, int x, int width, const Bar &bar);
+    int layoutLeft(const Bar &bar);
+    int layoutRight(const Bar &bar);
+    void layoutTop(const Bar &bar);
+    void layoutChapterButton(const Bar &bar, int leftEnd, int rightStart);
+    void createControls();
+    void paintAutoplaySwitch(QPainter *p, const QRectF &r);
+    void paintCaptionsButton(QPainter *p, const QRectF &r);
+    void createOffer();
+    void connectControls();
+    void connectSeekPreview();
+    void followPosition();
+    void followTimedComments();
+    void setUpTimers();
+    void setUpAnimations();
     void sync();
     void setShown(bool on);
     void expandVolume(bool on);
@@ -121,6 +140,20 @@ private:
     OverlayButton *button(const QString &tip, OverlayButton::Paint glyph);
     QString chapterAt(double t) const;
     void paintPreview(QPainter *p);
+    QString previewWords(double t) const;
+    QString segmentAt(double t) const;
+    void paintPreviewLabel(QPainter *p, double t, const QString &said, const QString &chapter);
+    void paintPreviewCard(QPainter *p, double t, const QStringList &lines);
+    void paintPreviewFrame(QPainter *p, const QRect &r, double t);
+    void paintStandIns(QPainter &p);
+    void paintCaptions(QPainter &p);
+    void paintControls(QPainter &p);
+    void paintTitle(QPainter &p);
+    void paintStatus(QPainter &p);
+    void paintFeedback(QPainter &p);
+    void paintCenterFeedback(QPainter &p, double t);
+    void paintSideFeedback(QPainter &p, double t);
+    void paintTopFeedback(QPainter &p);
     QRectF picture() const;
     void paintHeat(QPainter *p);
     QList<QPair<double, double>> m_heat;
@@ -135,6 +168,25 @@ private:
     bool m_panning = false;
     double m_flash = 0;
     void paintTimed(QPainter *p);
+    // the gear menu: PlayerMenus.cpp
+    void addHiddenButtons(QMenu *m);
+    void addPlaybackItems(QMenu *m);
+    void addSpeedMenu(QMenu *speed);
+    void addQualityMenu(QMenu *quality);
+    void addSponsorBlockMenu(QMenu *sb);
+    void addSponsorActions(QMenu *menu, const QString &category);
+    void addDislikesToggle(QMenu *m);
+    void addCaptionLanguages(QMenu *lang);
+    void addAutoTranslate(QMenu *menu);
+    void addOwnCaptionLooks(QMenu *m);
+    void addLookChoices(QMenu *m, const QString &title, const QList<QPair<QString, std::function<void(CaptionStyle &)>>> &list,
+                        const std::function<bool(int)> &checked);
+    void addLookToggle(QMenu *m, const QString &text, bool CaptionStyle::*field);
+    using OverrideItems = QList<QPair<QString, std::function<void(CaptionOverrides &)>>>;
+    void addOverrideChoices(QMenu *m, const QString &title, const OverrideItems &items, const std::function<bool(const CaptionOverrides &, int)> &checked);
+    void addOverrideColor(QMenu *m, const QString &title, QColor CaptionOverrides::*field);
+    void addOverrideOpacity(QMenu *m, const QString &title, double CaptionOverrides::*field);
+    void addOverrideFonts(QMenu *m);
     void captionOptions(QMenu *m);
     void captionMenu(class QMenu *m);
 

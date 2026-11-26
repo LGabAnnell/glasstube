@@ -20,13 +20,11 @@
 #include "theme/Motion.h"
 #include "youtube/YouTube.h"
 
-#include <QActionGroup>
 #include <QContextMenuEvent>
 #include <QDateTime>
 #include <QMenu>
 #include <QPainter>
 #include <QPainterPath>
-#include <QSettings>
 #include <QToolTip>
 #include <QWindow>
 
@@ -42,6 +40,33 @@ PlayerOverlay::PlayerOverlay(VideoSurface *video)
 {
     setMouseTracking(true);
     setFocusPolicy(Qt::ClickFocus);
+    createControls();
+    createOffer();
+    connectControls();
+    connectSeekPreview();
+    connect(m_video, &VideoSurface::positionChanged, this, &PlayerOverlay::followPosition);
+    connect(m_video, &VideoSurface::stateChanged, this, &PlayerOverlay::sync);
+
+    connect(&Thumbnails::self(), &Thumbnails::arrived, this, [this] {
+        if (m_seek->hoverTime() >= 0)
+            update();
+    });
+    for (QObject *o : std::initializer_list<QObject *> {m_mute, m_volume})
+        o->installEventFilter(this);
+    for (QWidget *w : {static_cast<QWidget *>(m_seek), static_cast<QWidget *>(m_volume)})
+        w->installEventFilter(this);
+    setUpTimers();
+    setUpAnimations();
+    m_showTimed = Settings::Player::timedComments.get();
+    setAutoplay(Settings::Player::autoplay.get());
+    setModes(false, false);
+    setPip(false);
+    sync();
+    wake();
+}
+
+void PlayerOverlay::createControls()
+{
     m_seek = new SeekBar(&m_fade, this);
     m_prev = button(tr("Previous (Shift+P)"), OverlayButton::themed([] { return Glyphs::theme("media-skip-backward"); }));
     m_play = button({}, OverlayButton::themed([this] {
@@ -59,30 +84,8 @@ PlayerOverlay::PlayerOverlay(VideoSurface *video)
         const QString t = chapterAt(m_video->position());
         p->drawText(r.adjusted(12, 0, -6, 0), Qt::AlignVCenter | Qt::AlignLeft, p->fontMetrics().elidedText(t, Qt::ElideRight, int(r.width()) - 18));
     });
-    m_auto = button({}, [this](QPainter *p, const QRectF &r) {
-        const QRectF track(r.center().x() - 16, r.center().y() - 7, 32, 14);
-        p->setPen(Qt::NoPen);
-        p->setBrush(QColor(255, 255, 255, m_autoplay ? 130 : 70));
-        p->drawRoundedRect(track, 7, 7);
-        const QPointF knob(m_autoplay ? track.right() - 8 : track.left() + 8, track.center().y());
-        p->setBrush(ink);
-        p->drawEllipse(knob, 9, 9);
-        p->setBrush(QColor(20, 20, 20));
-        if (m_autoplay)
-            p->drawPolygon(QPolygonF({knob + QPointF(-2.5, -4), knob + QPointF(4, 0), knob + QPointF(-2.5, 4)}));
-        else {
-            p->drawRect(QRectF(knob.x() - 3.5, knob.y() - 4, 2.5, 8));
-            p->drawRect(QRectF(knob.x() + 1, knob.y() - 4, 2.5, 8));
-        }
-    });
-    m_cc = button(tr("Captions (C)"), [this](QPainter *p, const QRectF &r) {
-        Glyphs::paint(p, Glyphs::Captions, QRectF(r.center() - QPointF(12, 12), QSizeF(24, 24)), ink, false);
-        if (m_video->subtitles() && m_video->hasSubtitles()) {
-            p->setPen(Qt::NoPen);
-            p->setBrush(palette().color(QPalette::Highlight));
-            p->drawRoundedRect(QRectF(r.center().x() - 10, r.bottom() - 9, 20, 3), 1.5, 1.5);
-        }
-    });
+    m_auto = button({}, [this](QPainter *p, const QRectF &r) { paintAutoplaySwitch(p, r); });
+    m_cc = button(tr("Captions (C)"), [this](QPainter *p, const QRectF &r) { paintCaptionsButton(p, r); });
     m_gear = button(tr("Settings"), OverlayButton::themed([] { return Glyphs::theme("configure"); }));
     m_theater = button({}, [this](QPainter *p, const QRectF &r) {
         Glyphs::paint(p, m_isTheater ? Glyphs::TheaterExit : Glyphs::Theater, QRectF(r.center() - QPointF(12, 12), QSizeF(24, 24)), ink, false);
@@ -99,6 +102,41 @@ PlayerOverlay::PlayerOverlay(VideoSurface *video)
     connect(m_shot, &QAbstractButton::clicked, this, &PlayerOverlay::takeScreenshot);
     connect(m_lookButton, &QAbstractButton::clicked, this, &PlayerOverlay::togglePicture);
     connect(m_note, &QAbstractButton::clicked, this, &PlayerOverlay::noteRequested);
+}
+
+/// A small switch, as on youtube.com: a play sign in the knob when on, a pause sign when off.
+void PlayerOverlay::paintAutoplaySwitch(QPainter *p, const QRectF &r)
+{
+    const QRectF track(r.center().x() - 16, r.center().y() - 7, 32, 14);
+    p->setPen(Qt::NoPen);
+    p->setBrush(QColor(255, 255, 255, m_autoplay ? 130 : 70));
+    p->drawRoundedRect(track, 7, 7);
+    const QPointF knob(m_autoplay ? track.right() - 8 : track.left() + 8, track.center().y());
+    p->setBrush(ink);
+    p->drawEllipse(knob, 9, 9);
+    p->setBrush(QColor(20, 20, 20));
+    if (m_autoplay)
+        p->drawPolygon(QPolygonF({knob + QPointF(-2.5, -4), knob + QPointF(4, 0), knob + QPointF(-2.5, 4)}));
+    else {
+        p->drawRect(QRectF(knob.x() - 3.5, knob.y() - 4, 2.5, 8));
+        p->drawRect(QRectF(knob.x() + 1, knob.y() - 4, 2.5, 8));
+    }
+}
+
+/// The CC box, underlined while captions show.
+void PlayerOverlay::paintCaptionsButton(QPainter *p, const QRectF &r)
+{
+    Glyphs::paint(p, Glyphs::Captions, QRectF(r.center() - QPointF(12, 12), QSizeF(24, 24)), ink, false);
+    if (m_video->subtitles() && m_video->hasSubtitles()) {
+        p->setPen(Qt::NoPen);
+        p->setBrush(palette().color(QPalette::Highlight));
+        p->drawRoundedRect(QRectF(r.center().x() - 10, r.bottom() - 9, 20, 3), 1.5, 1.5);
+    }
+}
+
+/// The button above the bar for "Skip: Sponsor" and the like. It stays visible when the controls fade.
+void PlayerOverlay::createOffer()
+{
     static const qreal always = 1; // the offer stays visible when the controls fade
     m_offer = new OverlayButton(
         &always, {},
@@ -119,7 +157,10 @@ PlayerOverlay::PlayerOverlay(VideoSurface *video)
     connect(m_close, &QAbstractButton::clicked, this, &PlayerOverlay::closeRequested);
     m_spin.setInterval(16);
     connect(&m_spin, &QTimer::timeout, this, qOverload<>(&QWidget::update));
+}
 
+void PlayerOverlay::connectControls()
+{
     connect(m_play, &QAbstractButton::clicked, this, [this] { m_video->setPaused(m_video->ended() ? false : !m_video->paused()); });
     connect(m_prev, &QAbstractButton::clicked, this, &PlayerOverlay::previousRequested);
     connect(m_next, &QAbstractButton::clicked, this, &PlayerOverlay::nextRequested);
@@ -139,7 +180,12 @@ PlayerOverlay::PlayerOverlay(VideoSurface *video)
         wake();
         update();
     });
-    // The moment a seek starts, show what is there; the sharp picture follows.
+}
+
+/// The moment a seek starts, the storyboard picture of that moment shows; the sharp picture follows.
+/// Resting on the bar fetches the moment under the pointer, so that a click there starts at once.
+void PlayerOverlay::connectSeekPreview()
+{
     connect(m_video, &VideoSurface::seekStarted, this, [this](double t, bool ready) {
         m_seekFade.stop();
         m_seekFrame = ready || !m_board.valid() ? QPixmap() : m_board.frame(t);
@@ -166,41 +212,41 @@ PlayerOverlay::PlayerOverlay(VideoSurface *video)
         if (m_seek->hoverTime() >= 0)
             m_video->prepareSeek(m_seek->hoverTime());
     });
-    connect(m_video, &VideoSurface::positionChanged, this, [this] {
-        if (m_showTimed && !m_timed.isEmpty()) {
-            const double pos = m_video->position();
-            int at = -1;
-            for (qsizetype i = 0; i < m_timed.size() && m_timed[i].time - 0.5 <= pos; ++i)
-                at = int(i);
-            m_timedAt = at;
-            if (at >= 0 && pos - m_timed[at].time < 6.2)
-                update(QRect(0, 0, qMin(width(), 420), height() * 2 / 3));
-        }
-        if (m_video->subtitles() && !m_captions.empty())
-            if (const int k = m_captions.key(m_video->position()); k != m_captionKey) {
-                m_captionKey = k;
-                update();
-            }
-        m_seek->setTimes(m_video->position(), m_video->duration(), m_video->buffered());
-        if (const QString c = chapterAt(m_video->position()); c != m_lastChapter || m_lastDuration != m_video->duration()) {
-            m_lastChapter = c;
-            m_lastDuration = m_video->duration();
-            layoutBar();
-        }
-        update(m_timeRect);
-        m_chapterButton->update();
-    });
-    connect(m_video, &VideoSurface::stateChanged, this, &PlayerOverlay::sync);
+}
 
-    connect(&Thumbnails::self(), &Thumbnails::arrived, this, [this] {
-        if (m_seek->hoverTime() >= 0)
+void PlayerOverlay::followPosition()
+{
+    if (m_showTimed && !m_timed.isEmpty())
+        followTimedComments();
+    if (m_video->subtitles() && !m_captions.empty())
+        if (const int k = m_captions.key(m_video->position()); k != m_captionKey) {
+            m_captionKey = k;
             update();
-    });
-    for (QObject *o : std::initializer_list<QObject *> {m_mute, m_volume})
-        o->installEventFilter(this);
-    for (QWidget *w : {static_cast<QWidget *>(m_seek), static_cast<QWidget *>(m_volume)})
-        w->installEventFilter(this);
+        }
+    m_seek->setTimes(m_video->position(), m_video->duration(), m_video->buffered());
+    if (const QString c = chapterAt(m_video->position()); c != m_lastChapter || m_lastDuration != m_video->duration()) {
+        m_lastChapter = c;
+        m_lastDuration = m_video->duration();
+        layoutBar();
+    }
+    update(m_timeRect);
+    m_chapterButton->update();
+}
 
+/// The comment about the moment playing now, shown over the video while it is fresh.
+void PlayerOverlay::followTimedComments()
+{
+    const double pos = m_video->position();
+    int at = -1;
+    for (qsizetype i = 0; i < m_timed.size() && m_timed[i].time - 0.5 <= pos; ++i)
+        at = int(i);
+    m_timedAt = at;
+    if (at >= 0 && pos - m_timed[at].time < 6.2)
+        update(QRect(0, 0, qMin(width(), 420), height() * 2 / 3));
+}
+
+void PlayerOverlay::setUpTimers()
+{
     m_hide.setSingleShot(true);
     m_hide.setInterval(2500);
     connect(&m_hide, &QTimer::timeout, this, [this] { setShown(false); });
@@ -212,6 +258,10 @@ PlayerOverlay::PlayerOverlay(VideoSurface *video)
         m_video->setSpeed(2);
         feedback(Top, tr("2× speed"));
     });
+}
+
+void PlayerOverlay::setUpAnimations()
+{
     const auto run = [this](QVariantAnimation &a, qreal &target, bool relayout) {
         a.setEasingCurve(QEasingCurve::OutCubic);
         connect(&a, &QVariantAnimation::valueChanged, this, [this, &target, relayout](const QVariant &v) {
@@ -225,12 +275,6 @@ PlayerOverlay::PlayerOverlay(VideoSurface *video)
     run(m_volumeAnim, m_volumeOpen, true);
     run(m_feedbackAnim, m_feedbackT, false);
     m_feedbackAnim.setEasingCurve(QEasingCurve::Linear);
-    m_showTimed = Settings::Player::timedComments.get();
-    setAutoplay(Settings::Player::autoplay.get());
-    setModes(false, false);
-    setPip(false);
-    sync();
-    wake();
 }
 
 OverlayButton *PlayerOverlay::button(const QString &tip, OverlayButton::Paint glyph)
@@ -477,43 +521,54 @@ void PlayerOverlay::expandVolume(bool on)
 
 void PlayerOverlay::layoutBar()
 {
-    const int m = m_isFull ? 20 : 10, h = 40, y = height() - h - (m_isFull ? 16 : 8);
-    const int w = width();
-    m_seek->setGeometry(m - 4, y - 24, w - 2 * m + 8, 22);
+    const Bar bar {m_isFull ? 20 : 10, height() - 40 - (m_isFull ? 16 : 8), 40};
+    m_seek->setGeometry(bar.margin - 4, bar.y - 24, width() - 2 * bar.margin + 8, 22);
     m_pills.clear();
+    const int leftEnd = layoutLeft(bar);
+    const int rightStart = layoutRight(bar);
+    layoutTop(bar);
+    layoutChapterButton(bar, leftEnd, rightStart);
+    update();
+}
 
-    int x = m;
-    const auto place = [&](QWidget *b, int bw) {
-        b->setVisible(bw > 0);
-        b->setGeometry(x, y, qMax(0, bw), h);
-        x += qMax(0, bw);
-    };
-    int start = x;
-    place(m_prev, w >= 420 ? h : 0);
-    place(m_play, h);
-    place(m_next, w >= 300 ? h : 0);
-    m_pills << QRect(start, y, x - start, h);
-    x += 6;
-    start = x;
-    place(m_mute, h);
-    place(m_volume, int(m_volumeOpen * 76));
-    m_pills << QRect(start, y, x - start, h);
+/// Places `b` at `x` in the bar, `width` wide (hidden at 0); returns where the next one goes.
+int PlayerOverlay::placeInBar(QWidget *b, int x, int width, const Bar &bar)
+{
+    b->setVisible(width > 0);
+    b->setGeometry(x, bar.y, qMax(0, width), bar.height);
+    return x + qMax(0, width);
+}
+
+/// Previous, play, next; the sound; the time. Each group on its own pill. Returns where they end.
+int PlayerOverlay::layoutLeft(const Bar &bar)
+{
+    const int w = width(), h = bar.height;
+    int x = bar.margin, start = x;
+    x = placeInBar(m_prev, x, w >= 420 ? h : 0, bar);
+    x = placeInBar(m_play, x, h, bar);
+    x = placeInBar(m_next, x, w >= 300 ? h : 0, bar);
+    m_pills << QRect(start, bar.y, x - start, h);
+    start = x += 6;
+    x = placeInBar(m_mute, x, h, bar);
+    x = placeInBar(m_volume, x, int(m_volumeOpen * 76), bar);
+    m_pills << QRect(start, bar.y, x - start, h);
     x += 6;
     const bool brief = w < 400; // only where we are, not how long it is
-    const int timeW = brief ? fontMetrics().horizontalAdvance(u"-00:00:00"_s.mid(m_video->duration() >= 3600 ? 0 : 3)) + 16
-                            : fontMetrics().horizontalAdvance(u"-00:00:00 / 00:00:00"_s.mid(m_video->duration() >= 3600 ? 0 : 6)) + 30;
-    m_timeRect = QRect(x, y, timeW, h);
+    const bool hours = m_video->duration() >= 3600;
+    const int timeW = brief ? fontMetrics().horizontalAdvance(u"-00:00:00"_s.mid(hours ? 0 : 3)) + 16
+                            : fontMetrics().horizontalAdvance(u"-00:00:00 / 00:00:00"_s.mid(hours ? 0 : 6)) + 30;
+    m_timeRect = QRect(x, bar.y, timeW, h);
     m_pills << m_timeRect;
-    x += timeW + 6;
+    return x + timeW + 6;
+}
 
-    const int leftEnd = x;
-    int r = w - m;
-    start = r;
-    const auto placeRight = [&](QWidget *b, int bw) {
-        b->setVisible(bw > 0);
-        r -= qMax(0, bw);
-        b->setGeometry(r, y, qMax(0, bw), h);
-    };
+/// The buttons on the right, from the edge inward; the less needed ones only where there is room. Returns where they start.
+int PlayerOverlay::layoutRight(const Bar &bar)
+{
+    const int w = width(), h = bar.height;
+    int r = w - bar.margin;
+    const int start = r;
+    const auto placeRight = [&](QWidget *b, int bw) { r = placeInBar(b, r - qMax(0, bw), bw, bar) - qMax(0, bw); };
     placeRight(m_full, h);
     placeRight(m_theater, m_isFull || m_isPip || w < 480 ? 0 : h);
     placeRight(m_pip, m_isPip || w >= 420 ? h : 0);
@@ -523,27 +578,34 @@ void PlayerOverlay::layoutBar()
     placeRight(m_lookButton, w >= 820 && !m_isPip ? h : 0);
     placeRight(m_note, w >= 880 && !m_isPip ? h : 0);
     placeRight(m_auto, w >= 620 && !m_isPip ? 52 : 0);
-    m_pills << QRect(r, y, start - r, h);
+    m_pills << QRect(r, bar.y, start - r, h);
+    return r;
+}
 
+/// Picture in picture's close button, and the offer ("Skip: Sponsor") above the bar.
+void PlayerOverlay::layoutTop(const Bar &bar)
+{
+    const int w = width(), h = bar.height;
     m_close->setVisible(m_isPip);
     m_close->setGeometry(w - h - 4, 4, h, h);
     if (m_isPip)
         m_pills << m_close->geometry();
     if (m_offer->isVisibleTo(this)) {
         const int ow = qMin(w - 20, fontMetrics().horizontalAdvance(m_offerText) + 36);
-        m_offer->setGeometry(w - m - ow, qMax(4, y - 24 - 46), ow, 38);
+        m_offer->setGeometry(w - bar.margin - ow, qMax(4, bar.y - 24 - 46), ow, 38);
     }
-
-    const int room = r - 6 - leftEnd;
-    const int want = m_chapters.isEmpty() ? 0 : fontMetrics().horizontalAdvance(chapterAt(m_video->position())) + 30;
-    const int cw = room >= 90 ? qMin(qMax(want, 90), qMin(room, 240)) : 0;
-    x = leftEnd;
-    place(m_chapterButton, m_chapters.isEmpty() ? 0 : cw);
-    if (m_chapterButton->isVisibleTo(this))
-        m_pills << QRect(leftEnd, y, cw, h);
-    update();
 }
 
+/// The current chapter's name, in the room left between the two groups.
+void PlayerOverlay::layoutChapterButton(const Bar &bar, int leftEnd, int rightStart)
+{
+    const int room = rightStart - 6 - leftEnd;
+    const int want = m_chapters.isEmpty() ? 0 : fontMetrics().horizontalAdvance(chapterAt(m_video->position())) + 30;
+    const int cw = room >= 90 ? qMin(qMax(want, 90), qMin(room, 240)) : 0;
+    placeInBar(m_chapterButton, leftEnd, m_chapters.isEmpty() ? 0 : cw, bar);
+    if (m_chapterButton->isVisibleTo(this))
+        m_pills << QRect(leftEnd, bar.y, cw, bar.height);
+}
 QString PlayerOverlay::chapterAt(double t) const
 {
     QString name;
@@ -562,6 +624,23 @@ void PlayerOverlay::paintEvent(QPaintEvent *)
         round.addRoundedRect(rect(), r, r);
         p.setClipPath(round);
     }
+    paintStandIns(p);
+    paintCaptions(p);
+    paintTimed(&p);
+    if (m_fade > 0.01)
+        paintControls(p);
+    paintStatus(p);
+    if (m_flash > 0.01) {
+        p.setOpacity(1);
+        p.fillRect(rect(), QColor(255, 255, 255, int(150 * m_flash * m_flash)));
+    }
+    if (m_feedback != None && m_feedbackT < 1)
+        paintFeedback(p);
+}
+
+/// Pictures shown in place of the video for a moment: the last frame of the previous video, or the storyboard while seeking.
+void PlayerOverlay::paintStandIns(QPainter &p)
+{
     if (m_heldAlpha > 0.01 && !m_held.isNull()) {
         p.setOpacity(m_heldAlpha);
         p.drawImage(rect(), m_held);
@@ -573,44 +652,58 @@ void PlayerOverlay::paintEvent(QPaintEvent *)
         p.drawPixmap(picture().toRect(), m_seekFrame);
         p.setOpacity(1);
     }
+}
+
+void PlayerOverlay::paintCaptions(QPainter &p)
+{
     if (m_video->subtitles() && !m_captions.empty()) {
         const double floor = height() - 10 - m_fade * 84;
         m_captionBox = m_captions.paint(&p, picture(), floor, m_video->position());
     } else {
         m_captionBox = {};
     }
-    paintTimed(&p);
-    if (m_fade > 0.01) {
-        p.setOpacity(m_fade);
-        QLinearGradient g(0, height() - 150, 0, height());
-        g.setColorAt(0, Qt::transparent);
-        g.setColorAt(1, QColor(0, 0, 0, 170));
-        p.fillRect(QRect(0, height() - 150, width(), 150), g);
-        if (m_isFull) {
-            QLinearGradient top(0, 0, 0, 110);
-            top.setColorAt(0, QColor(0, 0, 0, 160));
-            top.setColorAt(1, Qt::transparent);
-            p.fillRect(QRect(0, 0, width(), 110), top);
-            QFont f = font();
-            f.setPointSizeF(f.pointSizeF() * 1.4);
-            p.setFont(f);
-            p.setPen(ink);
-            p.drawText(QRect(24, 18, width() - 48, 40), Qt::AlignLeft | Qt::AlignVCenter,
-                       p.fontMetrics().elidedText(m_info.title, Qt::ElideRight, width() - 48));
-            p.setFont(font());
-        }
-        paintHeat(&p);
-        p.setPen(Qt::NoPen);
-        p.setBrush(pill);
-        for (const QRect &r : std::as_const(m_pills))
-            p.drawRoundedRect(r, 20, 20);
-        p.setPen(ink);
-        const double pos = m_video->position(), dur = m_video->duration();
-        p.drawText(m_timeRect, Qt::AlignCenter,
-                   (m_remaining ? u"-"_s + Duration::clock(dur - pos) : Duration::clock(pos)) + (width() < 400 ? QString() : u" / "_s + Duration::clock(dur)));
-        if (m_seek->hoverTime() >= 0)
-            paintPreview(&p);
-    }
+}
+
+void PlayerOverlay::paintControls(QPainter &p)
+{
+    p.setOpacity(m_fade);
+    QLinearGradient g(0, height() - 150, 0, height());
+    g.setColorAt(0, Qt::transparent);
+    g.setColorAt(1, QColor(0, 0, 0, 170));
+    p.fillRect(QRect(0, height() - 150, width(), 150), g);
+    if (m_isFull)
+        paintTitle(p);
+    paintHeat(&p);
+    p.setPen(Qt::NoPen);
+    p.setBrush(pill);
+    for (const QRect &r : std::as_const(m_pills))
+        p.drawRoundedRect(r, 20, 20);
+    p.setPen(ink);
+    const double pos = m_video->position(), dur = m_video->duration();
+    p.drawText(m_timeRect, Qt::AlignCenter,
+               (m_remaining ? u"-"_s + Duration::clock(dur - pos) : Duration::clock(pos)) + (width() < 400 ? QString() : u" / "_s + Duration::clock(dur)));
+    if (m_seek->hoverTime() >= 0)
+        paintPreview(&p);
+}
+
+/// In full screen, the title at the top, as on youtube.com.
+void PlayerOverlay::paintTitle(QPainter &p)
+{
+    QLinearGradient top(0, 0, 0, 110);
+    top.setColorAt(0, QColor(0, 0, 0, 160));
+    top.setColorAt(1, Qt::transparent);
+    p.fillRect(QRect(0, 0, width(), 110), top);
+    QFont f = font();
+    f.setPointSizeF(f.pointSizeF() * 1.4);
+    p.setFont(f);
+    p.setPen(ink);
+    p.drawText(QRect(24, 18, width() - 48, 40), Qt::AlignLeft | Qt::AlignVCenter, p.fontMetrics().elidedText(m_info.title, Qt::ElideRight, width() - 48));
+    p.setFont(font());
+}
+
+/// A spinning ring while loading; why not, if it cannot be played.
+void PlayerOverlay::paintStatus(QPainter &p)
+{
     if (m_video->loading()) {
         p.setOpacity(1);
         const int a = int(QDateTime::currentMSecsSinceEpoch() % 1000 * 360 / 1000);
@@ -625,47 +718,61 @@ void PlayerOverlay::paintEvent(QPaintEvent *)
         p.setPen(ink);
         p.drawText(rect().adjusted(30, 30, -30, -80), Qt::AlignCenter | Qt::TextWordWrap, tr("This video can’t be played\n%1").arg(m_video->error()));
     }
-    if (m_flash > 0.01) {
-        p.setOpacity(1);
-        p.fillRect(rect(), QColor(255, 255, 255, int(150 * m_flash * m_flash)));
+}
+
+/// What a key or a click just did: a ring in the middle, the side that was double-clicked, or words at the top.
+void PlayerOverlay::paintFeedback(QPainter &p)
+{
+    const double t = m_feedbackT, a = t < 0.5 ? 1 : 1 - (t - 0.5) * 2; // whole, then fading
+    p.setOpacity(a);
+    p.setPen(Qt::NoPen);
+    if (m_feedback == Center)
+        paintCenterFeedback(p, t);
+    else if (m_feedback == Left || m_feedback == Right)
+        paintSideFeedback(p, t);
+    else
+        paintTopFeedback(p);
+}
+
+void PlayerOverlay::paintCenterFeedback(QPainter &p, double t)
+{
+    const double r = 30 + 14 * t;
+    p.setBrush(QColor(0, 0, 0, 140));
+    p.drawEllipse(QRectF(rect()).center(), r, r);
+    p.drawPixmap(QRectF(rect()).center() - QPointF(16, 16), Glyphs::tinted(m_feedbackIcon, 32, devicePixelRatioF(), ink));
+}
+
+/// Seeking by double-clicking a side: that side lights up, its chevrons one after another.
+void PlayerOverlay::paintSideFeedback(QPainter &p, double t)
+{
+    const bool left = m_feedback == Left;
+    QPainterPath side;
+    const double ew = width() * 0.9, eh = height() * 1.6;
+    side.addEllipse(QRectF(left ? -ew * 0.68 : width() - ew * 0.32, (height() - eh) / 2, ew, eh));
+    p.setBrush(QColor(255, 255, 255, 34));
+    p.drawPath(side);
+    const QPointF c(left ? width() * 0.14 : width() * 0.86, height() / 2.0);
+    for (int i = 0; i < 3; ++i) { // chevrons light up one after another
+        const double phase = std::fmod(t * 3 + (left ? i : 2 - i) * 0.33, 1.0);
+        p.setBrush(QColor(255, 255, 255, int(90 + 165 * phase)));
+        const double x = c.x() + (i - 1) * 16, d = left ? -1 : 1;
+        p.drawPolygon(QPolygonF({QPointF(x - 5 * d, c.y() - 18), QPointF(x + 6 * d, c.y() - 10), QPointF(x - 5 * d, c.y() - 2)}));
     }
-    if (m_feedback != None && m_feedbackT < 1) {
-        const double t = m_feedbackT, a = t < 0.5 ? 1 : 1 - (t - 0.5) * 2;
-        p.setOpacity(a);
-        p.setPen(Qt::NoPen);
-        if (m_feedback == Center) {
-            const double r = 30 + 14 * t;
-            p.setBrush(QColor(0, 0, 0, 140));
-            p.drawEllipse(QRectF(rect()).center(), r, r);
-            p.drawPixmap(QRectF(rect()).center() - QPointF(16, 16), Glyphs::tinted(m_feedbackIcon, 32, devicePixelRatioF(), ink));
-        } else if (m_feedback == Left || m_feedback == Right) {
-            const bool left = m_feedback == Left;
-            QPainterPath side;
-            const double ew = width() * 0.9, eh = height() * 1.6;
-            side.addEllipse(QRectF(left ? -ew * 0.68 : width() - ew * 0.32, (height() - eh) / 2, ew, eh));
-            p.setBrush(QColor(255, 255, 255, 34));
-            p.drawPath(side);
-            const QPointF c(left ? width() * 0.14 : width() * 0.86, height() / 2.0);
-            for (int i = 0; i < 3; ++i) { // chevrons light up one after another
-                const double phase = std::fmod(t * 3 + (left ? i : 2 - i) * 0.33, 1.0);
-                p.setBrush(QColor(255, 255, 255, int(90 + 165 * phase)));
-                const double x = c.x() + (i - 1) * 16, d = left ? -1 : 1;
-                p.drawPolygon(QPolygonF({QPointF(x - 5 * d, c.y() - 18), QPointF(x + 6 * d, c.y() - 10), QPointF(x - 5 * d, c.y() - 2)}));
-            }
-            p.setPen(ink);
-            p.drawText(QRectF(c.x() - 90, c.y() + 4, 180, 26), Qt::AlignCenter, m_feedbackText);
-        } else {
-            QFont f = font();
-            f.setPointSizeF(f.pointSizeF() * 1.2);
-            p.setFont(f);
-            const int tw = p.fontMetrics().horizontalAdvance(m_feedbackText) + 32;
-            const QRectF r((width() - tw) / 2.0, height() * 0.1, tw, 36);
-            p.setBrush(QColor(0, 0, 0, 150));
-            p.drawRoundedRect(r, 18, 18);
-            p.setPen(ink);
-            p.drawText(r, Qt::AlignCenter, m_feedbackText);
-        }
-    }
+    p.setPen(ink);
+    p.drawText(QRectF(c.x() - 90, c.y() + 4, 180, 26), Qt::AlignCenter, m_feedbackText);
+}
+
+void PlayerOverlay::paintTopFeedback(QPainter &p)
+{
+    QFont f = font();
+    f.setPointSizeF(f.pointSizeF() * 1.2);
+    p.setFont(f);
+    const int tw = p.fontMetrics().horizontalAdvance(m_feedbackText) + 32;
+    const QRectF r((width() - tw) / 2.0, height() * 0.1, tw, 36);
+    p.setBrush(QColor(0, 0, 0, 150));
+    p.drawRoundedRect(r, 18, 18);
+    p.setPen(ink);
+    p.drawText(r, Qt::AlignCenter, m_feedbackText);
 }
 
 int PlayerOverlay::heatHeight() const
@@ -745,77 +852,96 @@ void PlayerOverlay::takeScreenshot()
     });
 }
 
-void PlayerOverlay::paintPreview(QPainter *p)
+/// What is known about the moment `t`, in a word: one's own note, else a comment about it, else "Most replayed".
+QString PlayerOverlay::previewWords(double t) const
 {
-    const double t = m_seek->hoverTime();
-    const int tw = qMin(200, width() / 3), th = tw * 9 / 16;
-    const QString chapter = chapterAt(t);
-    QString said; // a comment about this moment
+    const auto near = [&](double at) { return m_video->duration() > 0 && qAbs(at - t) / m_video->duration() * m_seek->width() < 5; };
+    QString said;
     for (const TimedComment &c : std::as_const(m_timed))
-        if (m_video->duration() > 0 && qAbs(c.time - t) / m_video->duration() * m_seek->width() < 5) {
+        if (near(c.time)) {
             said = c.author + u": "_s + c.text.simplified();
             break;
         }
-    for (const Mark &n : std::as_const(m_marks)) // one's own note comes before what others said
-        if (m_video->duration() > 0 && qAbs(n.time - t) / m_video->duration() * m_seek->width() < 5)
+    for (const Mark &n : std::as_const(m_marks))
+        if (near(n.time))
             said = n.text.simplified();
     if (said.isEmpty() && !m_heat.isEmpty() && heatHeight())
         for (const auto &[at, v] : std::as_const(m_heat))
             if (v > 0.985 && qAbs(at - t) / qMax(1.0, m_video->duration()) < 0.006)
                 said = tr("Most replayed");
-    QString segment;
+    return said;
+}
+
+QString PlayerOverlay::segmentAt(double t) const
+{
+    QString name;
     for (const Segment &g : m_seek->segments())
         if (t >= g.start && t <= qMax(g.end, g.start + 1))
-            segment = SponsorBlock::category(g.category).name;
-    if (YouTube::isReal(m_info.id) && !m_board.valid()) { // no frames known: a small label only
-        const QString text = (said.isEmpty() ? QString() : fontMetrics().elidedText(said, Qt::ElideRight, 260) + u" · "_s)
-            + (chapter.isEmpty() ? QString() : chapter + u" · "_s) + Duration::clock(t);
-        const int w = fontMetrics().horizontalAdvance(text) + 24, h = fontMetrics().height() + 10;
-        const QRect r(qBound(6, m_seek->hoverX() - w / 2, qMax(6, width() - w - 6)), m_seek->y() - h - 6 - qMax(0, heatHeight() - 10), w, h);
-        p->setPen(Qt::NoPen);
-        p->setBrush(QColor(0, 0, 0, 190));
-        p->drawRoundedRect(r, 8, 8);
-        p->setPen(ink);
-        p->drawText(r, Qt::AlignCenter, text);
-        return;
-    }
-    const int lines = (chapter.isEmpty() ? 1 : 2) + !segment.isEmpty() + !said.isEmpty(), fh = fontMetrics().height();
+            name = SponsorBlock::category(g.category).name;
+    return name;
+}
+
+/// Over the pointer resting on the seek bar: the picture of that moment and what is known about it.
+void PlayerOverlay::paintPreview(QPainter *p)
+{
+    const double t = m_seek->hoverTime();
+    const QString said = previewWords(t), chapter = chapterAt(t);
+    if (YouTube::isReal(m_info.id) && !m_board.valid()) // no frames known: a small label only
+        paintPreviewLabel(p, t, said, chapter);
+    else
+        paintPreviewCard(p, t, {said, segmentAt(t), chapter});
+}
+
+void PlayerOverlay::paintPreviewLabel(QPainter *p, double t, const QString &said, const QString &chapter)
+{
+    const QString text = (said.isEmpty() ? QString() : fontMetrics().elidedText(said, Qt::ElideRight, 260) + u" · "_s)
+        + (chapter.isEmpty() ? QString() : chapter + u" · "_s) + Duration::clock(t);
+    const int w = fontMetrics().horizontalAdvance(text) + 24, h = fontMetrics().height() + 10;
+    const QRect r(qBound(6, m_seek->hoverX() - w / 2, qMax(6, width() - w - 6)), m_seek->y() - h - 6 - qMax(0, heatHeight() - 10), w, h);
+    p->setPen(Qt::NoPen);
+    p->setBrush(QColor(0, 0, 0, 190));
+    p->drawRoundedRect(r, 8, 8);
+    p->setPen(ink);
+    p->drawText(r, Qt::AlignCenter, text);
+}
+
+/// The picture, then each line that is not empty, then the time.
+void PlayerOverlay::paintPreviewCard(QPainter *p, double t, const QStringList &lines)
+{
+    const int tw = qMin(200, width() / 3), th = tw * 9 / 16, fh = fontMetrics().height();
+    QStringList shown;
+    for (const QString &l : lines)
+        if (!l.isEmpty())
+            shown << fontMetrics().elidedText(l, Qt::ElideRight, tw);
+    shown << Duration::clock(t);
     const int x = qBound(8, m_seek->hoverX() - tw / 2, qMax(8, width() - tw - 8));
-    const QRect card(x, m_seek->y() - th - lines * fh - 18 - qMax(0, heatHeight() - 10), tw, th + lines * fh + 12);
+    const QRect card(x, m_seek->y() - th - int(shown.size()) * fh - 18 - qMax(0, heatHeight() - 10), tw, th + int(shown.size()) * fh + 12);
     p->setPen(Qt::NoPen);
     p->setBrush(QColor(0, 0, 0, 190));
     p->drawRoundedRect(card.adjusted(-4, -4, 4, 4), 10, 10);
-    QPainterPath clip;
-    clip.addRoundedRect(QRect(card.topLeft(), QSize(tw, th)), 7, 7);
-    p->save();
-    p->setClipPath(clip);
-    if (YouTube::isReal(m_info.id)) {
-        const QPixmap f = m_board.frame(t);
-        if (!f.isNull()) {
-            p->setRenderHint(QPainter::SmoothPixmapTransform);
-            p->drawPixmap(QRect(card.topLeft(), QSize(tw, th)), f);
-        }
-    } else {
-        p->drawPixmap(card.topLeft(), Thumbnails::self().get(m_info.id, QSize(tw, th), devicePixelRatioF(), int(t / 4)));
-    }
-    p->restore();
+    paintPreviewFrame(p, QRect(card.topLeft(), QSize(tw, th)), t);
     p->setPen(ink);
     int y = card.top() + th + 6;
-    if (!said.isEmpty()) {
-        p->drawText(QRect(card.left(), y, tw, fh), Qt::AlignCenter, fontMetrics().elidedText(said, Qt::ElideRight, tw));
+    for (const QString &l : std::as_const(shown)) {
+        p->drawText(QRect(card.left(), y, tw, fh), Qt::AlignCenter, l);
         y += fh;
     }
-    if (!segment.isEmpty()) {
-        p->drawText(QRect(card.left(), y, tw, fh), Qt::AlignCenter, segment);
-        y += fh;
-    }
-    if (!chapter.isEmpty()) {
-        p->drawText(QRect(card.left(), y, tw, fh), Qt::AlignCenter, fontMetrics().elidedText(chapter, Qt::ElideRight, tw));
-        y += fh;
-    }
-    p->drawText(QRect(card.left(), y, tw, fh), Qt::AlignCenter, Duration::clock(t));
 }
 
+void PlayerOverlay::paintPreviewFrame(QPainter *p, const QRect &r, double t)
+{
+    QPainterPath clip;
+    clip.addRoundedRect(r, 7, 7);
+    p->save();
+    p->setClipPath(clip);
+    if (!YouTube::isReal(m_info.id)) {
+        p->drawPixmap(r.topLeft(), Thumbnails::self().get(m_info.id, r.size(), devicePixelRatioF(), int(t / 4)));
+    } else if (const QPixmap f = m_board.frame(t); !f.isNull()) {
+        p->setRenderHint(QPainter::SmoothPixmapTransform);
+        p->drawPixmap(r, f);
+    }
+    p->restore();
+}
 void PlayerOverlay::feedback(Feedback f, const QString &text, const QIcon &icon)
 {
     m_feedback = f;
@@ -907,211 +1033,6 @@ void PlayerOverlay::frame(bool forward)
     m_video->stepFrame(forward);
 }
 
-void PlayerOverlay::openSettings()
-{
-    auto *m = new QMenu(this);
-    m->setAttribute(Qt::WA_DeleteOnClose);
-    // Whatever did not fit in the bar is still one click away.
-    const auto missing = [&](OverlayButton *b, const QString &text, const QIcon &icon) {
-        if (!b->isVisible())
-            connect(m->addAction(icon, text), &QAction::triggered, b, &QAbstractButton::click);
-    };
-    missing(m_prev, tr("Previous video"), Glyphs::theme("media-skip-backward"));
-    missing(m_next, tr("Next video"), Glyphs::theme("media-skip-forward"));
-    if (!m_isFull) {
-        missing(m_theater, m_isTheater ? tr("Default view") : tr("Theater mode"), Glyphs::icon(Glyphs::Theater));
-        missing(m_pip, tr("Picture in picture"), Glyphs::icon(Glyphs::Pip));
-    }
-    if (!m_isPip) {
-        missing(m_note, tr("Write a note here"), Glyphs::theme("document-edit"));
-        missing(m_lookButton, tr("Zoom and colors"), Glyphs::theme("adjustlevels", "color-management"));
-    }
-    missing(m_shot, tr("Save a screenshot"), Glyphs::theme("camera-photo", "insert-image"));
-    missing(m_auto, m_autoplay ? tr("Turn autoplay off") : tr("Turn autoplay on"), Glyphs::theme("media-playlist-normal"));
-    if (!m->isEmpty())
-        m->addSeparator();
-    QAction *heat = m->addAction(tr("Most replayed"));
-    heat->setCheckable(true);
-    heat->setChecked(Settings::Player::replayHeat.get());
-    heat->setEnabled(!m_heat.isEmpty());
-    connect(heat, &QAction::toggled, this, [this](bool on) {
-        Settings::Player::replayHeat.set(on);
-        update();
-    });
-    QMenu *speed = m->addMenu(Glyphs::theme("speedometer"), tr("Playback speed"));
-    auto *group = new QActionGroup(speed);
-    for (double s = 0.25; s <= 2.0; s += 0.25) {
-        QAction *a = speed->addAction(s == 1 ? tr("Normal") : u"%1×"_s.arg(s));
-        a->setCheckable(true);
-        a->setChecked(qFuzzyCompare(s, m_video->speed()));
-        group->addAction(a);
-        connect(a, &QAction::triggered, m_video, [v = m_video, s] { v->setSpeed(s); });
-    }
-    QMenu *quality = m->addMenu(Glyphs::theme("video-display"), tr("Quality"));
-    quality->setEnabled(!m_heights.isEmpty());
-    auto *qg = new QActionGroup(quality);
-    QList<int> heights = m_heights;
-    heights.prepend(0);
-    for (int h : std::as_const(heights)) {
-        QAction *a = quality->addAction(h == 0 ? tr("Best") : h >= 2160 ? tr("%1p (4K)").arg(h) : u"%1p"_s.arg(h));
-        a->setCheckable(true);
-        a->setChecked(h == m_video->maxHeight());
-        qg->addAction(a);
-        connect(a, &QAction::triggered, m_video, [v = m_video, h] { v->setMaxHeight(h); });
-    }
-    captionMenu(m->addMenu(Glyphs::icon(Glyphs::Captions), tr("Captions")));
-    QAction *loop = m->addAction(Glyphs::theme("media-playlist-repeat"), tr("Loop"));
-    loop->setCheckable(true);
-    loop->setChecked(m_video->looping());
-    connect(loop, &QAction::toggled, m_video, &VideoSurface::setLooping);
-
-    if (!m_isFull)
-        connect(m->addAction(Glyphs::theme("sidebar-show-right", "view-right-new"), tr("Show or hide the side panel (F10)")), &QAction::triggered, this,
-                &PlayerOverlay::panelRequested);
-    m->addSeparator();
-    QAction *how
-        = m->addAction(m_video->gpuDecoder().isEmpty() ? tr("Decoded by the processor · %1").arg(m_video->videoFacts())
-                                                       : tr("Decoded by the graphics card (%1) · %2").arg(m_video->gpuDecoder(), m_video->videoFacts()));
-    how->setEnabled(false);
-    m->addSeparator();
-    QMenu *sb = m->addMenu(tr("SponsorBlock"));
-    QAction *on = sb->addAction(tr("Use SponsorBlock"));
-    on->setCheckable(true);
-    on->setChecked(SponsorBlock::enabled());
-    connect(sb->addAction(Glyphs::theme("list-add"), tr("Mark a part here\t;")), &QAction::triggered, this, &PlayerOverlay::markRequested);
-    connect(sb->addAction(Glyphs::theme("document-send", "mail-send"), tr("Submit and vote…")), &QAction::triggered, this, &PlayerOverlay::segmentsRequested);
-    sb->addSeparator();
-    connect(on, &QAction::toggled, this, [this](bool v) {
-        SponsorBlock::setEnabled(v);
-        Q_EMIT sponsorSettingsChanged();
-    });
-    sb->addSeparator();
-    for (const auto &c : SponsorBlock::categories()) {
-        QPixmap dot(16, 16);
-        dot.fill(Qt::transparent);
-        QPainter dp(&dot);
-        dp.setRenderHint(QPainter::Antialiasing);
-        dp.setPen(Qt::NoPen);
-        dp.setBrush(c.color);
-        dp.drawEllipse(3, 3, 10, 10);
-        dp.end();
-        QMenu *cm = sb->addMenu(QIcon(dot), c.name);
-        cm->setEnabled(SponsorBlock::enabled());
-        auto *cg = new QActionGroup(cm);
-        const std::pair<SponsorBlock::Action, QString> choices[] = {{SponsorBlock::Skip, tr("Skip automatically")},
-                                                                    {SponsorBlock::Ask, tr("Show a skip button")},
-                                                                    {SponsorBlock::Mark, tr("Only show on the seek bar")},
-                                                                    {SponsorBlock::Off, tr("Ignore")}};
-        for (const auto &[act, text] : choices) {
-            if (c.id == "poi_highlight"_L1 && act == SponsorBlock::Skip)
-                continue;
-            QAction *a = cm->addAction(text);
-            a->setCheckable(true);
-            a->setChecked(SponsorBlock::action(c.id) == act);
-            cg->addAction(a);
-            connect(a, &QAction::triggered, this, [this, id = c.id, act] {
-                SponsorBlock::setAction(id, act);
-                Q_EMIT sponsorSettingsChanged();
-            });
-        }
-    }
-    QAction *ryd = m->addAction(Glyphs::icon(Glyphs::ThumbDown), tr("Show dislikes"));
-    ryd->setToolTip(tr("Estimates from Return YouTube Dislike"));
-    ryd->setCheckable(true);
-    QSettings cfg(QSettings::IniFormat, QSettings::UserScope, u"glasstube"_s, u"glasstube"_s);
-    ryd->setChecked(Settings::Player::dislikes.get());
-    connect(ryd, &QAction::toggled, this, [this](bool v) {
-        Settings::Player::dislikes.set(v);
-        Q_EMIT dislikeSettingChanged();
-    });
-
-    m_menuOpen = true;
-    connect(m, &QMenu::aboutToHide, this, [this] {
-        m_menuOpen = false;
-        wake();
-    });
-    const QPoint at = m_gear->mapToGlobal(QPoint(m_gear->width(), 0));
-    const QSize s = m->sizeHint();
-    m->popup(at - QPoint(s.width(), s.height() + 4));
-}
-
-/// The caption options of youtube.com; they apply wherever captions are drawn its way.
-void PlayerOverlay::captionOptions(QMenu *m)
-{
-    const CaptionOverrides now = m_captions.overrides();
-    const auto list = [&](const QString &title, const QList<QPair<QString, std::function<void(CaptionOverrides &)>>> &items,
-                          const std::function<bool(const CaptionOverrides &, int)> &checked) {
-        QMenu *sub = m->addMenu(title);
-        auto *g = new QActionGroup(sub);
-        for (qsizetype i = 0; i < items.size(); ++i) {
-            QAction *a = sub->addAction(items[i].first);
-            a->setCheckable(true);
-            a->setChecked(checked(now, int(i)));
-            g->addAction(a);
-            connect(a, &QAction::triggered, this, [this, f = items[i].second] {
-                f(m_captions.overrides());
-                m_captions.overridesChanged();
-                update();
-            });
-        }
-    };
-    using O = CaptionOverrides;
-    using Items = QList<QPair<QString, std::function<void(O &)>>>;
-    const QString own = tr("As the video has it");
-    Items fonts {{own, [](O &o) { o.font = 0; }}};
-    const std::pair<QString, int> families[]
-        = {{tr("Monospaced serif"), 1}, {tr("Proportional serif"), 2}, {tr("Monospaced sans-serif"), 3}, {tr("Proportional sans-serif"), 4}, {tr("Casual"), 5},
-           {tr("Cursive"), 6},          {tr("Small capitals"), 7}};
-    for (const auto &[n, v] : families)
-        fonts << qMakePair(n, std::function<void(O &)>([v = v](O &o) { o.font = v; }));
-    list(tr("Font family"), fonts, [](const O &o, int i) { return o.font == i; });
-    static const QColor colors[] = {{}, Qt::white, Qt::yellow, Qt::green, Qt::cyan, Qt::blue, Qt::magenta, Qt::red, Qt::black};
-    const QStringList names {own, tr("White"), tr("Yellow"), tr("Green"), tr("Cyan"), tr("Blue"), tr("Magenta"), tr("Red"), tr("Black")};
-    const auto color = [&](const QString &title, QColor O::*field) {
-        Items it;
-        for (int i = 0; i < 9; ++i)
-            it << qMakePair(names[i], std::function<void(O &)>([i, field](O &o) { o.*field = colors[i]; }));
-        list(title, it, [field](const O &o, int i) { return i ? (o.*field).isValid() && (o.*field).rgb() == colors[i].rgb() : !(o.*field).isValid(); });
-    };
-    static const double parts[] = {-1, 0, 0.25, 0.5, 0.75, 1};
-    const auto alpha = [&](const QString &title, double O::*field) {
-        Items it;
-        for (int i = 0; i < 6; ++i)
-            it << qMakePair(i ? u"%1 %"_s.arg(int(parts[i] * 100)) : own, std::function<void(O &)>([i, field](O &o) { o.*field = parts[i]; }));
-        list(title, it, [field](const O &o, int i) { return qAbs(o.*field - parts[i]) < 0.01; });
-    };
-    color(tr("Font color"), &O::ink);
-    Items sizes;
-    static const double s[] = {0.5, 0.75, 1, 1.5, 2, 3, 4};
-    for (int i = 0; i < 7; ++i)
-        sizes << qMakePair(u"%1 %"_s.arg(int(s[i] * 100)), std::function<void(O &)>([i](O &o) { o.size = s[i]; }));
-    list(tr("Font size"), sizes, [](const O &o, int i) { return qFuzzyCompare(o.size, s[i]); });
-    alpha(tr("Font opacity"), &O::inkAlpha);
-    color(tr("Background color"), &O::back);
-    alpha(tr("Background opacity"), &O::backAlpha);
-    color(tr("Window color"), &O::window);
-    alpha(tr("Window opacity"), &O::windowAlpha);
-    list(tr("Character edge style"),
-         {{own, [](O &o) { o.edge = -1; }},
-          {tr("None"), [](O &o) { o.edge = 0; }},
-          {tr("Drop shadow"), [](O &o) { o.edge = 4; }},
-          {tr("Raised"), [](O &o) { o.edge = 2; }},
-          {tr("Depressed"), [](O &o) { o.edge = 1; }},
-          {tr("Outline"), [](O &o) { o.edge = 3; }}},
-         [](const O &o, int i) {
-             static const int e[] = {-1, 0, 4, 2, 1, 3};
-             return o.edge == e[i];
-         });
-    m->addSeparator();
-    QAction *reset = m->addAction(tr("Reset"));
-    reset->setEnabled(now.any());
-    connect(reset, &QAction::triggered, this, [this] {
-        m_captions.overrides() = {};
-        m_captions.overridesChanged();
-        update();
-    });
-}
-
 /// "+" and "-": the next of YouTube's sizes. Plain captions follow their own size.
 void PlayerOverlay::captionSize(int d)
 {
@@ -1144,98 +1065,6 @@ void PlayerOverlay::captionOpacity(bool window)
     m_captions.overridesChanged();
     feedback(Top, (window ? tr("Caption window %1 %") : tr("Caption text %1 %")).arg(qRound(v * 100)));
     update();
-}
-
-void PlayerOverlay::captionMenu(QMenu *m)
-{
-    m->setEnabled(m_video->hasSubtitles());
-    QAction *on = m->addAction(tr("Show captions"));
-    on->setCheckable(true);
-    on->setChecked(m_video->subtitles());
-    connect(on, &QAction::toggled, m_video, &VideoSurface::setSubtitles);
-    QMenu *lang = m->addMenu(tr("Language"));
-    lang->setEnabled(m_tracks.size() > 1);
-    auto *lg = new QActionGroup(lang);
-    for (auto it = m_tracks.cbegin(); it != m_tracks.cend(); ++it) {
-        QAction *a = lang->addAction(it.value());
-        a->setCheckable(true);
-        a->setChecked(it.key() == m_track);
-        lg->addAction(a);
-        connect(a, &QAction::triggered, this, [this, code = it.key()] { Q_EMIT captionTrackRequested(code); });
-    }
-    if (!m_track.isEmpty()) { // what YouTube's own "Auto-translate" offers
-        QMenu *tr_ = lang->addMenu(tr("Auto-translate"));
-        lang->setEnabled(true);
-        static const char *const codes[] = {"ar", "bn", "de", "en", "es", "fa", "fil", "fr", "hi", "id", "it", "ja", "ko",      "ml",
-                                            "ms", "nl", "pl", "pt", "ru", "sw", "ta",  "th", "tr", "uk", "ur", "vi", "zh-Hans", "zh-Hant"};
-        QMap<QString, QString> names;
-        for (const char *c : codes)
-            names.insert(QLocale(QString::fromLatin1(c).replace('-'_L1, '_'_L1)).nativeLanguageName()
-                             + (QLatin1String(c) == "zh-Hant"_L1 ? u" (繁體)"_s : QString()),
-                         QString::fromLatin1(c));
-        for (auto it = names.cbegin(); it != names.cend(); ++it) {
-            QAction *a = tr_->addAction(it.key());
-            a->setCheckable(true);
-            a->setChecked(m_track.section('>'_L1, 1) == it.value());
-            connect(a, &QAction::triggered, this, [this, to = it.value()] { Q_EMIT captionTrackRequested(m_track.section('>'_L1, 0, 0) + '>'_L1 + to); });
-        }
-    }
-    const auto choices = [&](const QString &title, QList<QPair<QString, std::function<void(CaptionStyle &)>>> list, std::function<bool(int)> checked) {
-        QMenu *sub = m->addMenu(title);
-        auto *g = new QActionGroup(sub);
-        for (qsizetype i = 0; i < list.size(); ++i) {
-            QAction *a = sub->addAction(list[i].first);
-            a->setCheckable(true);
-            a->setChecked(checked(int(i)));
-            g->addAction(a);
-            connect(a, &QAction::triggered, this, [this, f = list[i].second] {
-                f(m_captions.style());
-                m_captions.style().save();
-                update();
-            });
-        }
-    };
-    const CaptionStyle now = m_captions.style();
-    choices(tr("Style"),
-            {{tr("Glass"), [](CaptionStyle &s) { s.back = CaptionStyle::Glass; }},
-             {tr("Solid"), [](CaptionStyle &s) { s.back = CaptionStyle::Box; }},
-             {tr("Outline"), [](CaptionStyle &s) { s.back = CaptionStyle::Outline; }},
-             {tr("YouTube"), [](CaptionStyle &s) { s.back = CaptionStyle::YouTube; }}},
-            [now](int i) { return int(now.back) == i; });
-    static const double sizes[] = {0.75, 1, 1.3, 1.7};
-    choices(tr("Size"),
-            {{tr("Small"), [](CaptionStyle &s) { s.scale = 0.75; }},
-             {tr("Medium"), [](CaptionStyle &s) { s.scale = 1; }},
-             {tr("Large"), [](CaptionStyle &s) { s.scale = 1.3; }},
-             {tr("Very large"), [](CaptionStyle &s) { s.scale = 1.7; }}},
-            [now](int i) { return qFuzzyCompare(sizes[i], now.scale); });
-    static const char *const colors[] = {"#ffffff", "#ffe66d", "#9be8ff", "#b8f2a6"};
-    choices(tr("Color"),
-            {{tr("White"), [](CaptionStyle &s) { s.color = QColor(u"#ffffff"_s); }},
-             {tr("Yellow"), [](CaptionStyle &s) { s.color = QColor(u"#ffe66d"_s); }},
-             {tr("Sky"), [](CaptionStyle &s) { s.color = QColor(u"#9be8ff"_s); }},
-             {tr("Mint"), [](CaptionStyle &s) { s.color = QColor(u"#b8f2a6"_s); }}},
-            [now](int i) { return now.color == QColor(QLatin1String(colors[i])); });
-    const auto toggle = [&](const QString &text, bool CaptionStyle::*field) {
-        QAction *a = m->addAction(text);
-        a->setCheckable(true);
-        a->setChecked(now.*field);
-        connect(a, &QAction::toggled, this, [this, field](bool v) {
-            m_captions.style().*field = v;
-            m_captions.style().save();
-            update();
-        });
-    };
-    toggle(tr("Show designed captions as designed"), &CaptionStyle::authored);
-    captionOptions(m->addMenu(tr("Options (as on YouTube)")));
-    m->addSeparator();
-    toggle(tr("Light up words as they are said"), &CaptionStyle::words);
-    toggle(tr("Bold"), &CaptionStyle::bold);
-    connect(m->addAction(tr("Reset position")), &QAction::triggered, this, [this] {
-        m_captions.style().place = CaptionStyle().place;
-        m_captions.style().save();
-        update();
-    });
 }
 
 bool PlayerOverlay::event(QEvent *e)
