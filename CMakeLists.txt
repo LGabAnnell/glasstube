@@ -51,6 +51,10 @@ target_link_libraries(captions_test PRIVATE glasstube_core Qt6::Test)
 add_executable(features_test tests/features_test.cpp tests/support/FakeDesktop.h tests/support/FakeSponsorBlock.h)
 target_link_libraries(features_test PRIVATE glasstube_core Qt6::Test)
 
+# The scenes recorded for the showcase (tools/showcase/scene.sh); built only when asked for.
+add_executable(showcase EXCLUDE_FROM_ALL tools/showcase/showcase.cpp)
+target_link_libraries(showcase PRIVATE glasstube_core Qt6::Test)
+
 # ctest --test-dir build -LE network  every test that needs no network (each in a hidden KWin)
 # ctest --test-dir build -L network   the tests that also talk to YouTube
 enable_testing()
