@@ -79,6 +79,17 @@ ShortsView::ShortsView(QWidget *parent)
 {
     setFocusPolicy(Qt::StrongFocus);
     setMouseTracking(true);
+    createCells();
+    createHeader();
+    createActions();
+    createCommentSheet();
+    createTimers();
+    m_actions->hide();
+}
+
+/// Four cells that take turns: the Short shown, the ones around it ready.
+void ShortsView::createCells()
+{
     for (auto &c : m_cells) {
         c = new ShortCell(this);
         c->hide();
@@ -93,6 +104,11 @@ ShortsView::ShortsView(QWidget *parent)
                 step(1);
         });
     }
+}
+
+/// Where Shorts come from, and the line that says what is happening.
+void ShortsView::createHeader()
+{
     m_sources = new ChipBar({tr("For you"), tr("Subscriptions")}, this);
     m_sources->hide();
     connect(m_sources, &ChipBar::picked, this, [this](const QString &n) { chooseSource(n == tr("Subscriptions")); });
@@ -100,7 +116,11 @@ ShortsView::ShortsView(QWidget *parent)
     m_state->setAlignment(Qt::AlignCenter);
     m_state->setWordWrap(true);
     m_state->setForegroundRole(QPalette::PlaceholderText);
+}
 
+/// The buttons beside the Short, as on youtube.com.
+void ShortsView::createActions()
+{
     m_actions = new QWidget(this);
     auto *col = new QVBoxLayout(m_actions);
     col->setContentsMargins(0, 0, 0, 0);
@@ -127,14 +147,7 @@ ShortsView::ShortsView(QWidget *parent)
     m_subscribe->setFocusPolicy(Qt::NoFocus);
     m_subscribe->setCheckable(true);
     col->addWidget(m_subscribe, 0, Qt::AlignHCenter);
-    connect(m_subscribe, &QPushButton::clicked, this, [this](bool on) {
-        if (!signedIn() || m_channelId.isEmpty()) {
-            m_subscribe->setChecked(false);
-            return;
-        }
-        m_subscribe->setText(on ? tr("Subscribed") : tr("Subscribe"));
-        Engine::self().act(u"subscribe"_s, {{u"channelId"_s, m_channelId}, {u"on"_s, on}}, [](const QString &) { ShortsPool::self().forgetChannels(); });
-    });
+    connect(m_subscribe, &QPushButton::clicked, this, &ShortsView::subscribe);
     m_like = button(Glyphs::icon(Glyphs::ThumbUp), tr("Like (L)"), [this] { rate(true); });
     m_dislike = button(Glyphs::icon(Glyphs::ThumbDown), tr("Dislike"), [this] { rate(false); });
     for (auto *b : {m_like, m_dislike})
@@ -151,7 +164,22 @@ ShortsView::ShortsView(QWidget *parent)
         Q_EMIT Library::self().notice(tr("Link copied"), {});
     });
     m_more = button(Glyphs::theme("overflow-menu", "view-more-symbolic"), tr("More"), [this] { menu(); });
+}
 
+/// Only signed in, and only to a channel that is known.
+void ShortsView::subscribe(bool on)
+{
+    if (!signedIn() || m_channelId.isEmpty()) {
+        m_subscribe->setChecked(false);
+        return;
+    }
+    m_subscribe->setText(on ? tr("Subscribed") : tr("Subscribe"));
+    Engine::self().act(u"subscribe"_s, {{u"channelId"_s, m_channelId}, {u"on"_s, on}}, [](const QString &) { ShortsPool::self().forgetChannels(); });
+}
+
+/// Comments slide in beside the Short.
+void ShortsView::createCommentSheet()
+{
     m_sheet = new QWidget(this);
     m_sheet->setAutoFillBackground(false);
     auto *sc = new QVBoxLayout(m_sheet);
@@ -169,7 +197,10 @@ ShortsView::ShortsView(QWidget *parent)
         if (current())
             current()->surface()->seek(s);
     });
+}
 
+void ShortsView::createTimers()
+{
     m_release = new QTimer(this);
     m_release->setSingleShot(true);
     m_release->setInterval(4000);
@@ -194,7 +225,6 @@ ShortsView::ShortsView(QWidget *parent)
         if (u == m_channelImage && current())
             m_channel->setIcon(QIcon(Thumbnails::self().avatar(u, current()->video().channel, 40, devicePixelRatioF())));
     });
-    m_actions->hide();
 }
 
 ShortCell *ShortsView::current() const

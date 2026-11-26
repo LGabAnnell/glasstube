@@ -61,6 +61,11 @@ protected:
 
 private:
     void buildToolBars();
+    QAction *addBarAction(const char *icon, const QString &text, const QKeySequence &key, std::function<void()> f);
+    void addBarSpacer();
+    QLineEdit *buildSearchField();
+    void buildMenu();
+    void addGlassSlider(QMenu *menu);
     void follow(const Link &l, bool newTab);
     void limitDecoding();
     void buildAccount();

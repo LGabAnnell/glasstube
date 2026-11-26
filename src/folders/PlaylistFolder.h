@@ -39,6 +39,10 @@ protected:
     void fit(const QSize &s) override;
 
 private:
+    class QLayout *buildHeading();
+    QWidget *buildTools();
+    VideoView *buildList();
+    void connectList();
     PlaylistFolder(TabPage *host, QWidget *from, const Video &list, const QString &local, const QRect &origin);
     static PlaylistFolder *show(QWidget *from, const Video &list, const QString &local, const QRect &origin);
     void load();

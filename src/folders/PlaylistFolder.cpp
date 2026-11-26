@@ -70,6 +70,30 @@ PlaylistFolder::PlaylistFolder(TabPage *host, QWidget *from, const Video &list, 
     auto *col = new QVBoxLayout(box());
     col->setContentsMargins(16, 14, 12, 10);
     col->setSpacing(8);
+    col->addLayout(buildHeading());
+    col->addWidget(buildTools());
+    m_filter = new QLineEdit;
+    m_filter->setPlaceholderText(tr("Search this playlist"));
+    m_filter->setClearButtonEnabled(true);
+    col->addWidget(m_filter);
+    m_busy = new BusyBar;
+    col->addWidget(m_busy);
+    m_state = new QLabel;
+    m_state->setAlignment(Qt::AlignCenter);
+    m_state->setWordWrap(true);
+    m_state->setForegroundRole(QPalette::PlaceholderText);
+    m_state->hide();
+    col->addWidget(m_state);
+    col->addWidget(buildList(), 1);
+    connectList();
+    header();
+    m_local.isEmpty() ? load() : fillLocal();
+    start();
+}
+
+/// The cover, the title, what the list holds and how long it is, and closing.
+QLayout *PlaylistFolder::buildHeading()
+{
     auto *head = new QHBoxLayout;
     head->setSpacing(14);
     m_cover = new QLabel;
@@ -101,7 +125,12 @@ PlaylistFolder::PlaylistFolder(TabPage *host, QWidget *from, const Video &list, 
     auto *shut = flatButton("window-close", {}, tr("Close (Esc)"));
     connect(shut, &QToolButton::clicked, this, [this] { close(); });
     head->addWidget(shut, 0, Qt::AlignTop);
-    col->addLayout(head);
+    return head;
+}
+
+/// Play all, shuffle, queue, transcripts, the total length and the menu.
+QWidget *PlaylistFolder::buildTools()
+{
     auto *tools = new QWidget;
     auto *flow = new FlowLayout(tools, 4);
     auto *play = flatButton("media-playback-start", tr("Play all"));
@@ -130,19 +159,12 @@ PlaylistFolder::PlaylistFolder(TabPage *host, QWidget *from, const Video &list, 
     });
     connect(texts, &QToolButton::clicked, this, &PlaylistFolder::saveTranscripts);
     connect(m_more, &QToolButton::clicked, this, &PlaylistFolder::menu);
-    col->addWidget(tools);
-    m_filter = new QLineEdit;
-    m_filter->setPlaceholderText(tr("Search this playlist"));
-    m_filter->setClearButtonEnabled(true);
-    col->addWidget(m_filter);
-    m_busy = new BusyBar;
-    col->addWidget(m_busy);
-    m_state = new QLabel;
-    m_state->setAlignment(Qt::AlignCenter);
-    m_state->setWordWrap(true);
-    m_state->setForegroundRole(QPalette::PlaceholderText);
-    m_state->hide();
-    col->addWidget(m_state);
+    return tools;
+}
+
+/// Kept playlists can be reordered and have videos removed; YouTube's only be watched.
+VideoView *PlaylistFolder::buildList()
+{
     m_model = new VideoModel(this);
     if (!m_local.isEmpty()) {
         m_model->setRemovable(true);
@@ -151,7 +173,12 @@ PlaylistFolder::PlaylistFolder(TabPage *host, QWidget *from, const Video &list, 
     m_view = new VideoView(VideoView::Compact);
     m_view->setModel(m_model);
     m_view->setProperty("listTitle", title());
-    col->addWidget(m_view, 1);
+    return m_view;
+}
+
+/// More is loaded near the end, and all of it when searching.
+void PlaylistFolder::connectList()
+{
     connect(m_view, &VideoView::openVideo, this, &PlaylistFolder::play);
     connect(m_view, &VideoView::openSection, m_host, &TabPage::goSection, Qt::QueuedConnection);
     const auto scrolled = [this, bar = m_view->verticalScrollBar()] {
@@ -171,9 +198,6 @@ PlaylistFolder::PlaylistFolder(TabPage *host, QWidget *from, const Video &list, 
         connect(m_model, &VideoModel::moved, this, [this](int a, int b) { Library::self().movePlaylistItem(m_local, a, b); }, Qt::QueuedConnection);
         connect(&Library::self(), &Library::playlistsChanged, this, &PlaylistFolder::fillLocal);
     }
-    header();
-    m_local.isEmpty() ? load() : fillLocal();
-    start();
 }
 
 QString PlaylistFolder::lengthText() const

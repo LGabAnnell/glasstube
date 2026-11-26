@@ -74,10 +74,33 @@ SegmentPanel::SegmentPanel(VideoSurface *video, SponsorSkipper *skipper, QWidget
     auto *col = new QVBoxLayout(this);
     col->setContentsMargins(14, 8, 10, 10);
     col->setSpacing(4);
+    col->addLayout(buildHead());
+    col->addWidget(buildLists(), 1);
+    m_status = new QLabel;
+    m_status->setWordWrap(true);
+    m_status->setForegroundRole(QPalette::PlaceholderText);
+    col->addWidget(m_status);
+
+    connect(m_video, &VideoSurface::positionChanged, this, &SegmentPanel::followPosition);
+    connect(m_skipper, &SponsorSkipper::segmentsChanged, this, [this] {
+        if (isVisible())
+            fillTheirs();
+    });
+    hide();
+}
+
+static QFont boldFont(QFont f)
+{
+    f.setBold(true);
+    return f;
+}
+
+/// The title, SponsorBlock's guidelines and closing.
+QLayout *SegmentPanel::buildHead()
+{
     auto *head = new QHBoxLayout;
     auto *title = new QLabel(u"SponsorBlock"_s);
-    QFont f = font();
-    f.setBold(true);
+    const QFont f = boldFont(font());
     title->setFont(f);
     head->addWidget(title, 1);
     auto *help = flatButton("help-about", {}, tr("What to mark, in SponsorBlock’s guidelines"));
@@ -86,8 +109,13 @@ SegmentPanel::SegmentPanel(VideoSurface *video, SponsorSkipper *skipper, QWidget
     auto *shut = flatButton("window-close", {}, tr("Close"));
     connect(shut, &QToolButton::clicked, this, &QWidget::hide);
     head->addWidget(shut);
-    col->addLayout(head);
+    return head;
+}
 
+/// The parts being marked, with marking and submitting; then the parts already on the video.
+QWidget *SegmentPanel::buildLists()
+{
+    const QFont f = boldFont(font());
     m_area = new QScrollArea;
     seeThrough(m_area);
     m_area->setWidgetResizable(true);
@@ -125,26 +153,19 @@ SegmentPanel::SegmentPanel(VideoSurface *video, SponsorSkipper *skipper, QWidget
     inner->addWidget(m_theirsBox);
     inner->addStretch();
     m_area->setWidget(box);
-    col->addWidget(m_area, 1);
-    m_status = new QLabel;
-    m_status->setWordWrap(true);
-    m_status->setForegroundRole(QPalette::PlaceholderText);
-    col->addWidget(m_status);
+    return m_area;
+}
 
-    connect(m_video, &VideoSurface::positionChanged, this, [this] {
-        const double pos = m_video->position();
-        if (m_previewTo >= 0 && pos >= m_previewFrom && pos < m_previewTo - 0.2) { // as it will be skipped
-            m_video->seek(m_previewTo);
-            m_previewFrom = m_previewTo = -1;
-        }
-        if (!m_drafts.isEmpty() && m_drafts.last().end < 0 && m_drafts.last().action != "poi"_L1)
-            changed(); // the open part grows on the bar
-    });
-    connect(m_skipper, &SponsorSkipper::segmentsChanged, this, [this] {
-        if (isVisible())
-            fillTheirs();
-    });
-    hide();
+/// A preview skips the part as it will be skipped; a part being marked grows on the bar as the video plays.
+void SegmentPanel::followPosition()
+{
+    const double pos = m_video->position();
+    if (m_previewTo >= 0 && pos >= m_previewFrom && pos < m_previewTo - 0.2) { // as it will be skipped
+        m_video->seek(m_previewTo);
+        m_previewFrom = m_previewTo = -1;
+    }
+    if (!m_drafts.isEmpty() && m_drafts.last().end < 0 && m_drafts.last().action != "poi"_L1)
+        changed(); // the open part grows on the bar
 }
 
 void SegmentPanel::setVideo(const QString &id)
@@ -229,184 +250,220 @@ void SegmentPanel::fill()
 
 void SegmentPanel::fillMine()
 {
-    while (auto *i = m_mine->takeAt(0)) {
+    clearLayout(m_mine);
+    for (int k = 0; k < m_drafts.size(); ++k)
+        m_mine->addWidget(buildDraftCard(k));
+    if (!m_drafts.isEmpty())
+        return;
+    auto *none = new QLabel(tr("Press ; where a sponsor, intro or other part starts, and again where it ends. Check it here, then submit it for everyone."));
+    none->setWordWrap(true);
+    none->setForegroundRole(QPalette::PlaceholderText);
+    m_mine->addWidget(none);
+}
+
+/// Empties a list made of widgets; they go once their events are done, since one may be asking for this.
+void SegmentPanel::clearLayout(QLayout *layout)
+{
+    while (auto *i = layout->takeAt(0)) {
         if (i->widget())
             i->widget()->deleteLater();
         delete i;
     }
-    const double duration = m_video->duration();
-    for (int k = 0; k < m_drafts.size(); ++k) {
-        const SponsorContrib::Draft d = m_drafts[k];
-        auto *card = new QWidget;
-        auto *cl = new QVBoxLayout(card);
-        cl->setContentsMargins(0, 0, 0, 0);
-        cl->setSpacing(2);
-        auto *top = new QHBoxLayout;
-        auto *kind = new QComboBox;
-        kind->setObjectName(u"kind"_s);
-        for (const QString &c : SponsorContrib::submittable())
-            kind->addItem(dot(SponsorBlock::category(c).color), SponsorBlock::category(c).name, c);
-        kind->setCurrentIndex(qMax(0, kind->findData(d.category)));
-        top->addWidget(kind, 1);
-        auto *act = new QComboBox;
-        act->setObjectName(u"action"_s);
-        for (const QString &a : SponsorContrib::actions(d.category))
-            act->addItem(a == "skip"_L1 ? tr("Skip") : a == "mute"_L1 ? tr("Mute") : tr("Point"), a);
-        act->setCurrentIndex(qMax(0, act->findData(d.action)));
-        act->setVisible(act->count() > 1);
-        top->addWidget(act);
-        auto *play = flatButton("media-playback-start", {}, tr("Preview: plays from just before it, skipping it as others will"));
-        auto *drop = flatButton("edit-delete", {}, tr("Remove"));
-        top->addWidget(play);
-        top->addWidget(drop);
-        cl->addLayout(top);
-        auto *times = new QHBoxLayout;
-        const auto timeField = [&](double t, const char *name, const QString &tip) {
-            auto *e = new QLineEdit(t >= 0 ? timeText(t) : QString());
-            e->setObjectName(QString::fromLatin1(name));
-            e->setPlaceholderText(tr("not yet"));
-            e->setMaximumWidth(fontMetrics().horizontalAdvance(u"00:00:00.0"_s) + 24);
-            auto *now = flatButton("chronometer", {}, tip);
-            times->addWidget(e);
-            times->addWidget(now);
-            return std::make_pair(e, now);
-        };
-        const bool point = d.action == "poi"_L1;
-        times->addWidget(new QLabel(point ? tr("At") : tr("From")));
-        auto [from, fromNow] = timeField(d.start, "start", tr("Set to now"));
-        QLineEdit *to = nullptr;
-        QToolButton *toNow = nullptr;
-        if (!point) {
-            times->addWidget(new QLabel(tr("to")));
-            std::tie(to, toNow) = timeField(d.end, "end", tr("Set to now"));
-        }
-        times->addStretch();
-        cl->addLayout(times);
-        const QString problem = SponsorContrib::problem(d, duration);
-        if (!problem.isEmpty()) {
-            auto *why = new QLabel(u"⚠ "_s + problem);
-            why->setObjectName(u"problem"_s);
-            why->setForegroundRole(QPalette::PlaceholderText);
-            cl->addWidget(why);
-        }
-        m_mine->addWidget(card);
-        connect(kind, &QComboBox::currentIndexChanged, this, [this, k, kind] {
-            auto &x = m_drafts[k];
-            x.category = kind->currentData().toString();
-            const auto allowed = SponsorContrib::actions(x.category);
-            if (!allowed.contains(x.action))
-                x.action = allowed.first();
-            Settings::SponsorBlock::lastCategory.set(x.category);
-            QTimer::singleShot(0, this, [this] { fill(); });
-        });
-        connect(act, &QComboBox::currentIndexChanged, this, [this, k, act] {
-            m_drafts[k].action = act->currentData().toString();
-            changed();
-        });
-        const auto edited = [this, k](QLineEdit *e, bool start) {
-            const double t = parseTime(e->text());
-            if (t < 0 && !e->text().trimmed().isEmpty())
-                return;
-            (start ? m_drafts[k].start : m_drafts[k].end) = e->text().trimmed().isEmpty() && !start ? -1 : t;
-            QTimer::singleShot(0, this, [this] { fill(); });
-        };
-        connect(from, &QLineEdit::editingFinished, this, [edited, from] { edited(from, true); });
-        connect(fromNow, &QToolButton::clicked, this, [this, k] {
-            m_drafts[k].start = m_video->position();
-            fill();
-        });
-        if (to) {
-            connect(to, &QLineEdit::editingFinished, this, [edited, to] { edited(to, false); });
-            connect(toNow, &QToolButton::clicked, this, [this, k] {
-                m_drafts[k].end = m_video->position();
-                fill();
-            });
-        }
-        connect(play, &QToolButton::clicked, this, [this, k] { preview(k); });
-        connect(drop, &QToolButton::clicked, this, [this, k] {
-            m_drafts.removeAt(k);
-            fill();
-        });
+}
+
+/// One part being marked: its kind and action, its times, and what is wrong with it, if anything.
+QWidget *SegmentPanel::buildDraftCard(int k)
+{
+    auto *card = new QWidget;
+    auto *cl = new QVBoxLayout(card);
+    cl->setContentsMargins(0, 0, 0, 0);
+    cl->setSpacing(2);
+    cl->addLayout(buildDraftKind(k));
+    cl->addLayout(buildDraftTimes(k));
+    const QString problem = SponsorContrib::problem(m_drafts[k], m_video->duration());
+    if (!problem.isEmpty()) {
+        auto *why = new QLabel(u"⚠ "_s + problem);
+        why->setObjectName(u"problem"_s);
+        why->setForegroundRole(QPalette::PlaceholderText);
+        cl->addWidget(why);
     }
-    if (m_drafts.isEmpty()) {
-        auto *none
-            = new QLabel(tr("Press ; where a sponsor, intro or other part starts, and again where it ends. Check it here, then submit it for everyone."));
-        none->setWordWrap(true);
-        none->setForegroundRole(QPalette::PlaceholderText);
-        m_mine->addWidget(none);
+    return card;
+}
+
+/// What kind of part it is, skip or mute, preview and remove.
+QLayout *SegmentPanel::buildDraftKind(int k)
+{
+    const SponsorContrib::Draft d = m_drafts[k];
+    auto *top = new QHBoxLayout;
+    auto *kind = new QComboBox;
+    kind->setObjectName(u"kind"_s);
+    for (const QString &c : SponsorContrib::submittable())
+        kind->addItem(dot(SponsorBlock::category(c).color), SponsorBlock::category(c).name, c);
+    kind->setCurrentIndex(qMax(0, kind->findData(d.category)));
+    top->addWidget(kind, 1);
+    auto *act = new QComboBox;
+    act->setObjectName(u"action"_s);
+    for (const QString &a : SponsorContrib::actions(d.category))
+        act->addItem(a == "skip"_L1 ? tr("Skip") : a == "mute"_L1 ? tr("Mute") : tr("Point"), a);
+    act->setCurrentIndex(qMax(0, act->findData(d.action)));
+    act->setVisible(act->count() > 1);
+    top->addWidget(act);
+    auto *play = flatButton("media-playback-start", {}, tr("Preview: plays from just before it, skipping it as others will"));
+    auto *drop = flatButton("edit-delete", {}, tr("Remove"));
+    top->addWidget(play);
+    top->addWidget(drop);
+    connect(kind, &QComboBox::currentIndexChanged, this, [this, k, kind] { setDraftKind(k, kind->currentData().toString()); });
+    connect(act, &QComboBox::currentIndexChanged, this, [this, k, act] {
+        m_drafts[k].action = act->currentData().toString();
+        changed();
+    });
+    connect(play, &QToolButton::clicked, this, [this, k] { preview(k); });
+    connect(drop, &QToolButton::clicked, this, [this, k] {
+        m_drafts.removeAt(k);
+        fill();
+    });
+    return top;
+}
+
+/// Another kind may not allow the action chosen: then the first it allows. The next part starts as this kind.
+void SegmentPanel::setDraftKind(int k, const QString &category)
+{
+    auto &x = m_drafts[k];
+    x.category = category;
+    const auto allowed = SponsorContrib::actions(x.category);
+    if (!allowed.contains(x.action))
+        x.action = allowed.first();
+    Settings::SponsorBlock::lastCategory.set(x.category);
+    QTimer::singleShot(0, this, [this] { fill(); }); // the combo box asking is about to go
+}
+
+/// "From … to …", or "At …" for a highlight; each with a button that takes the moment playing now.
+QLayout *SegmentPanel::buildDraftTimes(int k)
+{
+    const bool point = m_drafts[k].action == "poi"_L1;
+    auto *times = new QHBoxLayout;
+    times->addWidget(new QLabel(point ? tr("At") : tr("From")));
+    addTimeField(times, k, true);
+    if (!point) {
+        times->addWidget(new QLabel(tr("to")));
+        addTimeField(times, k, false);
     }
+    times->addStretch();
+    return times;
+}
+
+void SegmentPanel::addTimeField(QHBoxLayout *row, int k, bool start)
+{
+    const double t = start ? m_drafts[k].start : m_drafts[k].end;
+    auto *e = new QLineEdit(t >= 0 ? timeText(t) : QString());
+    e->setObjectName(start ? u"start"_s : u"end"_s);
+    e->setPlaceholderText(tr("not yet"));
+    e->setMaximumWidth(fontMetrics().horizontalAdvance(u"00:00:00.0"_s) + 24);
+    auto *now = flatButton("chronometer", {}, tr("Set to now"));
+    row->addWidget(e);
+    row->addWidget(now);
+    connect(e, &QLineEdit::editingFinished, this, [this, e, k, start] { setDraftTime(k, start, e->text()); });
+    connect(now, &QToolButton::clicked, this, [this, k, start] {
+        (start ? m_drafts[k].start : m_drafts[k].end) = m_video->position();
+        fill();
+    });
+}
+
+/// A typed time; an emptied end means "not marked yet". Text that is no time is left for the user to fix.
+void SegmentPanel::setDraftTime(int k, bool start, const QString &text)
+{
+    const double t = parseTime(text);
+    if (t < 0 && !text.trimmed().isEmpty())
+        return;
+    (start ? m_drafts[k].start : m_drafts[k].end) = text.trimmed().isEmpty() && !start ? -1 : t;
+    QTimer::singleShot(0, this, [this] { fill(); });
 }
 
 void SegmentPanel::fillTheirs()
 {
-    while (auto *i = m_theirs->takeAt(0)) {
-        if (i->widget())
-            i->widget()->deleteLater();
-        delete i;
-    }
+    clearLayout(m_theirs);
     const auto list = m_skipper->segments();
     m_theirsTitle->setVisible(!list.isEmpty());
-    for (const Segment &s : list) {
-        auto *row = new QWidget;
-        row->setObjectName(s.id);
-        auto *rl = new QHBoxLayout(row);
-        rl->setContentsMargins(0, 0, 0, 0);
-        rl->setSpacing(2);
-        const auto &c = SponsorBlock::category(s.category);
-        auto *what = new QToolButton;
-        what->setAutoRaise(true);
-        what->setIcon(dot(c.color));
-        what->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-        const QString when = s.action == "poi"_L1 ? timeText(s.start) : timeText(s.start) + u" – "_s + timeText(s.end);
-        what->setText(c.name + u"  "_s + when + (SponsorContrib::isMine(s.id) ? tr("  (yours)") : QString())
-                      + (s.action == "mute"_L1 ? tr("  muted") : QString()));
-        what->setToolTip(tr("Play from just before it"));
-        connect(what, &QToolButton::clicked, this, [this, s] {
-            m_video->seek(qMax(0.0, s.start - 2));
-            m_video->setPaused(false);
+    for (const Segment &s : list)
+        m_theirs->addWidget(buildSegmentRow(s));
+}
+
+/// A part someone marked: what and when (a click plays it), votes, and suggesting another kind.
+QWidget *SegmentPanel::buildSegmentRow(const Segment &s)
+{
+    auto *row = new QWidget;
+    row->setObjectName(s.id);
+    auto *rl = new QHBoxLayout(row);
+    rl->setContentsMargins(0, 0, 0, 0);
+    rl->setSpacing(2);
+    const auto &c = SponsorBlock::category(s.category);
+    auto *what = new QToolButton;
+    what->setAutoRaise(true);
+    what->setIcon(dot(c.color));
+    what->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    const QString when = s.action == "poi"_L1 ? timeText(s.start) : timeText(s.start) + u" – "_s + timeText(s.end);
+    what->setText(c.name + u"  "_s + when + (SponsorContrib::isMine(s.id) ? tr("  (yours)") : QString()) + (s.action == "mute"_L1 ? tr("  muted") : QString()));
+    what->setToolTip(tr("Play from just before it"));
+    connect(what, &QToolButton::clicked, this, [this, s] {
+        m_video->seek(qMax(0.0, s.start - 2));
+        m_video->setPaused(false);
+    });
+    rl->addWidget(what, 1, Qt::AlignLeft);
+    rl->addWidget(buildVoteButton(s, true));
+    rl->addWidget(buildVoteButton(s, false));
+    rl->addWidget(buildKindButton(s));
+    return row;
+}
+
+/// Parts without a real id (made-up ones) cannot be voted on.
+static bool canVote(const Segment &s)
+{
+    return s.id.size() > 8;
+}
+
+/// Pressed: a vote. Pressed again: the vote taken back.
+QToolButton *SegmentPanel::buildVoteButton(const Segment &s, bool up)
+{
+    auto *b = new QToolButton;
+    b->setObjectName(up ? u"up"_s : u"down"_s);
+    b->setAutoRaise(true);
+    b->setCheckable(true);
+    b->setChecked(SponsorContrib::myVote(s.id) == (up ? 1 : -1));
+    b->setIcon(Glyphs::icon(up ? Glyphs::ThumbUp : Glyphs::ThumbDown));
+    b->setToolTip(up ? tr("Right: keep it") : tr("Wrong: it should not be skipped"));
+    b->setEnabled(canVote(s));
+    connect(b, &QToolButton::clicked, this, [this, b, s, up](bool on) {
+        b->setEnabled(false);
+        const auto v = !on ? SponsorContrib::Undo : up ? SponsorContrib::Up : SponsorContrib::Down;
+        SponsorContrib::vote(s.id, v, this, [this, v](const QString &error) {
+            say(error.isEmpty() ? (v == SponsorContrib::Undo ? tr("Vote taken back") : tr("Thank you, your vote counts")) : error);
+            fillTheirs();
         });
-        rl->addWidget(what, 1, Qt::AlignLeft);
-        const bool real = !s.id.isEmpty() && s.id.size() > 8;
-        const int mine = SponsorContrib::myVote(s.id);
-        const auto voteButton = [&](bool up) {
-            auto *b = new QToolButton;
-            b->setObjectName(up ? u"up"_s : u"down"_s);
-            b->setAutoRaise(true);
-            b->setCheckable(true);
-            b->setChecked(mine == (up ? 1 : -1));
-            b->setIcon(Glyphs::icon(up ? Glyphs::ThumbUp : Glyphs::ThumbDown));
-            b->setToolTip(up ? tr("Right: keep it") : tr("Wrong: it should not be skipped"));
-            b->setEnabled(real);
-            connect(b, &QToolButton::clicked, this, [this, b, s, up](bool on) {
-                b->setEnabled(false);
-                const auto v = !on ? SponsorContrib::Undo : up ? SponsorContrib::Up : SponsorContrib::Down;
-                SponsorContrib::vote(s.id, v, this, [this, v](const QString &error) {
-                    say(error.isEmpty() ? (v == SponsorContrib::Undo ? tr("Vote taken back") : tr("Thank you, your vote counts")) : error);
-                    fillTheirs();
-                });
+    });
+    return b;
+}
+
+/// "It is really…": suggests another kind for a part. Highlights are moments, so they have none.
+QToolButton *SegmentPanel::buildKindButton(const Segment &s)
+{
+    auto *more = flatButton("overflow-menu", {}, tr("Another kind"));
+    if (more->icon().isNull())
+        more->setText(u"⋮"_s);
+    more->setEnabled(canVote(s) && s.action != "poi"_L1);
+    more->setPopupMode(QToolButton::InstantPopup);
+    auto *m = new QMenu(more);
+    m->addSection(tr("It is really…"));
+    for (const QString &k : SponsorContrib::submittable()) {
+        if (k == s.category || k == "poi_highlight"_L1)
+            continue;
+        connect(m->addAction(dot(SponsorBlock::category(k).color), SponsorBlock::category(k).name), &QAction::triggered, this, [this, s, k] {
+            SponsorContrib::changeCategory(s.id, k, this, [this, k](const QString &error) {
+                say(error.isEmpty() ? tr("Thank you, suggested as “%1”").arg(SponsorBlock::category(k).name) : error);
             });
-            rl->addWidget(b);
-        };
-        voteButton(true);
-        voteButton(false);
-        auto *more = flatButton("overflow-menu", {}, tr("Another kind"));
-        if (more->icon().isNull())
-            more->setText(u"⋮"_s);
-        more->setEnabled(real && s.action != "poi"_L1);
-        more->setPopupMode(QToolButton::InstantPopup);
-        auto *m = new QMenu(more);
-        m->addSection(tr("It is really…"));
-        for (const QString &k : SponsorContrib::submittable())
-            if (k != s.category && k != "poi_highlight"_L1)
-                connect(m->addAction(dot(SponsorBlock::category(k).color), SponsorBlock::category(k).name), &QAction::triggered, this, [this, s, k] {
-                    SponsorContrib::changeCategory(s.id, k, this, [this, k](const QString &error) {
-                        say(error.isEmpty() ? tr("Thank you, suggested as “%1”").arg(SponsorBlock::category(k).name) : error);
-                    });
-                });
-        more->setMenu(m);
-        rl->addWidget(more);
-        m_theirs->addWidget(row);
+        });
     }
+    more->setMenu(m);
+    return more;
 }
 
 void SegmentPanel::changed()

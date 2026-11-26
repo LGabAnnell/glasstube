@@ -777,34 +777,52 @@ void MainWindow::buildToolBars()
     m_tabRow->setMovable(false);
     m_tabRow->addWidget(m_strip = new TabStrip);
     addToolBarBreak();
-
     m_bar = addToolBar(tr("Main toolbar"));
     m_bar->setMovable(false);
     m_bar->setToolButtonStyle(Qt::ToolButtonIconOnly);
-    const auto add = [&](const char *ic, const QString &text, const QKeySequence &key, std::function<void()> f) {
-        QAction *a = m_bar->addAction(Glyphs::theme(ic), text);
-        a->setShortcut(key);
-        a->setToolTip(u"%1 (%2)"_s.arg(text, key.toString(QKeySequence::NativeText)));
-        if (f)
-            connect(a, &QAction::triggered, this, f);
-        else
-            a->setEnabled(false); // arrives in a later step
-        return a;
-    };
-    m_back = add("go-previous", tr("Back"), QKeySequence(Qt::ALT | Qt::Key_Left), [this] { page()->back(); });
-    m_forward = add("go-next", tr("Forward"), QKeySequence(Qt::ALT | Qt::Key_Right), [this] { page()->forward(); });
-    m_refresh = add("view-refresh", tr("Refresh"), QKeySequence(Qt::Key_F5), [this] { page()->reload(); });
-    add("sidebar-show", tr("Sidebar"), QKeySequence(Qt::Key_F9), [this] {
+    m_back = addBarAction("go-previous", tr("Back"), QKeySequence(Qt::ALT | Qt::Key_Left), [this] { page()->back(); });
+    m_forward = addBarAction("go-next", tr("Forward"), QKeySequence(Qt::ALT | Qt::Key_Right), [this] { page()->forward(); });
+    m_refresh = addBarAction("view-refresh", tr("Refresh"), QKeySequence(Qt::Key_F5), [this] { page()->reload(); });
+    addBarAction("sidebar-show", tr("Sidebar"), QKeySequence(Qt::Key_F9), [this] {
         if (watch() && m_theater && m_shell->size() > Metrics::Compact)
             toggleTheater();
         m_shell->toggle();
     });
-    const auto spacer = [&] {
-        auto *w = new QWidget;
-        w->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-        m_spacers << m_bar->addWidget(w);
-    };
-    spacer();
+    addBarSpacer();
+    m_searchAction = m_bar->addWidget(buildSearchField());
+    m_search->installEventFilter(this);
+    addBarSpacer();
+    m_bell = addBarAction("notifications", tr("Notifications"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_N), [this] { toggleBell(); });
+    m_searchButton = new QToolButton;
+    m_searchButton->setIcon(Glyphs::theme("search"));
+    m_searchButton->setToolTip(tr("Search (Ctrl+L)"));
+    connect(m_searchButton, &QToolButton::clicked, this, [this] { openSearch(true); });
+    m_bar->addWidget(m_searchButton)->setVisible(false);
+    buildAccount();
+    buildSuggestions();
+    buildMenu();
+}
+
+QAction *MainWindow::addBarAction(const char *icon, const QString &text, const QKeySequence &key, std::function<void()> f)
+{
+    QAction *a = m_bar->addAction(Glyphs::theme(icon), text);
+    a->setShortcut(key);
+    a->setToolTip(u"%1 (%2)"_s.arg(text, key.toString(QKeySequence::NativeText)));
+    connect(a, &QAction::triggered, this, f);
+    return a;
+}
+
+/// Room that grows, so that the search field sits in the middle.
+void MainWindow::addBarSpacer()
+{
+    auto *w = new QWidget;
+    w->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    m_spacers << m_bar->addWidget(w);
+}
+
+/// Searching, or opening a pasted link.
+QLineEdit *MainWindow::buildSearchField()
+{
     m_search = new QLineEdit;
     m_search->setPlaceholderText(tr("Search or paste a link"));
     m_search->setClearButtonEnabled(true);
@@ -822,39 +840,14 @@ void MainWindow::buildToolBars()
             page()->goSection(u"Search:"_s + t);
         page()->setFocus();
     });
-    m_searchAction = m_bar->addWidget(m_search);
-    m_search->installEventFilter(this);
-    spacer();
-    m_bell = add("notifications", tr("Notifications"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_N), [this] { toggleBell(); });
-    m_searchButton = new QToolButton;
-    m_searchButton->setIcon(Glyphs::theme("search"));
-    m_searchButton->setToolTip(tr("Search (Ctrl+L)"));
-    connect(m_searchButton, &QToolButton::clicked, this, [this] { openSearch(true); });
-    m_bar->addWidget(m_searchButton)->setVisible(false);
-    buildAccount();
-    buildSuggestions();
+    return m_search;
+}
 
+/// The menu behind the button at the end of the toolbar.
+void MainWindow::buildMenu()
+{
     auto *menu = m_menu = new QMenu(this);
-    auto *glassBox = new QWidget;
-    auto *row = new QHBoxLayout(glassBox);
-    row->addWidget(new QLabel(tr("Glass")));
-    auto *slider = new QSlider(Qt::Horizontal);
-    auto *value = new QLabel(QString::number(m_glass->amount()));
-    value->setMinimumWidth(fontMetrics().horizontalAdvance(u"100"_s));
-    slider->setRange(0, 100);
-    slider->setValue(m_glass->amount());
-    slider->setMinimumWidth(140);
-    slider->setEnabled(m_glass->active());
-    row->addWidget(slider);
-    row->addWidget(value);
-    connect(slider, &QSlider::valueChanged, this, [this, value](int v) {
-        m_glass->setAmount(v);
-        Settings::Look::glass.set(v);
-        value->setNum(v);
-    });
-    auto *wa = new QWidgetAction(menu);
-    wa->setDefaultWidget(glassBox);
-    menu->addAction(wa);
+    addGlassSlider(menu);
     menu->addSeparator();
     auto *cards = menu->addMenu(Glyphs::theme("view-grid-symbolic", "view-grid"), tr("Card size"));
     cards->addAction(Glyphs::theme("zoom-in"), tr("Larger"), QKeySequence(Qt::CTRL | Qt::Key_Plus), this, [] { CardSize::self().change(1.15); });
@@ -891,6 +884,31 @@ void MainWindow::buildToolBars()
     burger->setPopupMode(QToolButton::InstantPopup);
     burger->setMenu(menu);
     m_bar->addWidget(burger);
+}
+
+/// How much of the desktop shows through the window.
+void MainWindow::addGlassSlider(QMenu *menu)
+{
+    auto *glassBox = new QWidget;
+    auto *row = new QHBoxLayout(glassBox);
+    row->addWidget(new QLabel(tr("Glass")));
+    auto *slider = new QSlider(Qt::Horizontal);
+    auto *value = new QLabel(QString::number(m_glass->amount()));
+    value->setMinimumWidth(fontMetrics().horizontalAdvance(u"100"_s));
+    slider->setRange(0, 100);
+    slider->setValue(m_glass->amount());
+    slider->setMinimumWidth(140);
+    slider->setEnabled(m_glass->active());
+    row->addWidget(slider);
+    row->addWidget(value);
+    connect(slider, &QSlider::valueChanged, this, [this, value](int v) {
+        m_glass->setAmount(v);
+        Settings::Look::glass.set(v);
+        value->setNum(v);
+    });
+    auto *wa = new QWidgetAction(menu);
+    wa->setDefaultWidget(glassBox);
+    menu->addAction(wa);
 }
 
 void MainWindow::buildAccount()

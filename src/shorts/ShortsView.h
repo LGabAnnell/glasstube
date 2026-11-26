@@ -56,6 +56,12 @@ protected:
     void paintEvent(QPaintEvent *e) override;
 
 private:
+    void createCells();
+    void createHeader();
+    void createActions();
+    void createCommentSheet();
+    void createTimers();
+    void subscribe(bool on);
     void layoutAll();
     void animate();
     void settle(int target);

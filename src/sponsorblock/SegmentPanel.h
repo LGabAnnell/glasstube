@@ -36,8 +36,21 @@ Q_SIGNALS:
 
 private:
     void fill();
+    QLayout *buildHead();
+    QWidget *buildLists();
+    void followPosition();
     void fillMine();
+    static void clearLayout(class QLayout *layout);
+    QWidget *buildDraftCard(int k);
+    QLayout *buildDraftKind(int k);
+    void setDraftKind(int k, const QString &category);
+    QLayout *buildDraftTimes(int k);
+    void addTimeField(class QHBoxLayout *row, int k, bool start);
+    void setDraftTime(int k, bool start, const QString &text);
     void fillTheirs();
+    QWidget *buildSegmentRow(const Segment &s);
+    class QToolButton *buildVoteButton(const Segment &s, bool up);
+    QToolButton *buildKindButton(const Segment &s);
     void changed(); // drafts edited: the bar and the button follow
     void say(const QString &text);
     void place();
