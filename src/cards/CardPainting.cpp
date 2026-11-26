@@ -44,10 +44,14 @@ QColor CardPainting::faded(const QPalette &p)
     return c;
 }
 
-/// Word-wrapped text limited to `lines`, the last one elided. Returns the lines used.
+/// Word-wrapped text limited to `lines`, the last one elided. A word too long for a line is broken
+/// inside it, so it never runs into the card beside. Returns the lines used.
 int CardPainting::drawLines(QPainter *p, const QRectF &r, const QString &text, const QFont &f, int lines)
 {
     QTextLayout tl(text, f);
+    QTextOption wrap;
+    wrap.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+    tl.setTextOption(wrap);
     const QFontMetricsF fm(f);
     tl.beginLayout();
     int n = 0;
@@ -57,8 +61,8 @@ int CardPainting::drawLines(QPainter *p, const QRectF &r, const QString &text, c
             break;
         l.setLineWidth(r.width());
         const bool more = l.textStart() + l.textLength() < text.size();
-        const QString part
-            = n == lines - 1 && more ? fm.elidedText(text.mid(l.textStart()), Qt::ElideRight, r.width()) : text.mid(l.textStart(), l.textLength());
+        const QString part = fm.elidedText(n == lines - 1 && more ? text.mid(l.textStart()) : text.mid(l.textStart(), l.textLength()).trimmed(), Qt::ElideRight,
+                                           r.width());
         p->setFont(f);
         p->drawText(QPointF(r.x(), r.y() + fm.ascent() + n * fm.height()), part);
     }

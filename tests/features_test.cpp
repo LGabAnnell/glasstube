@@ -5,6 +5,7 @@
 #include "app/MainWindow.h"
 #include "app/TabPage.h"
 #include "cards/CardMenu.h"
+#include "cards/CardPainting.h"
 #include "cards/CardPreview.h"
 #include "cards/Shelf.h"
 #include "cards/VideoDelegate.h"
@@ -1891,6 +1892,28 @@ private Q_SLOTS:
             shot(u"shorts%1"_s.arg(z.width()));
         }
         w->resize(1500, 920);
+    }
+    void longWordsStayInTheirCard()
+    {
+        // a title that is one long word ("SymphonySketchpad...") is broken inside it, not drawn over the next card
+        QImage img(400, 120, QImage::Format_ARGB32_Premultiplied);
+        img.fill(Qt::transparent);
+        QPainter p(&img);
+        p.setPen(Qt::white);
+        QFont f = w->font();
+        f.setBold(true);
+        const QRectF card(10, 10, 120, QFontMetrics(f).height() * 2);
+        const int used = CardPainting::drawLines(&p, card, u"SymphonySketchpadDrawingOfSceneryForKids 4"_s, f, 2);
+        p.end();
+        QCOMPARE(used, 2);
+        int inked = 0;
+        for (int y = 0; y < img.height(); ++y)
+            for (int x = 0; x < img.width(); ++x)
+                if (qAlpha(img.pixel(x, y)) > 40) {
+                    QVERIFY2(x <= card.right() + 1, qPrintable(u"ink at %1,%2"_s.arg(x).arg(y)));
+                    ++inked;
+                }
+        QVERIFY(inked > 200); // and it was drawn
     }
     void cardsThatCameWithTheirRow()
     {
