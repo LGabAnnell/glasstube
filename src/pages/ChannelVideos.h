@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 #pragma once
-#include "services/ChannelIndex.h"
-#include "services/Engine.h"
+#include "youtube/ChannelIndex.h"
+#include "youtube/Engine.h"
 
 #include <QWidget>
 class Page;

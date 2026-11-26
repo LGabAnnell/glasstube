@@ -41,18 +41,3 @@ private:
     bool m_stylePaints = false;
     int m_amount = 50;
 };
-
-/// A plain container that paints one translucent layer of a palette role.
-class GlassPane : public QWidget
-{
-    Q_OBJECT
-public:
-    GlassPane(QPalette::ColorRole role, qreal density, QWidget *parent = nullptr);
-
-protected:
-    void paintEvent(QPaintEvent *) override;
-
-private:
-    QPalette::ColorRole m_role;
-    qreal m_density;
-};

@@ -3,11 +3,12 @@
 
 #include "widgets/ChannelHeader.h"
 
-#include "app/PictureFolder.h"
-#include "services/YouTube.h"
+#include "folders/PictureFolder.h"
+#include "media/Thumbnails.h"
+#include "theme/FrameClock.h"
 #include "theme/Glyphs.h"
 #include "theme/Metrics.h"
-#include "widgets/Common.h"
+#include "widgets/FlatButton.h"
 
 #include <QHBoxLayout>
 #include <QLabel>
@@ -46,7 +47,7 @@ ChannelHeader::ChannelHeader(QWidget *parent)
         m_more->setText(u"⋮"_s);
     row->addWidget(m_more);
     connect(m_sub, &QPushButton::clicked, this, &ChannelHeader::subscribeClicked);
-    connect(&Thumbs::self(), &Thumbs::arrived, this, [this] { update(); });
+    connect(&Thumbnails::self(), &Thumbnails::arrived, this, [this] { update(); });
     setCursor(Qt::ArrowCursor);
     arrange();
 }
@@ -211,7 +212,7 @@ void ChannelHeader::paintEvent(QPaintEvent *)
     const double open = opened();
     const qreal dpr = devicePixelRatioF();
     const int banner = qRound(bannerHeight() * open);
-    const QPixmap picture = m_info.avatar.isEmpty() ? QPixmap() : Thumbs::self().raw(m_info.avatar);
+    const QPixmap picture = m_info.avatar.isEmpty() ? QPixmap() : Thumbnails::self().raw(m_info.avatar);
     if (banner > 2) {
         const QRectF r(4, 0, width() - 8, banner);
         p.save();
@@ -220,7 +221,7 @@ void ChannelHeader::paintEvent(QPaintEvent *)
         round.addRoundedRect(r, 14, 14);
         p.setClipPath(round);
         const QString address = m_info.banner(int(r.width() * dpr));
-        const QPixmap pm = address.isEmpty() ? QPixmap() : Thumbs::self().raw(address);
+        const QPixmap pm = address.isEmpty() ? QPixmap() : Thumbnails::self().raw(address);
         if (!pm.isNull()) {
             const QSizeF full(r.width(), bannerHeight()), fit = QSizeF(pm.size()).scaled(full, Qt::KeepAspectRatioByExpanding);
             p.drawPixmap(QRectF(QPointF(r.center().x() - fit.width() / 2, r.center().y() - fit.height() / 2), fit), pm, QRectF(pm.rect()));
@@ -247,7 +248,7 @@ void ChannelHeader::paintEvent(QPaintEvent *)
         p.setBrush(ring);
         p.drawEllipse(circle.adjusted(-3, -3, 3, 3));
     }
-    p.drawPixmap(at, Thumbs::self().avatar(m_info.avatar, m_info.name, d, dpr));
+    p.drawPixmap(at, Thumbnails::self().avatar(m_info.avatar, m_info.name, d, dpr));
     if (m_info.verified) {
         const int s = m_name->fontMetrics().height() * 6 / 10;
         const QRectF v(m_name->geometry().right() + 4, m_name->geometry().center().y() - s / 2.0 + 1, s, s);

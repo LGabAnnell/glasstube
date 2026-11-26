@@ -3,9 +3,10 @@
 
 #include "theme/Hero.h"
 
+#include "media/VideoSurface.h"
+#include "theme/FrameClock.h"
 #include "theme/Motion.h"
 #include "theme/Spring.h"
-#include "watch/VideoSurface.h"
 
 #include <QDateTime>
 #include <QPainter>

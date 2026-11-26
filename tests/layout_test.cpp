@@ -5,13 +5,15 @@
 #include "app/MainWindow.h"
 #include "app/Shell.h"
 #include "app/TabPage.h"
-#include "dialogs/DownloadDialog.h"
-#include "services/Engine.h"
+#include "downloads/DownloadDialog.h"
+#include "media/VideoSurface.h"
+#include "player/OverlayButton.h"
+#include "player/PlayerOverlay.h"
+#include "theme/FrameClock.h"
 #include "theme/Spring.h"
-#include "watch/PlayerOverlay.h"
-#include "watch/VideoSurface.h"
 #include "watch/WatchPage.h"
 #include "widgets/FlowLayout.h"
+#include "youtube/Engine.h"
 
 #include <QAbstractButton>
 #include <QAbstractScrollArea>

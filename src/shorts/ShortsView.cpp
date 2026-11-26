@@ -3,25 +3,29 @@
 
 #include "shorts/ShortsView.h"
 
-#include "data/Library.h"
-#include "data/Settings.h"
-#include "dialogs/CommentsDialog.h"
-#include "dialogs/DownloadDialog.h"
-#include "dialogs/SaveMenu.h"
-#include "dialogs/SignInDialog.h"
-#include "dialogs/TranscriptMenu.h"
-#include "services/Engine.h"
-#include "services/MediaCache.h"
-#include "services/ShortsPool.h"
-#include "services/StreamResolver.h"
-#include "services/YouTube.h"
+#include "app/SignInDialog.h"
+#include "comments/CommentsDialog.h"
+#include "comments/CommentsPanel.h"
+#include "downloads/DownloadDialog.h"
+#include "library/Library.h"
+#include "library/SaveMenu.h"
+#include "media/MediaCache.h"
+#include "media/Thumbnails.h"
+#include "media/VideoSurface.h"
+#include "settings/Settings.h"
+#include "shorts/ShortCell.h"
+#include "shorts/ShortFace.h"
+#include "shorts/ShortsPool.h"
+#include "theme/FrameClock.h"
 #include "theme/Glyphs.h"
 #include "theme/Hero.h"
 #include "theme/Metrics.h"
-#include "theme/Motion.h"
-#include "watch/CommentsPanel.h"
-#include "watch/VideoSurface.h"
-#include "widgets/Common.h"
+#include "transcripts/TranscriptMenu.h"
+#include "widgets/ChipBar.h"
+#include "widgets/FlatButton.h"
+#include "youtube/Engine.h"
+#include "youtube/StreamResolver.h"
+#include "youtube/YouTube.h"
 
 #include <QApplication>
 #include <QClipboard>
@@ -67,237 +71,6 @@ QPair<QList<Video>, int> ShortsView::take()
 }
 
 // ---------------------------------------------------------------- one Short
-
-/// Words over a picture, so white on a shade; lets the mouse through to the view.
-class ShortFace : public QWidget
-{
-public:
-    explicit ShortFace(ShortCell *c)
-        : QWidget(c->surface())
-        , m_cell(c)
-    {
-        setAttribute(Qt::WA_TransparentForMouseEvents);
-        setAttribute(Qt::WA_NoSystemBackground);
-    }
-    QRectF channelRect; // in the cell
-
-protected:
-    void paintEvent(QPaintEvent *) override
-    {
-        QPainter p(this);
-        p.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform | QPainter::TextAntialiasing);
-        const Video &v = m_cell->m_video;
-        const QRectF r = rect();
-        if (m_cell->m_poster > 0.01) { // until there is a moving picture
-            p.setOpacity(m_cell->m_poster);
-            const QPixmap pm = Thumbs::self().get(v, size(), devicePixelRatioF());
-            p.fillRect(r, Qt::black);
-            p.drawPixmap(r, pm, pm.rect());
-            p.setOpacity(1);
-        }
-        QLinearGradient g(0, r.height() * 0.62, 0, r.height());
-        g.setColorAt(0, QColor(0, 0, 0, 0));
-        g.setColorAt(1, QColor(0, 0, 0, 170));
-        p.fillRect(r, g);
-        const int m = qMax(10, width() / 28);
-        QFont b = font();
-        b.setBold(true);
-        const QFontMetrics fm(font()), bm(b);
-        // title (two lines), above it the channel
-        const QRect space(m, 0, width() - 2 * m - reserve, 1000);
-        const QString title = v.title.simplified();
-        QRect t = bm.boundingRect(space, Qt::TextWordWrap, title);
-        const int th = qMin(t.height(), bm.lineSpacing() * 2);
-        const int top = height() - m - 8 - th;
-        p.setFont(b);
-        p.setPen(Qt::white);
-        p.save();
-        p.setClipRect(QRect(m, top, space.width(), th));
-        p.drawText(QRect(m, top, space.width(), th + bm.lineSpacing()), Qt::TextWordWrap, title);
-        p.restore();
-        p.setFont(font());
-        if (!v.channel.isEmpty()) {
-            p.setPen(QColor(255, 255, 255, 225));
-            p.drawText(QPointF(m, top - fm.descent() - 5), fm.elidedText(v.channel, Qt::ElideRight, space.width()));
-            channelRect = QRectF(m - 4, top - fm.height() - 8, fm.horizontalAdvance(v.channel) + 8, fm.height() + 6);
-        }
-        auto *s = m_cell->surface();
-        if (s->duration() > 0) {
-            const double k = qBound(0.0, s->position() / s->duration(), 1.0);
-            p.setPen(Qt::NoPen);
-            p.setBrush(QColor(255, 255, 255, 70));
-            p.drawRect(QRectF(0, height() - 4, width(), 4));
-            p.setBrush(palette().color(QPalette::Highlight));
-            p.drawRect(QRectF(0, height() - 4, width() * k, 4));
-        }
-        if (!m_cell->m_error.isEmpty()) {
-            p.setPen(Qt::white);
-            p.drawText(r.adjusted(20, 0, -20, 0), Qt::AlignCenter | Qt::TextWordWrap, m_cell->m_error);
-        }
-        if (m_cell->m_flash > 0.01) {
-            const double k = m_cell->m_flash, d = 74 * (1.25 - 0.25 * k);
-            p.setOpacity(k);
-            p.setPen(Qt::NoPen);
-            p.setBrush(QColor(0, 0, 0, 140));
-            p.drawEllipse(r.center(), d / 2, d / 2);
-            p.setBrush(Qt::white);
-            const QPointF c = r.center();
-            if (s->paused()) {
-                p.drawRoundedRect(QRectF(c.x() - 13, c.y() - 15, 9, 30), 2, 2);
-                p.drawRoundedRect(QRectF(c.x() + 4, c.y() - 15, 9, 30), 2, 2);
-            } else {
-                QPainterPath tri;
-                tri.moveTo(c + QPointF(-9, -16));
-                tri.lineTo(c + QPointF(17, 0));
-                tri.lineTo(c + QPointF(-9, 16));
-                tri.closeSubpath();
-                p.drawPath(tri);
-            }
-        }
-    }
-
-private:
-    ShortCell *m_cell;
-
-public:
-    int reserve = 0; // for buttons over the picture
-};
-
-static void trace(const QString &id, const char *what)
-{
-    static QElapsedTimer t;
-    if (!t.isValid())
-        t.start();
-    if (qEnvironmentVariableIsSet("GLASSTUBE_SHORTS_TRACE"))
-        qInfo("short %6lld ms %s %s", t.elapsed(), qPrintable(id), what);
-}
-
-ShortCell::ShortCell(QWidget *parent)
-    : QWidget(parent)
-{
-    setAttribute(Qt::WA_TransparentForMouseEvents);
-    m_surface = new VideoSurface(this);
-    m_surface->setMinimumSize(40, 70);
-    m_surface->setAhead(3);
-    m_surface->setLooping(true);
-    m_surface->setPaused(true);
-    m_surface->setCornerRadius(14);
-    m_surface->setVolume(appSettings().value("player/volume", 100).toInt());
-    m_face = new ShortFace(this);
-    connect(m_surface, &VideoSurface::positionChanged, m_face, qOverload<>(&QWidget::update));
-    connect(m_surface, &VideoSurface::restarted, this, [this] {
-        if (m_ready)
-            return;
-        m_ready = true;
-        trace(m_video.id, "picture");
-        Q_EMIT pictured();
-        FrameClock::self().run(m_face, [this](double dt) {
-            m_poster = qMax(0.0, m_poster - dt / 0.12);
-            m_face->update();
-            return m_poster > 0;
-        });
-    });
-    connect(m_surface, &VideoSurface::endReached, this, &ShortCell::finished);
-    connect(m_surface, &VideoSurface::failed, this, [this](const QString &e) {
-        if (m_retries++ < 1 && YouTube::isReal(m_video.id)) {
-            StreamResolver::self().forget(m_video.id);
-            QTimer::singleShot(0, this, &ShortCell::load);
-        } else {
-            m_error = e;
-            m_face->update();
-            Q_EMIT unplayable();
-        }
-    });
-    connect(&Thumbs::self(), &Thumbs::arrived, m_face, [this] {
-        if (m_poster > 0)
-            m_face->update();
-    });
-}
-
-void ShortCell::resizeEvent(QResizeEvent *e)
-{
-    QWidget::resizeEvent(e);
-    m_surface->setGeometry(rect());
-    m_face->setGeometry(rect());
-    m_face->raise();
-}
-
-void ShortCell::assign(int index, const Video &v)
-{
-    if (index == m_index && v.id == m_video.id)
-        return;
-    trace(v.id, "assigned");
-    m_index = index;
-    m_video = v;
-    m_ready = false;
-    m_poster = 1;
-    m_retries = 0;
-    m_error.clear();
-    m_surface->setPaused(true);
-    m_surface->beginLoading();
-    m_face->update();
-    load();
-    QTimer::singleShot(12000, this, [this, id = v.id] { // an answer that never came: once more, from the start
-        if (id == m_video.id && !m_ready && m_error.isEmpty() && m_retries++ < 1) {
-            StreamResolver::self().forget(id);
-            m_surface->beginLoading();
-            load();
-        }
-    });
-}
-
-void ShortCell::load()
-{
-    const QString id = m_video.id;
-    if (!YouTube::isReal(id)) {
-        m_surface->open(s_clip);
-        return;
-    }
-    StreamResolver::self().get(id, this, [this, id](const QJsonObject &o, const QString &error) {
-        if (id != m_video.id)
-            return;
-        trace(id, error.isEmpty() ? "resolved" : "refused");
-        const auto s = error.isEmpty() ? StreamResolver::streams(o, -ShortsPool::width()) : StreamResolver::Streams();
-        if (!s.address.isEmpty()) {
-            m_surface->setStreams(s.video, s.audio);
-            m_surface->open(s.address, 0, StreamResolver::userAgent(o), s.sound);
-        } else if (error.isEmpty()) {
-            m_surface->open(YouTube::url(id));
-        } else {
-            m_error = QString(error).remove(QRegularExpression(u"^\\[youtube\\] \\S+: "_s));
-            m_face->update();
-            Q_EMIT unplayable();
-        }
-    });
-}
-
-void ShortCell::setActive(bool on)
-{
-    m_active = on;
-    m_surface->setAhead(on ? 25 : 3); // the line belongs to what is watched, then to the beginnings of the others
-    if (!on) {
-        m_surface->setPaused(true);
-        if (m_surface->position() > 0.05 && m_ready)
-            m_surface->seek(0);
-    } else {
-        m_surface->setPaused(false);
-    }
-}
-
-void ShortCell::setSpeedNow(double s)
-{
-    m_surface->setSpeed(s);
-}
-
-void ShortCell::flash()
-{
-    m_flash = 1;
-    FrameClock::self().run(this, [this](double dt) {
-        m_flash = m_surface->paused() ? qMax(0.55, m_flash - dt * 2) : qMax(0.0, m_flash - dt * 2.2); // stays while paused
-        m_face->update();
-        return m_flash > (m_surface->paused() ? 0.551 : 0.0);
-    });
-}
 
 // ---------------------------------------------------------------- the view
 
@@ -417,9 +190,9 @@ ShortsView::ShortsView(QWidget *parent)
     m_snap->setSingleShot(true);
     m_snap->setInterval(140);
     connect(m_snap, &QTimer::timeout, this, [this] { settle(qBound(0, int(std::lround(m_pos.value)), int(m_items.size()) - 1)); });
-    connect(&Thumbs::self(), &Thumbs::arrived, this, [this](const QString &u) {
+    connect(&Thumbnails::self(), &Thumbnails::arrived, this, [this](const QString &u) {
         if (u == m_channelImage && current())
-            m_channel->setIcon(QIcon(Thumbs::self().avatar(u, current()->video().channel, 40, devicePixelRatioF())));
+            m_channel->setIcon(QIcon(Thumbnails::self().avatar(u, current()->video().channel, 40, devicePixelRatioF())));
     });
     m_actions->hide();
 }
@@ -638,7 +411,7 @@ void ShortsView::arrived()
         m_channelId = current()->video().channelId;
         m_channelImage.clear();
         m_channel->setIcon(
-            QIcon(Thumbs::self().avatar({}, current()->video().channel.isEmpty() ? u"?"_s : current()->video().channel, 40, devicePixelRatioF())));
+            QIcon(Thumbnails::self().avatar({}, current()->video().channel.isEmpty() ? u"?"_s : current()->video().channel, 40, devicePixelRatioF())));
         m_comments->setVideo(current()->video());
         m_rest->start();
     }
@@ -671,7 +444,7 @@ void ShortsView::details()
         m_dislike->setChecked(o["likeStatus"_L1].toInt() == 2);
         m_channelId = o["channelId"_L1].toString(m_channelId);
         m_channelImage = o["authorImage"_L1].toString();
-        m_channel->setIcon(QIcon(Thumbs::self().avatar(m_channelImage, o["author"_L1].toString(), 40, devicePixelRatioF())));
+        m_channel->setIcon(QIcon(Thumbnails::self().avatar(m_channelImage, o["author"_L1].toString(), 40, devicePixelRatioF())));
         m_subscribe->setChecked(o["subscribed"_L1].toBool());
         m_subscribe->setText(o["subscribed"_L1].toBool() ? tr("Subscribed") : tr("Subscribe"));
         Video &v = m_items[m_at];

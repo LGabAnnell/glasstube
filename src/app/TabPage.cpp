@@ -3,15 +3,17 @@
 
 #include "app/TabPage.h"
 
-#include "app/Folder.h"
-#include "data/Settings.h"
-#include "pages/Pages.h"
-#include "services/YouTube.h"
+#include "cards/VideoDelegate.h"
+#include "cards/VideoModel.h"
+#include "cards/VideoView.h"
+#include "folders/Folder.h"
+#include "media/Thumbnails.h"
+#include "media/VideoSurface.h"
+#include "pages/Page.h"
+#include "settings/Settings.h"
 #include "theme/Glyphs.h"
 #include "theme/Hero.h"
-#include "watch/VideoSurface.h"
 #include "watch/WatchPage.h"
-#include "widgets/VideoCards.h"
 using namespace Qt::StringLiterals;
 
 TabPage::TabPage(const QString &clip, QWidget *parent)
@@ -193,7 +195,7 @@ bool TabPage::audible() const
 QIcon TabPage::icon() const
 {
     const auto picture = [this](const QString &id, const QString &name) {
-        return QIcon(Thumbs::self().avatar(Thumbs::self().channelPicture(id), name.isEmpty() ? u"?"_s : name, 20, devicePixelRatioF()));
+        return QIcon(Thumbnails::self().avatar(Thumbnails::self().channelPicture(id), name.isEmpty() ? u"?"_s : name, 20, devicePixelRatioF()));
     };
     if (onVideo()) // the channel's picture, as a site's icon would be
         return picture(place().video.channelId, place().video.channel);

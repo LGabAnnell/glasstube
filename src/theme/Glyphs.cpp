@@ -3,6 +3,8 @@
 
 #include "theme/Glyphs.h"
 
+#include "theme/GlyphIconEngine.h"
+
 #include <QGuiApplication>
 #include <QIconEngine>
 #include <QPainter>
@@ -28,32 +30,6 @@ QPainterPath thumb()
     return p;
 }
 
-class Engine : public QIconEngine
-{
-public:
-    explicit Engine(Glyphs::Kind k)
-        : m_kind(k)
-    {
-    }
-    void paint(QPainter *p, const QRect &r, QIcon::Mode mode, QIcon::State state) override
-    {
-        const auto group = mode == QIcon::Disabled ? QPalette::Disabled : QPalette::Active;
-        const QColor c = QGuiApplication::palette().color(group, QPalette::ButtonText);
-        Glyphs::paint(p, m_kind, r, c, state == QIcon::On);
-    }
-    QPixmap pixmap(const QSize &size, QIcon::Mode mode, QIcon::State state) override
-    {
-        QPixmap pm(size);
-        pm.fill(Qt::transparent);
-        QPainter p(&pm);
-        paint(&p, QRect(QPoint(), size), mode, state);
-        return pm;
-    }
-    QIconEngine *clone() const override { return new Engine(m_kind); }
-
-private:
-    Glyphs::Kind m_kind;
-};
 }
 
 void Glyphs::paint(QPainter *p, Kind k, const QRectF &r, const QColor &c, bool filled)
@@ -98,7 +74,7 @@ void Glyphs::paint(QPainter *p, Kind k, const QRectF &r, const QColor &c, bool f
 
 QIcon Glyphs::icon(Kind k)
 {
-    return QIcon(new Engine(k));
+    return QIcon(new GlyphIconEngine(k));
 }
 
 QPixmap Glyphs::tinted(const QIcon &icon, int size, qreal dpr, const QColor &c)

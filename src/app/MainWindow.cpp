@@ -3,30 +3,34 @@
 
 #include "app/MainWindow.h"
 
-#include "app/BellMenu.h"
-#include "app/PlaylistFolder.h"
 #include "app/Shell.h"
+#include "app/SignInDialog.h"
 #include "app/TabPage.h"
-#include "data/Library.h"
-#include "dialogs/SignInDialog.h"
-#include "pages/Pages.h"
-#include "services/Engine.h"
-#include "services/ShortsPool.h"
-#include "services/StreamResolver.h"
-#include "services/YouTube.h"
+#include "cards/CardSize.h"
+#include "folders/PlaylistFolder.h"
+#include "library/Library.h"
+#include "media/Thumbnails.h"
+#include "media/VideoSurface.h"
+#include "notifications/BellMenu.h"
+#include "pages/Page.h"
+#include "player/PlayerOverlay.h"
+#include "shorts/ShortsPool.h"
 #include "shorts/ShortsView.h"
 #include "theme/Glass.h"
+#include "theme/GlassPane.h"
 #include "theme/Glyphs.h"
 #include "theme/Hero.h"
 #include "theme/Metrics.h"
-#include "watch/PlayerOverlay.h"
-#include "watch/VideoSurface.h"
 #include "watch/WatchPage.h"
-#include "widgets/Common.h"
-#include "widgets/RichText.h"
+#include "widgets/Links.h"
+#include "widgets/SeeThrough.h"
 #include "widgets/SideList.h"
+#include "widgets/TabBar.h"
 #include "widgets/TabStrip.h"
-#include "widgets/VideoCards.h"
+#include "widgets/Toast.h"
+#include "youtube/Engine.h"
+#include "youtube/StreamResolver.h"
+#include "youtube/YouTube.h"
 
 #include <QAbstractSlider>
 #include <QAction>
@@ -108,7 +112,7 @@ MainWindow::MainWindow(const QString &clip, bool glass)
     connect(tabs(), &TabBar::closeRequested, this, &MainWindow::closeTab);
     connect(tabs(), &TabBar::newTabRequested, this, [this] { newTab(); });
     connect(tabs(), &TabBar::contextRequested, this, &MainWindow::tabMenu);
-    Thumbs::self().connectAhead();
+    Thumbnails::self().connectAhead();
     qApp->installEventFilter(this);
     for (int s : {6, 600}) // once the first page is there, and again after a while
         QTimer::singleShot(s * 1000, this, [this] {
@@ -939,7 +943,7 @@ void MainWindow::buildAccount()
         }
     });
     connect(&Engine::self(), &Engine::accountsChanged, this, &MainWindow::accountChanged);
-    connect(&Thumbs::self(), &Thumbs::arrived, this, [this](const QString &u) {
+    connect(&Thumbnails::self(), &Thumbnails::arrived, this, [this](const QString &u) {
         if (Engine::self().signedIn() && u == Engine::self().current().image)
             accountChanged();
     });
@@ -949,7 +953,7 @@ void MainWindow::accountChanged()
 {
     const Account a = Engine::self().current();
     const bool in = Engine::self().signedIn();
-    m_account->setIcon(in ? QIcon(Thumbs::self().avatar(a.image, a.name, 22, devicePixelRatioF())) : Glyphs::theme("user-identity"));
+    m_account->setIcon(in ? QIcon(Thumbnails::self().avatar(a.image, a.name, 22, devicePixelRatioF())) : Glyphs::theme("user-identity"));
     m_account->setToolTip(in ? a.name : tr("Sign in"));
     const QString key = in ? QString::number(a.id) : QString();
     const bool first = m_accountKey == u"?"_s;

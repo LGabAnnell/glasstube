@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 #pragma once
-#include "services/ChannelInfo.h"
 #include "theme/Spring.h"
+#include "youtube/ChannelInfo.h"
 
 #include <QWidget>
 class QLabel;

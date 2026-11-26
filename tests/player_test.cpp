@@ -4,21 +4,26 @@
 // Runs in a real (nested) compositor: needs OpenGL and GLASSTUBE_CLIP.
 #include "app/MainWindow.h"
 #include "app/TabPage.h"
-#include "data/Library.h"
-#include "data/Settings.h"
-#include "services/Engine.h"
-#include "services/Screenshot.h"
+#include "comments/CommentItem.h"
+#include "comments/CommentsPanel.h"
+#include "library/Library.h"
+#include "media/Screenshot.h"
+#include "media/VideoSurface.h"
+#include "player/OverlaySlider.h"
+#include "player/PicturePanel.h"
+#include "player/PlayerOverlay.h"
+#include "player/SeekBar.h"
+#include "settings/Settings.h"
+#include "sponsorblock/SponsorBlock.h"
+#include "sponsorblock/SponsorSkipper.h"
+#include "theme/FrameClock.h"
 #include "theme/Spring.h"
-#include "watch/CommentsPanel.h"
-#include "watch/PicturePanel.h"
-#include "watch/PlayerOverlay.h"
-#include "watch/SeekBar.h"
-#include "watch/SponsorSkipper.h"
-#include "watch/TranscriptPanel.h"
-#include "watch/VideoSurface.h"
+#include "transcripts/TranscriptPanel.h"
 #include "watch/WatchPage.h"
+#include "widgets/Links.h"
 #include "widgets/RichText.h"
 #include "widgets/TabStrip.h"
+#include "youtube/Engine.h"
 
 #include <QAbstractScrollArea>
 #include <QAbstractTextDocumentLayout>
@@ -807,7 +812,7 @@ private Q_SLOTS:
         QTRY_VERIFY_WITH_TIMEOUT(v()->position() > 1, 40000);
         QTRY_VERIFY_WITH_TIMEOUT(!w->watch()->dislikeButton()->text().isEmpty(), 15000);
         QList<Segment> segs; // this video may have none, so ask for one that has
-        YouTube::segments(u"9bZkp7q19f0"_s, w, [&](const QList<Segment> &s) { segs = s; });
+        SponsorBlock::segments(u"9bZkp7q19f0"_s, w, [&](const QList<Segment> &s) { segs = s; });
         QTRY_VERIFY_WITH_TIMEOUT(!segs.isEmpty(), 15000);
         qInfo() << "dislikes" << w->watch()->dislikeButton()->text();
         for (const auto &s : segs)

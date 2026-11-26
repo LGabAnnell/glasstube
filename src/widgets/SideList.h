@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #pragma once
+#include "theme/FrameClock.h"
 #include "theme/Spring.h"
 
 #include <QListWidget>

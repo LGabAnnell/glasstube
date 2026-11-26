@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 // YouTube's own caption format: what is read, where it goes, and how it looks.
-#include "watch/Captions.h"
-#include "watch/TimedText.h"
+#include "captions/Captions.h"
+#include "captions/TimedText.h"
 
 #include <QApplication>
 #include <QElapsedTimer>

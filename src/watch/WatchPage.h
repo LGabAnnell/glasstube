@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: MIT
 
 #pragma once
-#include "services/YouTube.h"
 #include "theme/Glass.h"
+#include "theme/GlassPane.h"
 #include "theme/Spring.h"
+#include "youtube/YouTube.h"
 
 #include <QPointer>
 

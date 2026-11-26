@@ -3,6 +3,8 @@
 
 #include "widgets/SmoothScroll.h"
 
+#include "theme/FrameClock.h"
+
 #include <QAbstractScrollArea>
 #include <QApplication>
 #include <QComboBox>

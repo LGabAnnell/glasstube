@@ -3,6 +3,8 @@
 
 #include "app/Shell.h"
 
+#include "theme/FrameClock.h"
+
 #include <QMouseEvent>
 #include <QPainter>
 #include <QSettings>

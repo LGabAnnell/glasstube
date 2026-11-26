@@ -4,17 +4,19 @@
 // Motion and timed comments, measured.
 #include "app/MainWindow.h"
 #include "app/TabPage.h"
-#include "services/Engine.h"
+#include "cards/VideoView.h"
+#include "comments/CommentItem.h"
+#include "comments/CommentsPanel.h"
+#include "media/VideoSurface.h"
+#include "player/PlayerOverlay.h"
+#include "player/SeekBar.h"
+#include "theme/FrameClock.h"
 #include "theme/Hero.h"
 #include "theme/Motion.h"
 #include "theme/Spring.h"
-#include "watch/CommentsPanel.h"
-#include "watch/PlayerOverlay.h"
-#include "watch/SeekBar.h"
-#include "watch/VideoSurface.h"
 #include "watch/WatchPage.h"
 #include "widgets/SmoothScroll.h"
-#include "widgets/VideoCards.h"
+#include "youtube/Engine.h"
 
 #include <QApplication>
 #include <QPainter>

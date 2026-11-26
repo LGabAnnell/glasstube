@@ -2,47 +2,58 @@
 // SPDX-License-Identifier: MIT
 
 // Shorts, what follows a video, previews, sessions, notifications, picks, transcripts, downloads, chat, comments.
-#include "app/BellMenu.h"
-#include "app/Desktop.h"
 #include "app/MainWindow.h"
-#include "app/PictureFolder.h"
-#include "app/PlaylistFolder.h"
 #include "app/TabPage.h"
-#include "app/VideoFolder.h"
-#include "data/CommentArchive.h"
-#include "data/Library.h"
-#include "data/Notes.h"
-#include "data/ReplyTree.h"
-#include "data/Settings.h"
-#include "data/Transcripts.h"
-#include "pages/NotesPage.h"
-#include "services/ChannelIndex.h"
-#include "services/Engine.h"
-#include "services/Notifier.h"
-#include "services/Recommender.h"
-#include "services/ShortsPool.h"
-#include "services/SponsorContrib.h"
-#include "services/StreamResolver.h"
-#include "services/Subscribed.h"
+#include "cards/CardMenu.h"
+#include "cards/CardPreview.h"
+#include "cards/Shelf.h"
+#include "cards/VideoDelegate.h"
+#include "cards/VideoModel.h"
+#include "cards/VideoView.h"
+#include "comments/CommentArchive.h"
+#include "comments/CommentItem.h"
+#include "comments/CommentsPanel.h"
+#include "comments/Composer.h"
+#include "comments/ReplyTree.h"
+#include "desktop/Desktop.h"
+#include "folders/PictureFolder.h"
+#include "folders/PlaylistFolder.h"
+#include "folders/VideoFolder.h"
+#include "library/Library.h"
+#include "media/VideoSurface.h"
+#include "model/Duration.h"
+#include "notes/NoteEditor.h"
+#include "notes/NoteRow.h"
+#include "notes/Notes.h"
+#include "notes/NotesPage.h"
+#include "notes/NotesPanel.h"
+#include "notes/Swatch.h"
+#include "notifications/BellMenu.h"
+#include "notifications/Notifier.h"
+#include "player/EndScreen.h"
+#include "player/PlayerOverlay.h"
+#include "settings/Settings.h"
+#include "shorts/ShortCell.h"
+#include "shorts/ShortsPool.h"
 #include "shorts/ShortsView.h"
+#include "sponsorblock/SegmentPanel.h"
+#include "sponsorblock/SponsorBlock.h"
+#include "sponsorblock/SponsorContrib.h"
+#include "sponsorblock/SponsorSkipper.h"
+#include "theme/FrameClock.h"
 #include "theme/Spring.h"
+#include "transcripts/TranscriptPanel.h"
+#include "transcripts/Transcripts.h"
 #include "watch/ChatPanel.h"
-#include "watch/CommentsPanel.h"
-#include "watch/EndScreen.h"
-#include "watch/NotesPanel.h"
-#include "watch/PlayerOverlay.h"
-#include "watch/SegmentPanel.h"
-#include "watch/SponsorSkipper.h"
-#include "watch/TranscriptPanel.h"
-#include "watch/VideoSurface.h"
 #include "watch/WatchPage.h"
-#include "widgets/CardMenu.h"
-#include "widgets/CardPreview.h"
-#include "widgets/NoteWidgets.h"
 #include "widgets/RichText.h"
-#include "widgets/Shelf.h"
+#include "widgets/TabBar.h"
 #include "widgets/TabStrip.h"
-#include "widgets/VideoCards.h"
+#include "youtube/ChannelIndex.h"
+#include "youtube/Engine.h"
+#include "youtube/Recommender.h"
+#include "youtube/StreamResolver.h"
+#include "youtube/Subscribed.h"
 
 #include <QApplication>
 #include <QClipboard>
@@ -846,9 +857,9 @@ private Q_SLOTS:
     {
         for (const Note &x : QList<Note>(Notes::self().all())) // a clean start
             Notes::self().remove(x.id);
-        QCOMPARE(Sample::length(45 * 60), u"45 min"_s);
-        QCOMPARE(Sample::length(8 * 3600 + 12 * 60 + 10), u"8 h 12 min"_s);
-        QCOMPARE(Sample::length(3600), u"1 h"_s);
+        QCOMPARE(Duration::words(45 * 60), u"45 min"_s);
+        QCOMPARE(Duration::words(8 * 3600 + 12 * 60 + 10), u"8 h 12 min"_s);
+        QCOMPARE(Duration::words(3600), u"1 h"_s);
         // the thumbnail as its own picture
         DownloadOptions o;
         QVERIFY(!o.arguments(u"dQw4w9WgXcQ"_s).contains(u"--write-thumbnail"_s));
@@ -868,7 +879,7 @@ private Q_SLOTS:
         QTest::qWait(300);
         auto *f = PlaylistFolder::openLocal(w->page()->currentWidget(), pl.name);
         QTRY_VERIFY(f->view()->isVisible());
-        QVERIFY2(f->lengthText().startsWith(tr("%1 in all").arg(Sample::length(double(total)))), qPrintable(f->lengthText()));
+        QVERIFY2(f->lengthText().startsWith(tr("%1 in all").arg(Duration::words(double(total)))), qPrintable(f->lengthText()));
         lib.setProgress(pl.videos[0], pl.videos[0].seconds * 0.5, pl.videos[0].seconds);
         f->close(false);
         QTest::qWait(400);

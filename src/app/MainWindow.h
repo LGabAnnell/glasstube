@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #pragma once
-#include "data/Sample.h"
+#include "sample/Sample.h"
 
 #include <QElapsedTimer>
 #include <QHash>

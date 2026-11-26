@@ -3,9 +3,10 @@
 
 #include "pages/ChannelVideos.h"
 
-#include "pages/Pages.h"
-#include "widgets/Common.h"
-#include "widgets/VideoCards.h"
+#include "cards/VideoModel.h"
+#include "cards/VideoView.h"
+#include "pages/Page.h"
+#include "widgets/EmptyState.h"
 
 #include <QProgressBar>
 #include <QScrollBar>

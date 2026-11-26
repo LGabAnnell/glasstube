@@ -3,36 +3,47 @@
 
 #include "watch/WatchPage.h"
 
-#include "app/PictureFolder.h"
-#include "data/Library.h"
-#include "data/Notes.h"
-#include "data/Settings.h"
-#include "dialogs/CommentsDialog.h"
-#include "dialogs/DownloadDialog.h"
-#include "dialogs/SaveMenu.h"
-#include "dialogs/SignInDialog.h"
-#include "services/Engine.h"
-#include "services/Screenshot.h"
-#include "services/ShortsPool.h"
-#include "services/StreamResolver.h"
+#include "app/SignInDialog.h"
+#include "cards/VideoModel.h"
+#include "cards/VideoView.h"
+#include "comments/CommentsDialog.h"
+#include "comments/CommentsPanel.h"
+#include "downloads/DownloadDialog.h"
+#include "folders/PictureFolder.h"
+#include "library/Library.h"
+#include "library/SaveMenu.h"
+#include "media/Screenshot.h"
+#include "media/Thumbnails.h"
+#include "media/VideoSurface.h"
+#include "model/Duration.h"
+#include "notes/Notes.h"
+#include "notes/NotesPanel.h"
+#include "player/EndScreen.h"
+#include "player/PipWindow.h"
+#include "player/PlayerOverlay.h"
+#include "settings/Settings.h"
+#include "shorts/ShortsPool.h"
+#include "sponsorblock/SegmentPanel.h"
+#include "sponsorblock/SponsorBlock.h"
+#include "sponsorblock/SponsorSkipper.h"
+#include "theme/FrameClock.h"
 #include "theme/Glyphs.h"
 #include "theme/Hero.h"
 #include "theme/Metrics.h"
+#include "transcripts/TranscriptPanel.h"
 #include "watch/ChatPanel.h"
-#include "watch/CommentsPanel.h"
-#include "watch/EndScreen.h"
-#include "watch/NotesPanel.h"
-#include "watch/PipWindow.h"
-#include "watch/PlayerOverlay.h"
-#include "watch/SegmentPanel.h"
-#include "watch/SponsorSkipper.h"
-#include "watch/TranscriptPanel.h"
-#include "watch/VideoSurface.h"
-#include "widgets/Common.h"
+#include "watch/QueuePanel.h"
+#include "watch/RatioBar.h"
+#include "watch/SplitBar.h"
+#include "widgets/ChipBar.h"
+#include "widgets/EmptyState.h"
+#include "widgets/FlatButton.h"
 #include "widgets/FlowLayout.h"
-#include "widgets/QueuePanel.h"
+#include "widgets/Links.h"
 #include "widgets/RichText.h"
-#include "widgets/VideoCards.h"
+#include "widgets/SeeThrough.h"
+#include "youtube/Engine.h"
+#include "youtube/StreamResolver.h"
 
 #include <QAbstractScrollArea>
 #include <QApplication>
@@ -66,63 +77,6 @@
 
 #include <algorithm>
 using namespace Qt::StringLiterals;
-
-/// Thin likes-to-dislikes bar under the buttons.
-class RatioBar : public QWidget
-{
-public:
-    RatioBar() { setFixedHeight(3); }
-    void set(double likes)
-    {
-        m_likes = likes;
-        update();
-    }
-
-protected:
-    void paintEvent(QPaintEvent *) override
-    {
-        if (m_likes < 0)
-            return;
-        QPainter p(this);
-        p.setRenderHint(QPainter::Antialiasing);
-        p.setPen(Qt::NoPen);
-        QColor back = palette().color(QPalette::WindowText);
-        back.setAlpha(60);
-        p.setBrush(back);
-        p.drawRoundedRect(rect(), 1.5, 1.5);
-        p.setBrush(palette().color(QPalette::Highlight));
-        p.drawRoundedRect(QRectF(0, 0, width() * m_likes, height()), 1.5, 1.5);
-    }
-
-private:
-    double m_likes = -1;
-};
-
-/// The edge between the video and what is below it, in theater mode.
-class SplitBar : public QWidget
-{
-public:
-    explicit SplitBar(QWidget *parent)
-        : QWidget(parent)
-    {
-        setCursor(Qt::SplitVCursor);
-        setToolTip(WatchPage::tr("Drag, or scroll below the video, to change its size. Double-click to switch."));
-        setAttribute(Qt::WA_Hover);
-    }
-
-protected:
-    void paintEvent(QPaintEvent *) override
-    {
-        QPainter p(this);
-        p.setRenderHint(QPainter::Antialiasing);
-        p.setPen(Qt::NoPen);
-        QColor c = palette().color(QPalette::WindowText);
-        c.setAlpha(underMouse() ? 170 : 80);
-        p.setBrush(c);
-        const QSizeF s(44, 4);
-        p.drawRoundedRect(QRectF(QPointF((width() - s.width()) / 2, (height() - s.height()) / 2), s), 2, 2);
-    }
-};
 
 WatchPage::WatchPage(QWidget *parent)
     : GlassPane(QPalette::Base, 0.35, parent)
@@ -246,9 +200,9 @@ WatchPage::WatchPage(QWidget *parent)
             m_end->end();
     });
     connect(&Library::self(), &Library::subscriptionsChanged, this, &WatchPage::showSubscribed);
-    connect(&Thumbs::self(), &Thumbs::arrived, this, [this](const QString &u) {
+    connect(&Thumbnails::self(), &Thumbnails::arrived, this, [this](const QString &u) {
         if (u == m_authorImage)
-            m_avatar->setPixmap(Thumbs::self().avatar(u, video().channel, 40, devicePixelRatioF()));
+            m_avatar->setPixmap(Thumbnails::self().avatar(u, video().channel, 40, devicePixelRatioF()));
     });
     m_panelWidth = QSettings(QSettings::IniFormat, QSettings::UserScope, u"glasstube"_s, u"glasstube"_s).value("player/panel", 400).toInt();
     connect(m_overlay, &PlayerOverlay::panelRequested, this, [this] { setPanelShown(!m_panelShown); });
@@ -733,7 +687,7 @@ void WatchPage::applyMetadata(const QJsonObject &o)
     m_like->setChecked(status == 1);
     m_dislike->setChecked(status == 2);
     m_authorImage = o["authorImage"_L1].toString();
-    Thumbs::self().rememberChannel(i.video.channelId, m_authorImage);
+    Thumbnails::self().rememberChannel(i.video.channelId, m_authorImage);
     applyInfo(i);
     Library::self().watched(i.video);
 
@@ -919,7 +873,7 @@ void WatchPage::applyInfo(const VideoInfo &info)
     m_overlay->setInfo(info);
     m_title->setText(v.title);
     m_channel->setText(u"<b>%1</b><br><small>%2</small>"_s.arg(v.channel.toHtmlEscaped(), info.subscribers.toHtmlEscaped()));
-    m_avatar->setPixmap(v.channel.isEmpty() ? QPixmap() : Thumbs::self().avatar(m_authorImage, v.channel, 40, devicePixelRatioF()));
+    m_avatar->setPixmap(v.channel.isEmpty() ? QPixmap() : Thumbnails::self().avatar(m_authorImage, v.channel, 40, devicePixelRatioF()));
     m_facts->setText(QStringList {v.views, v.age}.filter(QRegularExpression(u"."_s)).join(u" · "_s));
     if (m_info.chapters.isEmpty() && !v.live) // many videos list their chapters in the text only
         m_info.chapters = chaptersFrom(info.description, v.seconds);
@@ -1002,7 +956,7 @@ void WatchPage::followPosition()
         m_resumed = true;
         const int from = int(m_resumeAt);
         if (video().linkSeconds < 0 && from > 10 && from < m_video->duration() * 0.95 && qAbs(pos - from) < 8) {
-            m_overlay->offer(tr("Resumed at %1 · Start over").arg(Sample::duration(from)), 6000, [this] { m_video->seek(0); });
+            m_overlay->offer(tr("Resumed at %1 · Start over").arg(Duration::clock(from)), 6000, [this] { m_video->seek(0); });
         }
     }
     if (!m_prepared && m_video->duration() > 60 && m_video->duration() - pos < 25) { // the next one is ready when this one ends

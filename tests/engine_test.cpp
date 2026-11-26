@@ -3,31 +3,36 @@
 
 // Talks to YouTube through the real engine, signed out. Needs network and a (nested) compositor.
 #include "app/MainWindow.h"
-#include "app/PlaylistFolder.h"
 #include "app/TabPage.h"
-#include "app/VideoFolder.h"
-#include "data/CommentArchive.h"
-#include "data/Library.h"
-#include "data/Transcripts.h"
-#include "dialogs/DownloadDialog.h"
+#include "cards/Shelf.h"
+#include "cards/VideoDelegate.h"
+#include "cards/VideoModel.h"
+#include "cards/VideoView.h"
+#include "comments/CommentArchive.h"
+#include "comments/CommentItem.h"
+#include "comments/CommentsPanel.h"
+#include "downloads/DownloadDialog.h"
+#include "folders/PlaylistFolder.h"
+#include "folders/VideoFolder.h"
+#include "library/Library.h"
+#include "media/Screenshot.h"
+#include "media/Thumbnails.h"
+#include "media/VideoSurface.h"
 #include "pages/ChannelVideos.h"
-#include "services/Engine.h"
-#include "services/Screenshot.h"
-#include "services/ShortsPool.h"
-#include "services/StreamResolver.h"
+#include "player/PlayerOverlay.h"
+#include "player/SeekBar.h"
+#include "shorts/ShortsPool.h"
 #include "shorts/ShortsView.h"
+#include "transcripts/TranscriptPanel.h"
+#include "transcripts/Transcripts.h"
 #include "watch/ChatPanel.h"
-#include "watch/CommentsPanel.h"
-#include "watch/PlayerOverlay.h"
-#include "watch/SeekBar.h"
-#include "watch/TranscriptPanel.h"
-#include "watch/VideoSurface.h"
 #include "watch/WatchPage.h"
 #include "widgets/ChannelHeader.h"
-#include "widgets/Common.h"
+#include "widgets/ChipBar.h"
+#include "widgets/Links.h"
 #include "widgets/RichText.h"
-#include "widgets/Shelf.h"
-#include "widgets/VideoCards.h"
+#include "youtube/Engine.h"
+#include "youtube/StreamResolver.h"
 
 #include <QApplication>
 #include <QComboBox>
@@ -353,7 +358,8 @@ private Q_SLOTS:
             for (int i = 0; i < m->rowCount(); ++i) {
                 const QRect r = grid.visualRect(m->index(i, 0));
                 if (grid.viewport()->rect().intersects(r))
-                    n += Thumbs::isPlaceholder(Thumbs::self().get(list[i], VideoDelegate::thumbRect(VideoView::Grid, r).size(), grid.devicePixelRatioF()));
+                    n += Thumbnails::isPlaceholder(
+                        Thumbnails::self().get(list[i], VideoDelegate::thumbRect(VideoView::Grid, r).size(), grid.devicePixelRatioF()));
             }
             return n;
         };

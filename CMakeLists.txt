@@ -21,7 +21,7 @@ list(REMOVE_ITEM CORE ${CMAKE_SOURCE_DIR}/src/app/main.cpp)
 add_library(glasstube_core STATIC ${CORE})
 target_include_directories(glasstube_core PUBLIC src)
 target_compile_definitions(glasstube_core PUBLIC QT_NO_KEYWORDS GLASSTUBE_ENGINE_PATH="${CMAKE_SOURCE_DIR}/engine/run.sh"
-  GLASSTUBE_WORKER_PATH="${CMAKE_SOURCE_DIR}/src/services/resolver_worker.py" GLASSTUBE_FONTS_PATH="${CMAKE_SOURCE_DIR}/data/fonts")
+  GLASSTUBE_WORKER_PATH="${CMAKE_SOURCE_DIR}/src/youtube/resolver_worker.py" GLASSTUBE_FONTS_PATH="${CMAKE_SOURCE_DIR}/data/fonts")
 # The SmartTube engine is built separately: engine/build.sh
 target_compile_options(glasstube_core PUBLIC -Wall -Wextra)
 target_link_libraries(glasstube_core PUBLIC

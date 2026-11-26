@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
 // SPDX-License-Identifier: MIT
 
+#include "theme/FrameClock.h"
+
 #include "theme/Motion.h"
-#include "theme/Spring.h"
 
 #include <QElapsedTimer>
 #include <QGuiApplication>
