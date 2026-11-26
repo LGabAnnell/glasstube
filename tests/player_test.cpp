@@ -753,6 +753,9 @@ private Q_SLOTS:
     {
         const auto kind = [](const char *s) { return Link::fromUrl(QString::fromLatin1(s)).kind; };
         QCOMPARE(kind("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=90"), Link::Video);
+        QCOMPARE(kind("https://www.youtube.com/results?search_query=blender+open+movie"), Link::Search);
+        QCOMPARE(Link::fromUrl(u"https://www.youtube.com/results?search_query=blender+open+movie"_s).id, u"blender open movie"_s);
+        QCOMPARE(kind("https://www.youtube.com/results?search_query="), Link::Web); // nothing to search: the browser
         QCOMPARE(Link::fromUrl(u"https://youtu.be/dQw4w9WgXcQ?t=1h2m3s"_s).seconds, 3723.0);
         QCOMPARE(kind("https://youtube.com/shorts/dQw4w9WgXcQ"), Link::Video);
         QVERIFY(Link::fromUrl(u"https://youtube.com/shorts/dQw4w9WgXcQ"_s).isShort);

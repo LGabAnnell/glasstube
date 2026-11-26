@@ -78,6 +78,9 @@ static QString readYouTubePath(Link &l, const QStringList &path, const QUrlQuery
     } else if (first == "hashtag"_L1 && !second.isEmpty()) {
         l.kind = Link::Tag;
         l.id = '#'_L1 + second;
+    } else if (first == "results"_L1 && !q.queryItemValue(u"search_query"_s, QUrl::FullyDecoded).trimmed().isEmpty()) {
+        l.kind = Link::Search; // a search copied from a browser
+        l.id = q.queryItemValue(u"search_query"_s, QUrl::FullyDecoded).replace('+'_L1, ' '_L1).trimmed();
     }
     return {};
 }

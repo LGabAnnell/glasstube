@@ -9,7 +9,7 @@ struct Link;
 /// What a piece of text points at.
 struct Link
 {
-    enum Kind { None, Seek, Video, List, Channel, Handle, Tag, Web };
+    enum Kind { None, Seek, Video, List, Channel, Handle, Tag, Search, Web };
     Kind kind = None;
     QString id; // video, playlist or channel id, handle, tag
     double seconds = -1; // for Seek, and Video with a time

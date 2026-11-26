@@ -619,6 +619,7 @@ void MainWindow::follow(const Link &l, bool inNewTab)
         section(u"Channel:%1|%2"_s.arg(l.id, tr("Channel")));
         break;
     case Link::Tag:
+    case Link::Search:
         section(u"Search:"_s + l.id);
         break;
     case Link::Web:
