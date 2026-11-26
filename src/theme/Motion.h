@@ -1,0 +1,13 @@
+#pragma once
+#include <KConfigGroup>
+#include <KSharedConfig>
+
+namespace Motion
+{
+/// Scales a duration by Plasma's animation speed (0 turns motion off).
+inline int ms(int base)
+{
+    const auto cfg = KSharedConfig::openConfig(QStringLiteral("kdeglobals"));
+    return int(base * qBound(0.0, cfg->group(QStringLiteral("KDE")).readEntry("AnimationDurationFactor", 1.0), 10.0));
+}
+}

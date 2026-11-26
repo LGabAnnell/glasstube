@@ -1,0 +1,12 @@
+// Desktop stand-ins for the few Android classes SmartTube's engine really calls.
+plugins { id 'java-library' }
+java { sourceCompatibility = 17; targetCompatibility = 17 }
+repositories { mavenCentral() }
+dependencies {
+    compileOnly files((System.getenv('ANDROID_HOME') ?: System.getProperty('user.home') + '/Android/Sdk') + '/platforms/android-35/android.jar')
+    compileOnly 'com.squareup.okhttp3:okhttp:3.12.13'
+    implementation 'com.google.code.gson:gson:2.10.1'
+    implementation 'com.caoccao.javet:javet:6.0.4'
+    implementation 'com.caoccao.javet:javet-v8-linux-x86_64:6.0.4'
+    implementation 'net.sf.kxml:kxml2:2.3.0'
+}

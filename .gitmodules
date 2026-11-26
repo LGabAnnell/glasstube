@@ -1,0 +1,6 @@
+[submodule "engine/upstream/MediaServiceCore"]
+	path = engine/upstream/MediaServiceCore
+	url = https://github.com/yuliskov/MediaServiceCore
+[submodule "engine/upstream/SharedModules"]
+	path = engine/upstream/SharedModules
+	url = https://github.com/yuliskov/SharedModules

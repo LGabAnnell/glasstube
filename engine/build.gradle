@@ -1,0 +1,99 @@
+import org.gradle.api.artifacts.transform.*
+import org.gradle.api.provider.Provider
+
+plugins {
+    id 'org.jetbrains.kotlin.jvm' version '1.9.25'
+    id 'application'
+}
+apply from: 'upstream/SharedModules/constants.gradle'
+
+repositories { google(); mavenCentral(); maven { url 'https://jitpack.io' } }
+
+// Android libraries come as .aar; we only need the classes inside.
+abstract class AarClasses implements TransformAction<TransformParameters.None> {
+    @InputArtifact abstract Provider<FileSystemLocation> getInputArtifact()
+    void transform(TransformOutputs outputs) {
+        def aar = inputArtifact.get().asFile
+        def out = outputs.file(aar.name.replace('.aar', '.jar'))
+        new java.util.zip.ZipFile(aar).withCloseable { z ->
+            def e = z.getEntry('classes.jar')
+            out.bytes = z.getInputStream(e).bytes
+        }
+    }
+}
+def artifactType = Attribute.of('artifactType', String)
+configurations {
+    aars { transitive = false; attributes.attribute(artifactType, 'jar'); canBeConsumed = false }
+    aarsCompile { transitive = false; attributes.attribute(artifactType, 'jar'); canBeConsumed = false }
+}
+
+def sdk = System.getenv('ANDROID_HOME') ?: System.getProperty('user.home') + '/Android/Sdk'
+def androidJar = files("$sdk/platforms/android-35/android.jar")
+def msc = 'upstream/MediaServiceCore', shared = 'upstream/SharedModules'
+
+dependencies {
+    registerTransform(AarClasses) { from.attribute(artifactType, 'aar'); to.attribute(artifactType, 'jar') }
+
+    aars "androidx.core:core:1.9.0@aar", "androidx.core:core-ktx:1.9.0@aar",
+         "io.reactivex.rxjava2:rxandroid:$rxAndroidVersion@aar"
+    aarsCompile "androidx.webkit:webkit:1.6.1@aar", "androidx.preference:preference:$preferenceXVersion@aar",
+         "androidx.appcompat:appcompat:$appCompatXVersion@aar", "androidx.fragment:fragment:1.3.0@aar", "androidx.activity:activity:1.2.0@aar",
+         "com.google.net.cronet:cronet-okhttp:$cronetOkHttpVersion@jar", "org.chromium.net:cronet-api:$cronetApiVersion@aar",
+         "org.chromium.net:cronet-common:$cronetApiVersion@aar", "org.chromium.net:cronet-embedded:$cronetApiVersion@aar",
+         "info.guardianproject.netcipher:netcipher:$netcipherVersion@jar",
+         "androidx.lifecycle:lifecycle-runtime:2.3.0@aar", "androidx.savedstate:savedstate:1.1.0@aar"
+
+    compileOnly androidJar
+    compileOnly files(configurations.aarsCompile)
+    compileOnly project(':shim') // only for com.eclipsesource.v8 and androidx.preference; android.* comes first from android.jar
+    implementation files(configurations.aars)
+    implementation "androidx.annotation:annotation:1.5.0"
+    implementation "androidx.collection:collection:1.1.0"
+    implementation "org.jetbrains.kotlin:kotlin-stdlib:1.9.25"
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-core:$kotlinxVersion"
+    implementation "com.squareup.retrofit2:retrofit:$retrofitVersion"
+    implementation "com.squareup.retrofit2:converter-gson:$retrofitVersion"
+    implementation "com.google.code.gson:gson:2.10.1"
+    implementation "com.jayway.jsonpath:json-path:$jsonPathVersion"
+    implementation "com.squareup.okhttp3:okhttp:$okhttpVersion"
+    implementation "com.squareup.okhttp3:okhttp-dnsoverhttps:$okhttpVersion"
+    implementation "com.squareup.okhttp3:logging-interceptor:$okhttpVersion"
+    implementation("com.squareup.okhttp3:okhttp-brotli:$okhttpBrotliVersion") { exclude group: 'com.squareup.okhttp3', module: 'okhttp' }
+    implementation "com.squareup.okio:okio:$okioVersion"
+    implementation "io.reactivex.rxjava2:rxjava:$rxJavaVersion"
+    implementation "com.github.florianingerl.util:regex:$florianingerlRegexVersion"
+    implementation "com.jakewharton:disklrucache:$diskLruCacheVersion"
+    implementation "commons-io:commons-io:2.8.0"
+    implementation "com.grack:nanojson:1.8"
+    implementation "dnsjava:dnsjava:$dnsjavaVersion"
+    compileOnly "com.google.code.findbugs:jsr305:3.0.2"
+    runtimeOnly "org.slf4j:slf4j-nop:1.7.36"
+    runtimeOnly project(':shim')
+}
+
+sourceSets.main {
+    def dirs = ["$msc/youtubeapi/src/main/java", "$msc/mediaserviceinterfaces/src/main/java", "$shared/sharedutils/src/main/java"]
+    java.srcDirs = ['src/main/java'] + dirs
+    kotlin.srcDirs = ['src/main/kotlin', 'src/main/java'] + dirs
+    resources.srcDirs = ["$msc/youtubeapi/src/main/assets"]
+    def skip = ['**/sharedutils/dialogs/**', '**/sharedutils/misc/Padding*', '**/sharedutils/misc/Rounded*']
+    java.exclude skip
+    kotlin.exclude skip
+}
+java { sourceCompatibility = 17; targetCompatibility = 17 }
+compileKotlin.kotlinOptions { jvmTarget = '17'; suppressWarnings = true; freeCompilerArgs += ['-Xno-param-assertions', '-Xno-call-assertions'] }
+compileJava.options.compilerArgs += ['-nowarn', '-Xlint:none']
+compileJava.options.encoding = 'UTF-8'
+
+application { mainClass = 'glasstube.MainKt' }
+
+// The stand-ins must win over everything, and android.jar's empty classes back them up for linking only.
+tasks.register('dist', Sync) {
+    dependsOn jar, ':shim:jar'
+    into layout.buildDirectory.dir('dist')
+    from(jar) { rename { 'engine.jar' } }
+    from(project(':shim').tasks.jar) { rename { 'shim.jar' } }
+    into('lib') { from(configurations.runtimeClasspath.filter { !it.path.contains('/shim/build/') }) }
+    into('lib') { from(configurations.aarsCompile) }
+    into('lib') { from(androidJar) { rename { 'zz-android.jar' } } }
+}

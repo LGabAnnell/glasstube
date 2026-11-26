@@ -1,0 +1,1454 @@
+#include "watch/WatchPage.h"
+
+#include "data/Library.h"
+#include "app/PictureFolder.h"
+#include "data/Settings.h"
+#include "dialogs/CommentsDialog.h"
+#include "dialogs/DownloadDialog.h"
+#include "dialogs/SaveMenu.h"
+#include "dialogs/SignInDialog.h"
+#include "services/Engine.h"
+#include "services/ShortsPool.h"
+#include "services/StreamResolver.h"
+#include "theme/Hero.h"
+#include "theme/Metrics.h"
+#include "widgets/FlowLayout.h"
+#include "theme/Glyphs.h"
+#include "watch/ChatPanel.h"
+#include "watch/EndScreen.h"
+#include "watch/CommentsPanel.h"
+#include "watch/PipWindow.h"
+#include "watch/PlayerOverlay.h"
+#include "watch/SponsorSkipper.h"
+#include "data/Notes.h"
+#include "services/Screenshot.h"
+#include "watch/NotesPanel.h"
+#include "watch/SegmentPanel.h"
+#include "watch/TranscriptPanel.h"
+#include "watch/VideoSurface.h"
+#include "widgets/Common.h"
+#include "widgets/QueuePanel.h"
+#include "widgets/RichText.h"
+#include "widgets/VideoCards.h"
+
+#include <QClipboard>
+#include <QCoreApplication>
+#include <QGuiApplication>
+#include <QFileInfo>
+#include <QHBoxLayout>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QLabel>
+#include <QMenu>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QPushButton>
+#include <QPointer>
+#include <QRegularExpression>
+#include <QLocale>
+#include <algorithm>
+#include <QScrollArea>
+#include <QSettings>
+#include <QAbstractScrollArea>
+#include <QApplication>
+#include <QLineEdit>
+#include <QPlainTextEdit>
+#include <QScrollBar>
+#include <QWheelEvent>
+#include <QStackedWidget>
+#include <QStandardItemModel>
+#include <QTabWidget>
+#include <QTimer>
+#include <QToolButton>
+#include <QVBoxLayout>
+using namespace Qt::StringLiterals;
+
+/// Thin likes-to-dislikes bar under the buttons.
+class RatioBar : public QWidget
+{
+public:
+    RatioBar() { setFixedHeight(3); }
+    void set(double likes) { m_likes = likes; update(); }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        if (m_likes < 0)
+            return;
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(Qt::NoPen);
+        QColor back = palette().color(QPalette::WindowText);
+        back.setAlpha(60);
+        p.setBrush(back);
+        p.drawRoundedRect(rect(), 1.5, 1.5);
+        p.setBrush(palette().color(QPalette::Highlight));
+        p.drawRoundedRect(QRectF(0, 0, width() * m_likes, height()), 1.5, 1.5);
+    }
+
+private:
+    double m_likes = -1;
+};
+
+/// The edge between the video and what is below it, in theater mode.
+class SplitBar : public QWidget
+{
+public:
+    explicit SplitBar(QWidget *parent)
+        : QWidget(parent)
+    {
+        setCursor(Qt::SplitVCursor);
+        setToolTip(WatchPage::tr("Drag, or scroll below the video, to change its size. Double-click to switch."));
+        setAttribute(Qt::WA_Hover);
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(Qt::NoPen);
+        QColor c = palette().color(QPalette::WindowText);
+        c.setAlpha(underMouse() ? 170 : 80);
+        p.setBrush(c);
+        const QSizeF s(44, 4);
+        p.drawRoundedRect(QRectF(QPointF((width() - s.width()) / 2, (height() - s.height()) / 2), s), 2, 2);
+    }
+};
+
+WatchPage::WatchPage(QWidget *parent)
+    : GlassPane(QPalette::Base, 0.35, parent)
+{
+    m_away = new QLabel(tr("Playing in picture-in-picture"), this);
+    m_away->setAlignment(Qt::AlignCenter);
+    m_away->setAutoFillBackground(false);
+    m_away->hide();
+    m_video = new VideoSurface(this);
+    m_overlay = new PlayerOverlay(m_video);
+    m_sponsors = new SponsorSkipper(m_video, m_overlay);
+    m_segmentPanel = new SegmentPanel(m_video, m_sponsors, m_overlay);
+    m_video->installEventFilter(this); // keeps the overlay the size of the video
+    m_infoArea = new QScrollArea(this);
+    seeThrough(m_infoArea);
+    m_infoArea->setWidgetResizable(true);
+    m_infoArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_infoArea->setWidget(buildInfo());
+    m_infoArea->widget()->setAutoFillBackground(false);
+    buildPanel();
+    m_grip = new QWidget(this);
+    m_grip->setCursor(Qt::SplitHCursor);
+    m_grip->installEventFilter(this);
+    m_split = new SplitBar(this);
+    m_split->installEventFilter(this);
+    m_split->hide();
+    m_saveShare = new QTimer(this);
+    m_saveShare->setSingleShot(true);
+    m_saveShare->setInterval(600);
+    connect(m_saveShare, &QTimer::timeout, this, [this] { appSettings().setValue("player/theaterShare", m_pullShare); });
+    m_pullShare = appSettings().value("player/theaterShare", -1.0).toDouble();
+    qApp->installEventFilter(this); // the wheel, before the lists get it
+    for (QTabWidget *t : {m_panel, m_panel2})
+        connect(t, &QTabWidget::tabBarClicked, this, &WatchPage::revealPanels);
+    connect(qApp, &QApplication::focusChanged, this, [this](QWidget *, QWidget *now) { // about to write or search
+        if (now && (qobject_cast<QLineEdit *>(now) || qobject_cast<QPlainTextEdit *>(now)) && (m_panel->isAncestorOf(now) || m_panel2->isAncestorOf(now)))
+            revealPanels();
+    });
+
+    connect(m_overlay, &PlayerOverlay::nextRequested, this, &WatchPage::playNext);
+    connect(m_overlay, &PlayerOverlay::previousRequested, this, &WatchPage::previousRequested);
+    connect(m_overlay, &PlayerOverlay::theaterRequested, this, &WatchPage::theaterRequested);
+    connect(m_overlay, &PlayerOverlay::fullscreenRequested, this, [this] {
+        if (pip()) {
+            setPip(false);
+            Q_EMIT pipReturned();
+        }
+        Q_EMIT fullscreenRequested();
+    });
+    connect(m_overlay, &PlayerOverlay::pipRequested, this, [this] {
+        const bool back = pip();
+        setPip(!back);
+        if (back)
+            Q_EMIT pipReturned();
+    }, Qt::QueuedConnection); // the button lives inside what is about to move
+    connect(m_overlay, &PlayerOverlay::closeRequested, this, [this] {
+        m_video->setPaused(true);
+        setPip(false);
+    }, Qt::QueuedConnection);
+    connect(m_video, &VideoSurface::qualityRequested, this, [this] {
+        if (YouTube::isReal(video().id))
+            startStream(m_video->position());
+    });
+    connect(m_video, &VideoSurface::subtitlesWanted, this, &WatchPage::loadSubtitles);
+    connect(m_overlay, &PlayerOverlay::captionTrackRequested, this, [this](const QString &code) {
+        m_captionCode = code;
+        m_video->setSubtitles(true);
+        loadSubtitles();
+    });
+    connect(m_video, &VideoSurface::failed, this, [this] {
+        // Addresses can be refused or expire: look them up again once, then let mpv's own yt-dlp try.
+        if (!YouTube::isReal(video().id) || m_retries >= 2)
+            return;
+        ++m_retries;
+        StreamResolver::self().forget(video().id);
+        QTimer::singleShot(0, this, [this, at = m_video->position()] { startStream(at); });
+    });
+    connect(m_overlay, &PlayerOverlay::menuRequested, this, &WatchPage::popupMenu);
+    connect(m_overlay, &PlayerOverlay::noteRequested, this, &WatchPage::writeNote, Qt::QueuedConnection);
+    connect(m_overlay, &PlayerOverlay::markRequested, this, &WatchPage::markSegment, Qt::QueuedConnection);
+    connect(m_overlay, &PlayerOverlay::segmentsRequested, this, [this] {
+        if (pip()) {
+            setPip(false);
+            Q_EMIT pipReturned();
+        }
+        m_segmentPanel->setVideo(video().id);
+        m_segmentPanel->open();
+    }, Qt::QueuedConnection);
+    connect(m_overlay, &PlayerOverlay::sponsorSettingsChanged, this, [this] {
+        if (SponsorBlock::enabled() && m_sponsors->segments().isEmpty())
+            m_sponsors->setVideo(video().id);
+        m_sponsors->settingsChanged();
+    });
+    connect(m_overlay, &PlayerOverlay::dislikeSettingChanged, this, &WatchPage::showVotes);
+    connect(m_overlay, &PlayerOverlay::chaptersRequested, this, [this] {
+        if (m_full)
+            Q_EMIT fullscreenRequested();
+        setPanelShown(true);
+        m_panel->setCurrentWidget(m_chapterStack);
+    });
+    connect(m_video, &VideoSurface::stateChanged, this, &WatchPage::playbackChanged);
+    connect(m_video, &VideoSurface::positionChanged, this, &WatchPage::followPosition);
+    connect(m_video, &VideoSurface::endReached, this, [this] {
+        ended();
+    });
+    m_end = new EndScreen(m_overlay);
+    connect(m_end, &EndScreen::play, this, [this](const Video &v) {
+        m_overlay->hold(m_video->grabFramebuffer());
+        Q_EMIT openVideo(v, false);
+    });
+    connect(m_end, &EndScreen::replay, this, [this] { m_video->setPaused(false); });
+    connect(m_video, &VideoSurface::stateChanged, m_end, [this] { // seeking back, or another video
+        if (m_end->isVisible() && !m_video->ended())
+            m_end->end();
+    });
+    connect(&Library::self(), &Library::subscriptionsChanged, this, &WatchPage::showSubscribed);
+    connect(&Thumbs::self(), &Thumbs::arrived, this, [this](const QString &u) {
+        if (u == m_authorImage)
+            m_avatar->setPixmap(Thumbs::self().avatar(u, video().channel, 40, devicePixelRatioF()));
+    });
+    m_panelWidth = QSettings(QSettings::IniFormat, QSettings::UserScope, u"glasstube"_s, u"glasstube"_s).value("player/panel", 400).toInt();
+    connect(m_overlay, &PlayerOverlay::panelRequested, this, [this] { setPanelShown(!m_panelShown); });
+    m_report = new QTimer(this); // keeps the account's history and resume position current
+    m_report->setInterval(25000);
+    connect(m_report, &QTimer::timeout, this, &WatchPage::reportHistory);
+    connect(m_video, &VideoSurface::stateChanged, this, [this] {
+        if (m_video->playing()) {
+            if (!m_report->isActive())
+                m_report->start();
+        } else if (m_report->isActive()) {
+            m_report->stop();
+            reportHistory();
+        }
+    });
+}
+
+WatchPage::~WatchPage()
+{
+    reportHistory();
+    if (outside()) // the surface belongs to us, not to what it floats in
+        m_video->setParent(this);
+}
+
+QWidget *WatchPage::pipWindow() const
+{
+    return m_pip.get();
+}
+
+void WatchPage::showMarks()
+{
+    QList<PlayerOverlay::Mark> marks;
+    for (const Note &n : Notes::self().of(video().id))
+        marks << PlayerOverlay::Mark{n.time, Notes::color(n.color), n.text.isEmpty() ? u"#"_s + n.tags.join(u" #"_s) : n.text};
+    m_overlay->setMarks(marks);
+}
+
+void WatchPage::markSegment()
+{
+    if (!YouTube::isReal(video().id) && Engine::live())
+        return;
+    m_segmentPanel->setVideo(video().id);
+    m_segmentPanel->mark();
+    m_overlay->wake();
+    if (!m_segmentPanel->isVisible())
+        m_overlay->offer(m_segmentPanel->status(), 4000, [this] { m_segmentPanel->open(); });
+    else if (m_overlay->offerText().contains(u';'))
+        m_overlay->hideOffer(); // it is done; the panel says what next
+}
+
+void WatchPage::writeNote()
+{
+    if (pip()) {
+        setPip(false);
+        Q_EMIT pipReturned();
+    }
+    if (m_full)
+        Q_EMIT fullscreenRequested();
+    const double at = m_video->position();
+    m_notesOpen = true;
+    setPanelShown(true);
+    arrangeTabs();
+    m_wanted = m_notes;
+    if (QTabWidget *t = m_panel->indexOf(m_notes) >= 0 ? m_panel : m_panel2; t->indexOf(m_notes) >= 0)
+        t->setCurrentWidget(m_notes);
+    revealPanels();
+    if (!m_notes->writing() && appSettings().value("notes/pause", true).toBool() && !m_video->paused() && !m_video->ended()) {
+        m_video->setPaused(true);
+        m_pausedForNote = true;
+    }
+    m_notes->write(at);
+}
+
+void WatchPage::seekTo(double seconds)
+{
+    m_video->seek(seconds);
+    m_video->setPaused(false);
+    m_overlay->wake();
+    m_infoArea->ensureVisible(0, 0); // the video is above the text that was clicked
+}
+
+void WatchPage::setPip(bool on, bool byLeaving)
+{
+    if (on == pip())
+        return;
+    m_leftBehind = on && byLeaving;
+    if (on) {
+        m_pip = std::make_unique<PipWindow>(m_video, m_overlay, byLeaving);
+        m_overlay->setPip(true);
+        m_overlay->setModes(m_theater, false);
+        connect(m_pip.get(), &PipWindow::closed, this, [this] {
+            m_video->setPaused(true);
+            setPip(false);
+        }, Qt::QueuedConnection);
+        m_away->setPixmap({});
+        m_away->setText(tr("Playing in picture-in-picture"));
+        m_away->show();
+        m_pip->show();
+    } else {
+        m_video->setParent(this);
+        m_video->lower();
+        m_video->show();
+        m_pip->hide();
+        m_pip.release()->deleteLater(); // may be inside one of its own events
+        m_away->hide();
+        m_overlay->setPip(false);
+        m_overlay->setModes(m_theater, m_full);
+    }
+    relayout();
+}
+
+QWidget *WatchPage::buildInfo()
+{
+    auto *box = new QWidget;
+    auto *col = new QVBoxLayout(box);
+    col->setContentsMargins(0, 4, 4, 4);
+    m_title = new QLabel;
+    QFont f = m_title->font();
+    f.setPointSizeF(f.pointSizeF() * 1.35);
+    f.setBold(true);
+    m_title->setFont(f);
+    m_title->setWordWrap(true);
+    m_title->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    col->addWidget(m_title);
+
+    // Who on the left, what to do on the right; the buttons move below when there is no room.
+    auto *whoBox = new QWidget, *doBox = new QWidget;
+    auto *lines = new FlowLayout(nullptr, 8);
+    auto *who = new QHBoxLayout(whoBox), *row = new QHBoxLayout(doBox);
+    who->setContentsMargins(0, 0, 0, 0);
+    row->setContentsMargins(0, 0, 0, 0);
+    m_avatar = new QLabel;
+    PictureFolder::attach(m_avatar, [this] { return PictureFolder::Person{m_authorImage, video().channel, video().channelId}; });
+    who->addWidget(m_avatar);
+    m_channel = new QLabel;
+    m_channel->setMinimumWidth(60);
+    m_channel->setCursor(Qt::PointingHandCursor);
+    m_channel->setToolTip(tr("Open channel"));
+    m_channel->installEventFilter(this);
+    who->addWidget(m_channel);
+    m_subscribe = new QPushButton(tr("Subscribe"));
+    m_subscribe->setCheckable(true);
+    connect(m_subscribe, &QPushButton::clicked, this, [this](bool on) {
+        if (!Engine::live() || !YouTube::isReal(video().id)) {
+            Library::self().setSubscribed(video().channel, on);
+            return;
+        }
+        if (!Engine::self().signedIn() || video().channelId.isEmpty()) {
+            showSubscribed();
+            if (!Engine::self().signedIn())
+                (new SignInDialog(window()))->open();
+            return;
+        }
+        m_accountSubscribed = on;
+        showSubscribed();
+        if (on)
+            Hero::burst(m_subscribe, palette().color(QPalette::Highlight));
+        Engine::self().act(u"subscribe"_s, {{u"channelId"_s, video().channelId}, {u"on"_s, on}}, [self = QPointer(this), on, id = video().id](const QString &error) {
+            ShortsPool::self().forgetChannels();
+            if (self && !error.isEmpty() && self->video().id == id) {
+                self->m_accountSubscribed = !on;
+                self->showSubscribed();
+            }
+        });
+    });
+    who->addWidget(m_subscribe);
+    who->addSpacing(8);
+
+    auto *rateBox = new QVBoxLayout;
+    rateBox->setSpacing(3);
+    auto *rate = new QHBoxLayout;
+    rate->setSpacing(0);
+    m_like = new QPushButton(Glyphs::icon(Glyphs::ThumbUp), {});
+    m_dislike = new QPushButton(Glyphs::icon(Glyphs::ThumbDown), {});
+    m_like->setToolTip(tr("I like this"));
+    for (auto *b : {m_like, m_dislike}) {
+        b->setCheckable(true);
+        b->setIconSize({20, 20});
+        rate->addWidget(b);
+    }
+    connect(m_like, &QPushButton::clicked, this, [this](bool on) { if (on) m_dislike->setChecked(false); this->rate(on ? u"like"_s : u"unlike"_s); if (m_like->isChecked()) Hero::burst(m_like, palette().color(QPalette::Highlight)); });
+    connect(m_dislike, &QPushButton::clicked, this, [this](bool on) { if (on) m_like->setChecked(false); this->rate(on ? u"dislike"_s : u"undislike"_s); });
+    rateBox->setContentsMargins(0, 6, 0, 0); // keeps the buttons in line with their neighbors
+    rateBox->addLayout(rate);
+    rateBox->addWidget(m_ratio = new RatioBar);
+    row->addLayout(rateBox);
+    m_save = new QPushButton(Glyphs::theme("bookmark-new"), tr("Save"));
+    connect(m_save, &QPushButton::clicked, this, [this] {
+        auto *m = new QMenu(this);
+        m->setAttribute(Qt::WA_DeleteOnClose);
+        SaveMenu::fill(m, video());
+        m->popup(m_save->mapToGlobal(QPoint(0, m_save->height())));
+    });
+    row->addWidget(m_save);
+    auto *dl = new QPushButton(Glyphs::theme("folder-download"), {});
+    dl->setToolTip(tr("Download…"));
+    connect(dl, &QPushButton::clicked, this, [this] { DownloadDialog::ask(video(), window(), &m_info); });
+    row->addWidget(dl);
+    lines->addWidget(whoBox);
+    lines->addWidget(doBox);
+    auto *talkBox = new QWidget;
+    auto *talkRow = new QHBoxLayout(talkBox);
+    talkRow->setContentsMargins(0, 0, 0, 0);
+    m_talkButton = new QPushButton(Glyphs::theme("dialog-messages"), tr("Comments"));
+    m_chatButton = new QPushButton(Glyphs::theme("im-user"), tr("Live chat"));
+    for (auto *b : {m_talkButton, m_chatButton}) {
+        b->setCheckable(true);
+        talkRow->addWidget(b);
+    }
+    m_chatButton->hide();
+    connect(m_talkButton, &QPushButton::clicked, this, [this] { showComments(!commentsShown()); }); // open but behind another tab: comes to the front
+    connect(m_chatButton, &QPushButton::clicked, this, [this] { showChat(!(m_chatOpen && m_panelShown && (m_two ? m_panel2 : m_panel)->currentWidget() == m_chat)); });
+    lines->addWidget(talkBox);
+    col->addLayout(lines);
+
+    m_facts = new QLabel;
+    QFont bold = m_facts->font();
+    bold.setBold(true);
+    m_facts->setFont(bold);
+    m_facts->setWordWrap(true);
+    col->addWidget(m_facts);
+    m_desc = new RichText;
+    connect(m_desc, &RichText::seek, this, &WatchPage::seekTo);
+    connect(m_desc, &RichText::seekLikely, m_video, &VideoSurface::prepareSeek);
+    col->addWidget(m_desc);
+    m_descMore = flatButton(nullptr, {});
+    connect(m_descMore, &QToolButton::clicked, this, [this] {
+        m_descOpen = !m_descOpen;
+        showDescription();
+    });
+    col->addWidget(m_descMore, 0, Qt::AlignLeft);
+    col->addStretch(1);
+    for (QLabel *l : {m_title, m_facts, static_cast<QLabel *>(m_desc)})
+        l->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Minimum);
+    return box;
+}
+
+void WatchPage::buildPanel()
+{
+    m_panel = new QTabWidget(this);
+    m_panel->setDocumentMode(true);
+    m_panel->setUsesScrollButtons(true);
+    m_panel2 = new QTabWidget(this); // the second column, on very wide windows
+    m_panel2->setDocumentMode(true);
+    m_panel2->hide();
+
+    auto *nextBox = new QWidget;
+    auto *nc = new QVBoxLayout(nextBox);
+    nc->setContentsMargins(0, 4, 0, 0);
+    nc->setSpacing(2);
+    m_nextChips = new ChipBar({});
+    nc->addWidget(m_nextChips);
+    m_nextModel = new VideoModel(this);
+    m_next = new VideoView(VideoView::Compact);
+    m_next->setModel(m_nextModel);
+    m_nextStack = new QStackedWidget;
+    m_nextStack->addWidget(m_next);
+    m_nextStack->addWidget(new EmptyState(u"view-media-playlist"_s, tr("Nothing here"), {}));
+    nc->addWidget(m_nextStack, 1);
+    connect(m_nextChips, &ChipBar::picked, this, &WatchPage::filterNext);
+    connect(m_next, &VideoView::openVideo, this, &WatchPage::openVideo);
+    connect(m_next, &VideoView::openSection, this, &WatchPage::openSection);
+
+    m_queue = new QueuePanel;
+    connect(m_queue, &QueuePanel::openVideo, this, &WatchPage::openVideo);
+
+    m_chapterModel = new QStandardItemModel(this);
+    m_chapterView = new VideoView(VideoView::Compact);
+    m_chapterView->setModel(m_chapterModel);
+    m_chapterView->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    const auto jump = [this](const QModelIndex &i) { m_video->seek(i.data(VideoModel::StartRole).toDouble()); };
+    connect(m_chapterView, &QListView::clicked, this, jump);
+    connect(m_chapterView, &QListView::activated, this, jump);
+    m_chapterStack = new QStackedWidget;
+    m_chapterStack->addWidget(m_chapterView);
+    m_chapterStack->addWidget(new EmptyState(u"view-list-details"_s, tr("No chapters"), tr("This video is not divided into chapters.")));
+
+    m_comments = new CommentsPanel;
+    connect(m_comments, &CommentsPanel::seek, this, &WatchPage::seekTo);
+    connect(m_comments, &CommentsPanel::timedChanged, m_overlay, &PlayerOverlay::setTimed);
+    connect(m_comments, &CommentsPanel::seekLikely, m_video, &VideoSurface::prepareSeek);
+    connect(m_chapterView, &QListView::entered, this, [this](const QModelIndex &i) { m_video->prepareSeek(i.data(VideoModel::StartRole).toDouble()); });
+    m_transcript = new TranscriptPanel;
+    connect(m_transcript, &TranscriptPanel::seek, this, [this](double s) { m_video->seek(s); });
+
+    m_notes = new NotesPanel;
+    connect(m_notes, &NotesPanel::seek, this, [this](double s) {
+        m_video->seek(s);
+        m_overlay->wake();
+    });
+    connect(m_notes, &NotesPanel::openSection, this, &WatchPage::openSection);
+    connect(m_notes, &NotesPanel::writingChanged, this, [this](bool on) {
+        if (!on && m_pausedForNote) {
+            m_pausedForNote = false;
+            m_video->setPaused(false);
+        }
+        if (!on && Notes::self().count(video().id) == 0) {
+            m_notesOpen = false;
+            arrangeTabs();
+        }
+    });
+    connect(&Notes::self(), &Notes::changed, this, [this] {
+        showMarks();
+        if (!m_notes->writing() && Notes::self().count(video().id) == 0)
+            m_notesOpen = false; // the last one was deleted
+        if (isVisible())
+            arrangeTabs();
+    });
+    m_panel->addTab(nextBox, tr("Next"));
+    for (QWidget *w : std::initializer_list<QWidget *>{m_comments, m_queue, m_chapterStack, m_transcript, m_notes}) {
+        w->setParent(this); // their tabs come when there is something in them
+        w->hide();
+    }
+    connect(m_panel, &QTabWidget::tabBarClicked, this, [this](int i) { m_wanted = m_panel->widget(i); });
+    connect(&Library::self(), &Library::queueChanged, this, [this] {
+        if (Library::self().queue().isEmpty() != (m_panel->indexOf(m_queue) < 0) && isVisible())
+            arrangeTabs();
+    });
+    m_chat = new ChatPanel;
+    connect(m_chat, &ChatPanel::openSection, this, &WatchPage::openSection);
+    connect(m_chat, &ChatPanel::seek, this, &WatchPage::seekTo); // its tab appears for live videos
+    m_chat->setParent(this);
+    m_chat->hide();
+}
+
+void WatchPage::play(const Video &v, bool restart)
+{
+    if (!restart && v.id == video().id && m_video->error().isEmpty() && !m_video->ended()) {
+        if (v.linkSeconds >= 0)
+            seekTo(v.linkSeconds);
+        m_video->setPaused(false);
+        return;
+    }
+    reportHistory(); // for the video that ends here
+    const bool real = YouTube::isReal(v.id);
+    m_likesText.clear();
+    m_authorImage.clear();
+    m_accountSubscribed = false;
+    m_resumed = restart;
+    m_chat->setKey({});
+    m_hasChat = false;
+    m_talkOpen = appSettings().value("player/comments", false).toBool(); // as it was left, in whichever tab
+    m_chatOpen = appSettings().value("player/chat", true).toBool();
+    VideoInfo first;
+    first.video = v;
+    m_rydLikes = m_rydDislikes = -1;
+    m_like->setChecked(false);
+    m_dislike->setChecked(false);
+    m_overlay->setVideo(v, {});
+    applyInfo(real ? first : YouTube::sample(v));
+    m_descOpen = false;
+    m_captionCode.clear();
+    m_captionLoaded.clear();
+    m_overlay->captions().setCues({});
+    m_retries = 0;
+    m_prepared = false;
+    m_end->end();
+    VideoSurface::Look look = m_video->look(); // the colors stay, the place in the picture does not
+    look.zoom = look.panX = look.panY = 0;
+    m_video->setLook(look);
+    m_video->setPaused(false);
+    Trace::begin(v.id);
+    const QString copy = !v.file.isEmpty() ? v.file : real ? Library::self().downloaded(v.id) : QString();
+    const double resume = v.startSeconds > 10 ? v.startSeconds : real ? Library::self().position(v.id) : 0;
+    m_resumeAt = v.linkSeconds >= 0 || restart ? 0 : resume;
+    if (!copy.isEmpty() && QFileInfo::exists(copy)) // a downloaded copy needs no network
+        m_video->open(copy, v.linkSeconds >= 0 ? v.linkSeconds : m_resumeAt);
+    else if (real)
+        startStream(v.linkSeconds >= 0 ? v.linkSeconds : m_resumeAt);
+    else
+        m_video->open(m_clip, qMax(0.0, v.linkSeconds));
+    m_sponsors->setVideo(v.id);
+    m_segmentPanel->setVideo(v.id);
+    m_segmentPanel->hide();
+    QTimer::singleShot(0, this, [this, id = v.id] { // once the page is in place
+        if (isVisible() && id == video().id && !outside())
+            Hero::enter(id, this, m_place, m_video);
+    });
+
+    m_related = real ? QList<Video>() : Sample::related(v);
+    const QSignalBlocker b(m_nextChips);
+    m_nextChips->setNames(real ? QStringList{} : QStringList{tr("All"), tr("From %1").arg(v.channel), tr("Related"), tr("Live")});
+    m_nextChips->setVisible(!real);
+    filterNext();
+    m_comments->setVideo(v);
+    m_notesOpen = false;
+    m_pausedForNote = false;
+    m_notes->setVideo(v, [this] { return m_video->position(); });
+    showMarks();
+    if (real) {
+        if (Engine::live())
+            Engine::self().call(u"metadata"_s, v.listId.isEmpty() ? QJsonObject{{u"videoId"_s, v.id}} : QJsonObject{{u"videoId"_s, v.id}, {u"playlistId"_s, v.listId}}, this, [this, id = v.id](const QJsonObject &o, const QString &error) {
+                if (id != video().id)
+                    return;
+                if (error.isEmpty()) {
+                    applyMetadata(o);
+                } else {
+                    m_comments->setLive({});
+                    filterNext();
+                }
+            });
+        YouTube::info(v.id, this, [this, id = v.id](VideoInfo i, const QString &error) {
+            if (id != video().id)
+                return;
+            if (error.isEmpty()) {
+                // yt-dlp knows formats and subtitles; keep what the engine knew already.
+                const Video known = video();
+                i.video.channelId = known.channelId.isEmpty() ? i.video.channelId : known.channelId;
+                i.video.handle = known.handle;
+                i.video.startSeconds = known.startSeconds;
+                i.video.linkSeconds = known.linkSeconds;
+                if (!m_info.chapters.isEmpty())
+                    i.chapters = m_info.chapters;
+                applyInfo(i);
+                Library::self().watched(i.video);
+                Q_EMIT infoChanged();
+            } else {
+                m_facts->setText(error);
+            }
+        });
+        YouTube::dislikes(v.id, this, [this, id = v.id](qint64 likes, qint64 dislikes) {
+            if (id != video().id)
+                return;
+            m_rydLikes = likes;
+            m_rydDislikes = dislikes;
+            showVotes();
+        });
+    } else {
+        m_rydLikes = m_info.likes;
+        m_rydDislikes = m_info.dislikes;
+        showVotes();
+        Library::self().watched(v);
+    }
+    relayout();
+}
+
+void WatchPage::applyMetadata(const QJsonObject &o)
+{
+    VideoInfo i = m_info;
+    const auto set = [&](QString &to, const char *key) {
+        if (const QString v = o[QLatin1String(key)].toString(); !v.isEmpty())
+            to = v;
+    };
+    set(i.video.title, "title");
+    set(i.video.channel, "author");
+    set(i.video.channelId, "channelId");
+    set(i.description, "description");
+    set(i.subscribers, "subscribers");
+    set(i.video.views, "views");
+    if (!i.video.views.isEmpty() && i.video.views.at(i.video.views.size() - 1).isLetterOrNumber() && !i.video.views.contains(' '_L1))
+        i.video.views = tr("%1 views").arg(i.video.views);
+    set(i.video.age, "published");
+    i.video.live = o["live"_L1].toBool();
+    const auto chapters = o["chapters"_L1].toArray();
+    if (!chapters.isEmpty()) {
+        i.chapters.clear();
+        for (const auto &c : chapters)
+            i.chapters << Chapter{c.toObject()["startMs"_L1].toDouble() / 1000, c.toObject()["title"_L1].toString(), c.toObject()["image"_L1].toString()};
+    }
+    if (const double ms = o["durationMs"_L1].toDouble(); ms > 0)
+        i.video.seconds = int(ms / 1000);
+    m_likesText = o["likes"_L1].toString();
+    m_accountSubscribed = o["subscribed"_L1].toBool();
+    const int status = o["likeStatus"_L1].toInt(); // 1 liked, 2 disliked
+    m_like->setChecked(status == 1);
+    m_dislike->setChecked(status == 2);
+    m_authorImage = o["authorImage"_L1].toString();
+    Thumbs::self().rememberChannel(i.video.channelId, m_authorImage);
+    applyInfo(i);
+    Library::self().watched(i.video);
+
+    m_related.clear();
+    QSet<QString> seen{i.video.id};
+    const auto groups = Engine::parseGroups(o["suggestions"_L1]);
+    for (qsizetype n = 0; n < groups.size(); ++n) {
+        const FeedGroup &g = groups[n];
+        if (n == 0 && !video().listId.isEmpty() && o.contains("playlist"_L1)) { // a mix or playlist: it becomes the queue
+            Library::self().playList(o["playlist"_L1].toObject()["title"_L1].toString(), video().listId, g, video().id);
+            m_wanted = m_queue;
+            relayout();
+            m_panel->setCurrentWidget(m_queue);
+            continue;
+        }
+        for (const Video &v : g.items) {
+            const QString key = v.id.isEmpty() ? v.handle : v.id;
+            if (!seen.contains(key)) {
+                seen.insert(key);
+                m_related << v;
+            }
+        }
+    }
+    if (const QJsonObject next = o["next"_L1].toObject(); !next.isEmpty()) // what YouTube would play
+        if (const Video v = Engine::parseVideo(next); !v.id.isEmpty()) {
+            m_related.removeIf([&](const Video &x) { return x.id == v.id; });
+            m_related.prepend(v);
+        }
+    const QSignalBlocker b(m_nextChips);
+    m_nextChips->setNames({tr("All"), tr("From %1").arg(i.video.channel)});
+    m_nextChips->setVisible(true);
+    filterNext();
+    m_comments->setDuration(i.video.live ? 0 : i.video.seconds);
+    m_comments->setLive(o["commentsKey"_L1].toString());
+    QTimer::singleShot(2500, this, [this, id = i.video.id] { // once this video is under way
+        if (id == video().id)
+            prefetchNext();
+    });
+    if (const QString chat = o["chatKey"_L1].toString(); !chat.isEmpty()) {
+        m_chat->setKey(chat);
+        m_hasChat = true;
+        relayout();
+        if (m_chatOpen && m_panelShown)
+            (m_two ? m_panel2 : m_panel)->setCurrentWidget(m_chat);
+    }
+    Engine::self().call(u"storyboard"_s, {{u"videoId"_s, i.video.id}}, this, [this, id = i.video.id](const QJsonObject &s, const QString &error) {
+        if (id == video().id && error.isEmpty())
+            m_overlay->setStoryboard(Storyboard::parse(s));
+    });
+    Q_EMIT infoChanged();
+}
+
+void WatchPage::rate(const QString &value)
+{
+    if (Engine::live() && YouTube::isReal(video().id)) {
+        if (!Engine::self().signedIn()) {
+            m_like->setChecked(false);
+            m_dislike->setChecked(false);
+            (new SignInDialog(window()))->open();
+        } else {
+            Engine::self().act(u"rate"_s, {{u"videoId"_s, video().id}, {u"value"_s, value}}, [self = QPointer(this), id = video().id](const QString &error) {
+                if (self && !error.isEmpty() && self->video().id == id) {
+                    self->m_like->setChecked(false);
+                    self->m_dislike->setChecked(false);
+                    self->showVotes();
+                }
+            });
+        }
+    }
+    showVotes();
+}
+
+void WatchPage::reportHistory()
+{
+    if (!Engine::live() || !YouTube::isReal(video().id) || !Engine::self().signedIn() || Library::self().historyPaused() || m_video->position() < 3)
+        return;
+    Engine::self().call(u"historyPosition"_s, {{u"videoId"_s, video().id}, {u"seconds"_s, QString::number(m_video->position(), 'f', 1)}}, nullptr, {});
+}
+
+/// "0:00 Intro / 1:20 The fix / …" in a description, when it really is a list of chapters.
+static QList<Chapter> chaptersFrom(const QString &text, double duration)
+{
+    static const QRegularExpression line(u"^\\W{0,6}((?:\\d{1,2}:)?\\d{1,2}:\\d{2})\\W{0,5}\\s+(\\S.*)$|^(\\S.{1,80}?)\\W{1,5}((?:\\d{1,2}:)?\\d{1,2}:\\d{2})\\W{0,3}$"_s,
+                                         QRegularExpression::UseUnicodePropertiesOption);
+    QList<Chapter> out;
+    const auto lines = text.split('\n'_L1);
+    for (const QString &l : lines) {
+        const auto m = line.match(l.trimmed());
+        if (!m.hasMatch())
+            continue;
+        const bool first = !m.captured(1).isEmpty();
+        const double at = Link::parseTime(m.captured(first ? 1 : 4));
+        if (at < 0 || (duration > 0 && at >= duration) || (!out.isEmpty() && at <= out.last().start))
+            continue;
+        out << Chapter{at, m.captured(first ? 2 : 3).trimmed().left(100)};
+    }
+    return out.size() >= 3 && out.first().start < 1 ? out : QList<Chapter>(); // YouTube's own rule
+}
+
+void WatchPage::showDescription()
+{
+    const QString all = m_info.description.trimmed();
+    QString part = all.section('\n'_L1, 0, 3);
+    if (part.size() > 320)
+        part = part.left(320);
+    const bool folded = part.size() < all.size();
+    m_desc->setDuration(m_info.video.seconds);
+    m_desc->setPlain(folded && !m_descOpen ? part.trimmed() + u"…"_s : all);
+    m_desc->setVisible(!all.isEmpty());
+    m_descMore->setVisible(folded);
+    m_descMore->setText(m_descOpen ? tr("Show less") : tr("Show more"));
+}
+
+void WatchPage::startStream(double at)
+{
+    const QString id = video().id;
+    if (m_retries >= 2) {
+        m_video->open(YouTube::url(id), at);
+        return;
+    }
+    m_video->beginLoading();
+    StreamResolver::self().get(id, this, [this, id, at](const QJsonObject &o, const QString &error) {
+        if (id != video().id)
+            return;
+        Trace::mark("resolved");
+        const auto s = error.isEmpty() ? StreamResolver::streams(o, m_video->maxHeight()) : StreamResolver::Streams();
+        if (!s.address.isEmpty()) {
+            m_video->setStreams(s.video, s.audio);
+            if (at > 0)
+                m_video->prepareSeek(at);
+            m_video->open(s.address, at, StreamResolver::userAgent(o), s.sound);
+        } else if (error.isEmpty() || error.contains("No answer"_L1))
+            m_video->open(YouTube::url(id), at); // live, or something only yt-dlp inside mpv can play
+        else
+            m_video->fail(QString(error).remove(QRegularExpression(u"^\\[youtube\\] \\S+: "_s)));
+    });
+}
+
+void WatchPage::loadSubtitles()
+{
+    const QString id = video().id, code = m_captionCode.isEmpty() ? YouTube::bestSubtitles(m_info.subtitles) : m_captionCode;
+    if (code.isEmpty() || m_captionLoaded == id + '/'_L1 + code)
+        return;
+    m_captionLoaded = id + '/'_L1 + code;
+    m_overlay->setCaptionTracks(m_info.subtitles, code);
+    const auto wanted = [this, id, code] { return id == video().id && m_captionLoaded == id + '/'_L1 + code; };
+    if (!YouTube::isReal(id)) {
+        YouTube::transcript(id, code, this, [this, wanted](const QList<Cue> &cues, const QString &) {
+            if (wanted())
+                m_overlay->captions().setCues(cues);
+        });
+        return;
+    }
+    YouTube::captions(id, code, this, [this, wanted](const QByteArray &data, const QString &error) {
+        if (!wanted())
+            return;
+        const TimedText t = TimedText::parse(data);
+        t.empty() ? m_overlay->captions().setCues(YouTube::parseCaptions(data)) : m_overlay->captions().setTimed(t);
+        m_overlay->update();
+        if (m_overlay->captions().empty()) {
+            m_captionLoaded.clear();
+            Q_EMIT Library::self().notice(error.isEmpty() ? tr("No captions in that language.") : error, {});
+        }
+    });
+}
+
+void WatchPage::prefetchNext()
+{
+    const auto &lib = Library::self();
+    if (lib.queueAt() + 1 < lib.queue().size())
+        StreamResolver::self().prefetch(lib.queue().at(lib.queueAt() + 1).id);
+    int n = 0;
+    for (const Video &v : std::as_const(m_related))
+        if (v.kind == Video::Video_ && !v.live && n++ < 2)
+            n == 1 ? StreamResolver::self().prefetchMedia(v.id, m_video->maxHeight()) : StreamResolver::self().prefetch(v.id);
+}
+
+void WatchPage::applyInfo(const VideoInfo &info)
+{
+    m_info = info;
+    const Video &v = info.video;
+    m_overlay->setInfo(info);
+    m_title->setText(v.title);
+    m_channel->setText(u"<b>%1</b><br><small>%2</small>"_s.arg(v.channel.toHtmlEscaped(), info.subscribers.toHtmlEscaped()));
+    m_avatar->setPixmap(v.channel.isEmpty() ? QPixmap() : Thumbs::self().avatar(m_authorImage, v.channel, 40, devicePixelRatioF()));
+    m_facts->setText(QStringList{v.views, v.age}.filter(QRegularExpression(u"."_s)).join(u" · "_s));
+    if (m_info.chapters.isEmpty() && !v.live) // many videos list their chapters in the text only
+        m_info.chapters = chaptersFrom(info.description, v.seconds);
+    if (!m_info.chapters.isEmpty())
+        m_overlay->setInfo(m_info);
+    m_overlay->setCaptionTracks(info.subtitles, m_captionCode.isEmpty() ? YouTube::bestSubtitles(info.subtitles) : m_captionCode);
+    m_video->setCaptionsAvailable(!info.subtitles.isEmpty());
+    showDescription();
+    m_chapterModel->clear();
+    m_chapterAt = -1;
+    for (qsizetype n = 0; n < m_info.chapters.size(); ++n) {
+        const Chapter &c = m_info.chapters[n];
+        auto *i = new QStandardItem(c.title);
+        i->setData(c.start, VideoModel::StartRole);
+        i->setData(v.id, Qt::UserRole + 20);
+        i->setData(c.image, Qt::UserRole + 22);
+        const double end = n + 1 < m_info.chapters.size() ? m_info.chapters[n + 1].start : YouTube::isReal(v.id) ? v.seconds : 120;
+        i->setData(end - c.start, Qt::UserRole + 21);
+        m_chapterModel->appendRow(i);
+    }
+    m_chapterStack->setCurrentIndex(m_info.chapters.isEmpty());
+    m_transcript->setInfo(info);
+    arrangeTabs();
+    showSubscribed();
+    showVotes();
+}
+
+void WatchPage::showVotes()
+{
+    const bool ryd = QSettings(QSettings::IniFormat, QSettings::UserScope, u"glasstube"_s, u"glasstube"_s).value("ryd/enabled", true).toBool();
+    const qint64 likes = m_info.likes >= 0 ? m_info.likes : m_rydLikes, dislikes = ryd ? m_rydDislikes : -1;
+    m_like->setText(likes < 0 && !m_likesText.isEmpty() ? m_likesText : likes >= 0 ? YouTube::shortCount(likes + m_like->isChecked()) : QString());
+    m_dislike->setText(dislikes >= 0 ? YouTube::shortCount(dislikes + m_dislike->isChecked()) : QString());
+    m_dislike->setToolTip(dislikes >= 0 ? tr("I dislike this\nAbout %1 dislikes, estimated by Return YouTube Dislike").arg(QLocale().toString(dislikes)) : tr("I dislike this"));
+    m_ratio->set(dislikes >= 0 && likes + dislikes > 0 ? double(likes) / double(likes + dislikes) : -1);
+}
+
+void WatchPage::showSubscribed()
+{
+    const bool account = Engine::live() && YouTube::isReal(video().id);
+    const bool on = account ? m_accountSubscribed && Engine::self().signedIn() : Library::self().subscribed(video().channel);
+    m_subscribe->setChecked(on);
+    m_subscribe->setText(on ? tr("Subscribed") : tr("Subscribe"));
+    m_subscribe->setEnabled(!video().channel.isEmpty());
+}
+
+void WatchPage::filterNext()
+{
+    const QString c = m_nextChips->current();
+    QList<Video> out;
+    if (c == tr("From %1").arg(video().channel) && YouTube::isReal(video().id)) {
+        for (const Video &v : std::as_const(m_related))
+            if (v.channel == video().channel)
+                out << v;
+    } else if (c == tr("From %1").arg(video().channel))
+        out = Sample::channelUploads(video().channel, 16);
+    else
+        for (const Video &v : std::as_const(m_related))
+            if (c != tr("Live") || v.live)
+                out << v;
+    if (c == tr("Related"))
+        std::reverse(out.begin(), out.end());
+    m_nextModel->setVideos(out);
+    m_nextStack->setCurrentIndex(out.isEmpty());
+    m_next->scrollToTop();
+}
+
+void WatchPage::followPosition()
+{
+    const double pos = m_video->position();
+    if (m_notes->isVisible())
+        m_notes->setPosition(pos);
+    if (!m_video->loading() && m_video->duration() > 0 && qAbs(pos - m_marked) > 4) { // for Continue watching
+        m_marked = pos;
+        if (pos > 4)
+            Library::self().setProgress(video(), m_video->ended() ? m_video->duration() : pos, m_video->duration());
+    }
+    if (!m_resumed && m_video->duration() > 0) { // continue where the account left off
+        m_resumed = true;
+        const int from = int(m_resumeAt);
+        if (video().linkSeconds < 0 && from > 10 && from < m_video->duration() * 0.95 && qAbs(pos - from) < 8) {
+            m_overlay->offer(tr("Resumed at %1 · Start over").arg(Sample::duration(from)), 6000, [this] { m_video->seek(0); });
+        }
+    }
+    if (!m_prepared && m_video->duration() > 60 && m_video->duration() - pos < 25) { // the next one is ready when this one ends
+        m_prepared = true;
+        prefetchNext();
+    }
+    m_transcript->setPosition(pos);
+    m_comments->setPosition(pos);
+    int at = -1;
+    for (int i = 0; i < m_chapterModel->rowCount(); ++i)
+        if (m_chapterModel->item(i)->data(VideoModel::StartRole).toDouble() <= pos)
+            at = i;
+    if (at == m_chapterAt)
+        return;
+    if (auto *old = m_chapterModel->item(m_chapterAt))
+        old->setData(false, VideoModel::CurrentRole);
+    m_chapterAt = at;
+    if (auto *now = m_chapterModel->item(at)) {
+        now->setData(true, VideoModel::CurrentRole);
+        if (!m_chapterView->underMouse())
+            m_chapterView->scrollTo(now->index());
+    }
+}
+
+/// The video is over: what is queued follows at once, anything else counts down first.
+void WatchPage::ended()
+{
+    Library::self().setProgress(video(), m_video->duration(), m_video->duration());
+    if (m_overlay->isHidden())
+        return;
+    const auto &lib = Library::self();
+    const bool queued = lib.queueAt() + 1 < lib.queue().size();
+    if (queued && m_overlay->autoplay()) {
+        m_overlay->hold(m_video->grabFramebuffer());
+        playNext();
+        return;
+    }
+    QList<Video> list;
+    for (const Video &v : std::as_const(m_related))
+        if (v.kind == Video::Video_ && !v.shorts && list.size() < 12)
+            list << v;
+    if (m_video->looping())
+        return;
+    m_end->setSmall(outside());
+    m_end->begin(list, m_overlay->autoplay() && !list.isEmpty() ? appSettings().value("player/countdown", 6).toDouble() : 0);
+    if (m_overlay->autoplay() && !list.isEmpty())
+        StreamResolver::self().prefetchMedia(list.first().id, m_video->maxHeight());
+}
+
+void WatchPage::playNext()
+{
+    auto &lib = Library::self();
+    if (lib.queueAt() + 1 < lib.queue().size()) {
+        const Video v = lib.queue().at(lib.queueAt() + 1);
+        lib.setQueueAt(lib.queueAt() + 1);
+        Q_EMIT openVideo(v, false);
+    } else {
+        for (const Video &v : std::as_const(m_related))
+            if (v.kind == Video::Video_) {
+                Q_EMIT openVideo(v, false);
+                return;
+            }
+    }
+}
+
+void WatchPage::setTheater(bool on)
+{
+    const QRect from = m_place;
+    const bool moves = on != m_theater && isVisible() && !outside() && !m_full && FrameClock::speed() > 0;
+    m_theater = on;
+    m_overlay->setModes(m_theater, m_full);
+    relayout();
+    if (!moves || from.isEmpty() || from == m_place)
+        return;
+    // One continuous change of size rather than a jump.
+    const QRect to = m_place;
+    const int radius = m_video->cornerRadius();
+    m_morph = Spring(0, 320, 34);
+    m_morph.target = 1;
+    m_video->setGeometry(from);
+    FrameClock::self().run(this, [this, from, to, radius](double dt) {
+        if (m_place != to || outside() || m_full) // something else was decided meanwhile
+            return false;
+        const bool more = m_morph.step(dt);
+        const double t = m_morph.value;
+        const auto mix = [t](int a, int b) { return qRound(a + (b - a) * t); };
+        m_video->setCornerRadius(more ? 0 : radius);
+        m_video->setGeometry(more ? QRect(mix(from.x(), to.x()), mix(from.y(), to.y()), mix(from.width(), to.width()), mix(from.height(), to.height())) : to);
+        return more;
+    });
+}
+
+void WatchPage::setFullscreen(bool on)
+{
+    if (m_full == on)
+        return;
+    m_full = on;
+    m_overlay->setModes(m_theater, m_full);
+    relayout();
+}
+
+void WatchPage::showEvent(QShowEvent *e)
+{
+    GlassPane::showEvent(e);
+    relayout();
+}
+
+/// Labels when they fit, icons when they do not.
+void WatchPage::tabLabels()
+{
+    const struct { QWidget *page; QString text; const char *icon; } all[] = {
+        {m_nextStack->parentWidget(), tr("Next"), "media-skip-forward"}, {m_queue, tr("Queue"), "media-playlist-append"},
+        {m_comments, tr("Comments"), "dialog-messages"}, {m_chapterStack, tr("Chapters"), "view-list-details"},
+        {m_transcript, tr("Transcript"), "view-list-text"}, {m_notes, tr("Notes"), "document-edit"}, {m_chat, tr("Chat"), "im-user"}, {m_infoArea, tr("Info"), "documentinfo"}};
+    for (QTabWidget *w : {m_panel, m_panel2}) {
+        int need = 0;
+        for (const auto &t : all)
+            if (w->indexOf(t.page) >= 0)
+                need += w->fontMetrics().horizontalAdvance(t.text) + Metrics::px(30);
+        const bool icons = need > w->width();
+        for (const auto &t : all)
+            if (const int i = w->indexOf(t.page); i >= 0) {
+                w->setTabText(i, icons ? QString() : t.text);
+                w->setTabIcon(i, icons ? Glyphs::theme(t.icon, "view-list-details") : QIcon());
+                w->setTabToolTip(i, icons ? t.text : QString());
+            }
+    }
+}
+
+/// Talk (comments, chat) in one column and what to watch in the other, when there is room for both.
+void WatchPage::arrangePanels(bool infoInPanel, bool two)
+{
+    if (infoInPanel != m_infoInPanel) {
+        m_infoInPanel = infoInPanel;
+        if (!infoInPanel) {
+            m_panel->removeTab(m_panel->indexOf(m_infoArea));
+            m_infoArea->setParent(this);
+            m_infoArea->show();
+        } else {
+            m_wanted = m_infoArea;
+        }
+    }
+    m_two = two;
+    arrangeTabs();
+    m_panel2->setVisible(two);
+}
+
+void WatchPage::arrangeTabs()
+{
+    QList<QWidget *> talk, right;
+    if (m_hasChat && m_chatOpen)
+        talk << m_chat;
+    if (m_talkOpen)
+        talk << m_comments;
+    if (m_infoInPanel)
+        right << m_infoArea;
+    if (!m_two)
+        right += talk;
+    right << m_nextStack->parentWidget();
+    if (!Library::self().queue().isEmpty())
+        right << m_queue;
+    if (!m_info.chapters.isEmpty())
+        right << m_chapterStack;
+    if (!m_info.subtitles.isEmpty())
+        right << m_transcript;
+    if (m_notesOpen || Notes::self().count(video().id) > 0)
+        right << m_notes;
+    const auto fill = [this](QTabWidget *t, const QList<QWidget *> &want) {
+        QWidget *current = t->currentWidget();
+        bool changed = t->count() != want.size();
+        for (int i = 0; i < t->count() && !changed; ++i)
+            changed = t->widget(i) != want[i];
+        if (!changed)
+            return;
+        const QSignalBlocker b(t);
+        for (int i = t->count() - 1; i >= 0; --i)
+            if (QWidget *w = t->widget(i); !want.contains(w)) {
+                t->removeTab(i);
+                if (!m_panel->isAncestorOf(w) || w->parentWidget() != this) {
+                    w->setParent(this); // kept for when there is something in it
+                    w->hide();
+                }
+            }
+        for (int i = 0; i < want.size(); ++i) {
+            if (t->indexOf(want[i]) == i)
+                continue;
+            if (QTabWidget *other = t == m_panel ? m_panel2 : m_panel; other->indexOf(want[i]) >= 0)
+                other->removeTab(other->indexOf(want[i]));
+            if (const int at = t->indexOf(want[i]); at >= 0)
+                t->removeTab(at);
+            t->insertTab(i, want[i], QString());
+        }
+        // What was chosen, if it is there; else what was shown; else what comes next.
+        QWidget *show = m_wanted && want.contains(m_wanted.data()) ? m_wanted.data() : want.contains(current) ? current : want.contains(m_nextStack->parentWidget()) ? m_nextStack->parentWidget() : want.value(0);
+        if (show)
+            t->setCurrentWidget(show);
+    };
+    fill(m_panel2, m_two ? talk : QList<QWidget *>());
+    fill(m_panel, right);
+    tabLabels();
+    talkButtons();
+}
+
+void WatchPage::talkButtons()
+{
+    if (!m_talkButton)
+        return;
+    m_talkButton->setChecked(m_talkOpen);
+    m_talkButton->setToolTip(m_talkOpen ? tr("Hide the comments") : tr("Show the comments"));
+    if (m_chatButton->isHidden() == m_hasChat)
+        m_chatButton->setVisible(m_hasChat);
+    m_chatButton->setChecked(m_chatOpen);
+    m_chatButton->setToolTip(m_chatOpen ? tr("Hide the live chat") : tr("Show the live chat"));
+}
+
+bool WatchPage::commentsShown() const
+{
+    return m_talkOpen && m_panelShown && (m_two ? m_panel2->currentWidget() == m_comments : m_panel->currentWidget() == m_comments);
+}
+
+void WatchPage::showComments(bool on)
+{
+    m_talkOpen = on;
+    appSettings().setValue("player/comments", on);
+    if (on) {
+        m_panelShown = true;
+        m_wanted = m_comments;
+    } else if (m_wanted == m_comments) {
+        m_wanted = nullptr;
+    }
+    relayout();
+    if (on) {
+        (m_two ? m_panel2 : m_panel)->setCurrentWidget(m_comments);
+        if (m_two)
+            m_wanted = nullptr; // the other column keeps what it shows
+        revealPanels();
+    }
+}
+
+void WatchPage::showChat(bool on)
+{
+    m_chatOpen = on;
+    appSettings().setValue("player/chat", on);
+    if (on)
+        m_panelShown = true;
+    relayout();
+    if (on && m_hasChat) {
+        (m_two ? m_panel2 : m_panel)->setCurrentWidget(m_chat);
+        revealPanels();
+    }
+}
+
+void WatchPage::setPanelShown(bool on)
+{
+    m_panelShown = on;
+    relayout();
+}
+
+void WatchPage::relayout()
+{
+    const int W = width(), H = height(), m = W < Metrics::px(560) ? 8 : 12;
+    const auto place = [this](const QRect &r, int radius) {
+        m_place = r;
+        m_away->setGeometry(r);
+        if (!outside()) {
+            m_video->setCornerRadius(radius);
+            m_video->setGeometry(r);
+        }
+    };
+    m_infoArea->setVisible(!m_full || m_infoInPanel);
+    m_panel->setVisible(!m_full);
+    m_grip->setVisible(false);
+    m_split->setVisible(false);
+    m_pullMax = 0;
+    if (m_full) {
+        m_panel2->hide();
+        place({0, 0, W, H}, 0);
+        return;
+    }
+    const int side = Metrics::px(280), usable = Metrics::px(150); // what is worth showing beside or below
+    const bool stacked = W < Metrics::px(700) || (H > W * 1.15 && W < Metrics::px(1500));
+    const bool talk = m_talkOpen || (m_hasChat && m_chatOpen);
+    const bool two = !stacked && W >= Metrics::px(1280) && m_panelShown && talk;
+    const bool tabInfo = stacked && W < Metrics::px(840);
+    arrangePanels(tabInfo, two || (stacked && !tabInfo && talk));
+    const auto fit = [&](int w, int keep) { return qBound(90, w * 9 / 16, qMax(90, H - keep)); };
+
+    if (stacked) {
+        const int vh = H < Metrics::px(420) ? H : fit(W, usable); // a low window shows the video alone
+        place({0, 0, W, vh}, 0);
+        const int top = vh + 6, rest = qMax(0, H - top - 4);
+        if (tabInfo) {
+            m_panel->setGeometry(m, top, W - 2 * m, rest);
+        } else { // tall and wide enough: info across, then two lists beside each other
+            const int ih = qMin(Metrics::px(150), rest / 3), half = (W - 3 * m) / 2;
+            m_infoArea->setGeometry(m, top, W - 2 * m, ih);
+            m_panel2->setGeometry(m, top + ih + 6, half, rest - ih - 6);
+            m_panel->setGeometry(talk ? 2 * m + half : m, top + ih + 6, talk ? half : W - 2 * m, rest - ih - 6);
+        }
+        m_panel->setVisible(rest > 40);
+        tabLabels();
+        return;
+    }
+
+    const bool low = H < Metrics::px(430);
+    const bool panel = m_panelShown && !(m_theater && low); // nothing readable would fit below the video
+    const int most = qMax(side, two ? W * 46 / 100 : W * 42 / 100);
+    int pw = !panel ? 0 : two ? qBound(2 * side + m, 2 * qMin(m_panelWidth, W * (m_theater ? 24 : 19) / 100) + m, most) : qBound(side, m_panelWidth, most);
+    int left = W - 2 * m - (panel ? pw + m : 0);
+    if (!m_theater) { // whole 16:9 pixels, or hairline bars appear beside the picture
+        const int cut = left % 16;
+        left -= cut;
+        pw += panel ? cut : 0;
+    }
+    int below = 0; // in theater: what is under the video fills the room there is, and is never squashed
+    const int px = W - pw - m, infoTop = [&] {
+        if (m_theater) {
+            const int most = fit(W, low ? 60 : 190);
+            const int least = low ? most : qMin(most, qMax(Metrics::px(200), H * 42 / 100));
+            m_pullMax = most - least;
+            if (!FrameClock::self().running(m_split) && !(m_split->isVisible() && m_splitDrag)) {
+                if (m_pullShare >= 0)
+                    m_pull.snap(m_pullShare * m_pullMax);
+                else // at first: a picture still larger than outside theater, and lists one can read
+                    m_pull.snap(qBound(0, most - fit(W, qMax(190, H * 30 / 100)), most - least));
+            }
+            m_pull.value = qBound(0.0, m_pull.value, m_pullMax);
+            m_pull.target = qBound(0.0, m_pull.target, m_pullMax);
+            const int vh = most - qRound(m_pull.value);
+            place({0, 0, W, vh}, 0);
+            below = qMax(H - vh - 2 * m, qMin(H - least - 2 * m, Metrics::px(240)));
+            m_split->setGeometry(0, vh, W, m);
+            m_split->setVisible(m_pullMax > 20);
+            return vh + m;
+        }
+        const int vh = fit(left, low ? Metrics::px(84) : Metrics::px(170));
+        // Never wider than the picture needs: no bars beside it on wide, low windows.
+        const int vw = qMin(left, qMax(Metrics::px(320), vh * 16 / 9));
+        place({m + (left - vw) / 2, m, vw, vh}, 12);
+        return vh + 2 * m - 4;
+    }();
+    const int infoW = qMin(left, Metrics::px(1180)); // lines of text stay readable
+    m_infoArea->setGeometry(m, infoTop, infoW, below ? below : qMax(0, H - infoTop - m));
+    m_panel->setVisible(panel);
+    m_panel2->setVisible(panel && two);
+    if (panel) {
+        const int top = m_theater ? infoTop : m, ph = below ? below : H - top - m;
+        if (two) {
+            const int half = (pw - m) / 2;
+            m_panel2->setGeometry(px, top, half, ph); // talk next to the video, what to watch at the edge
+            m_panel->setGeometry(px + half + m, top, pw - half - m, ph);
+        } else {
+            m_panel->setGeometry(px, top, pw, ph);
+        }
+        m_grip->setVisible(true);
+        m_grip->setGeometry(px - m, top, m, ph);
+        tabLabels();
+    }
+}
+
+void WatchPage::pullTo(double px, bool animate)
+{
+    if (m_pullMax <= 0)
+        return;
+    px = qBound(0.0, px, m_pullMax);
+    m_pullShare = px / m_pullMax;
+    m_saveShare->start();
+    if (!animate || FrameClock::speed() == 0) {
+        m_pull.snap(px);
+        relayout();
+        return;
+    }
+    m_pull.target = px;
+    FrameClock::self().run(m_split, [this](double dt) {
+        if (!m_theater || m_full || m_pullMax <= 0)
+            return false;
+        bool more = m_pull.step(dt) && qAbs(m_pull.target - m_pull.value) > 0.4;
+        if (!more)
+            m_pull.snap(m_pull.target);
+        relayout();
+        return more;
+    });
+}
+
+void WatchPage::revealPanels()
+{
+    if (m_theater && !m_full && isVisible())
+        pullTo(m_pullMax, true);
+}
+
+/// Below the video in theater: first the video makes room, then the list moves; and the other way up.
+bool WatchPage::wheelBelow(QWidget *at, QWheelEvent *e)
+{
+    const bool pixels = !e->pixelDelta().isNull();
+    const double dy = pixels ? e->pixelDelta().y() : e->angleDelta().y() / 120.0 * Metrics::px(110);
+    if (qAbs(dy) < 0.5 || e->modifiers() || qAbs(e->angleDelta().x()) > qAbs(e->angleDelta().y()))
+        return false;
+    if (dy < 0 && m_pull.target >= m_pullMax - 0.5)
+        return false;
+    if (dy > 0) {
+        if (m_pull.target <= 0.5)
+            return false;
+        for (QWidget *w = at; w && w != this; w = w->parentWidget())
+            if (auto *a = qobject_cast<QAbstractScrollArea *>(w); a && a->verticalScrollBar()->value() > a->verticalScrollBar()->minimum())
+                return false;
+    }
+    pullTo(m_pull.target - dy, !pixels);
+    e->accept();
+    return true;
+}
+
+bool WatchPage::eventFilter(QObject *o, QEvent *e)
+{
+    if (e->type() == QEvent::Wheel) {
+        auto *at = qobject_cast<QWidget *>(o);
+        if (at && m_theater && !m_full && m_pullMax > 0 && isVisible() && (at == this || m_infoArea->isAncestorOf(at) || m_panel->isAncestorOf(at) || m_panel2->isAncestorOf(at) || at == m_split || at == m_infoArea || at == m_panel || at == m_panel2))
+            return wheelBelow(at, static_cast<QWheelEvent *>(e));
+        return GlassPane::eventFilter(o, e);
+    }
+    if (o == m_split) {
+        auto *me = static_cast<QMouseEvent *>(e);
+        if (e->type() == QEvent::MouseButtonPress && me->button() == Qt::LeftButton) {
+            m_splitDrag = true;
+            m_splitFrom = me->globalPosition().toPoint();
+            m_splitAt = m_pull.value;
+            return true;
+        }
+        if (e->type() == QEvent::MouseMove && m_splitDrag) {
+            pullTo(m_splitAt + m_splitFrom.y() - me->globalPosition().y(), false);
+            return true;
+        }
+        if (e->type() == QEvent::MouseButtonRelease) {
+            m_splitDrag = false;
+            return true;
+        }
+        if (e->type() == QEvent::MouseButtonDblClick) {
+            pullTo(pulled() > 0.5 ? 0 : m_pullMax, true);
+            return true;
+        }
+    }
+    if (o == m_video && e->type() == QEvent::Resize) {
+        m_overlay->setGeometry(m_video->rect());
+    } else if (o == m_channel && e->type() == QEvent::MouseButtonRelease && !video().channel.isEmpty()) {
+        Q_EMIT openSection(video().channelId.isEmpty() ? u"Channel:"_s + video().channel : u"Channel:%1|%2"_s.arg(video().channelId, video().channel));
+    } else if (o == m_grip && e->type() == QEvent::MouseMove) {
+        auto *me = static_cast<QMouseEvent *>(e);
+        if (me->buttons() & Qt::LeftButton) {
+            m_panelWidth = qMax(Metrics::px(280), (width() - 18 - int(mapFromGlobal(me->globalPosition()).x())) / (m_two ? 2 : 1));
+            QSettings(QSettings::IniFormat, QSettings::UserScope, u"glasstube"_s, u"glasstube"_s).setValue("player/panel", m_panelWidth);
+            relayout();
+        }
+    }
+    return GlassPane::eventFilter(o, e);
+}
+
+void WatchPage::popupMenu(const QPoint &global)
+{
+    auto *m = new QMenu(this);
+    m->setAttribute(Qt::WA_DeleteOnClose);
+    QAction *loop = m->addAction(Glyphs::theme("media-playlist-repeat"), tr("Loop"));
+    loop->setCheckable(true);
+    loop->setChecked(m_video->looping());
+    connect(loop, &QAction::toggled, m_video, &VideoSurface::setLooping);
+    m->addSeparator();
+    connect(m->addAction(Glyphs::theme("tab-duplicate", "tab-new"), tr("Open in new tab")), &QAction::triggered, this, [this] { Q_EMIT openVideo(video(), true); });
+    connect(m->addAction(Glyphs::icon(Glyphs::Pip), pip() ? tr("Back to tab") : tr("Picture in picture")), &QAction::triggered, m_overlay, &PlayerOverlay::pipRequested);
+    if (YouTube::isReal(video().id))
+        connect(m->addAction(Glyphs::theme("edit-copy"), tr("Copy link")), &QAction::triggered, this, [this] { QGuiApplication::clipboard()->setText(YouTube::url(video().id)); });
+    connect(m->addAction(Glyphs::theme("folder-download"), tr("Download…")), &QAction::triggered, this, [this] { DownloadDialog::ask(video(), window(), &m_info); });
+    connect(m->addAction(Glyphs::theme("camera-photo", "insert-image"), tr("Save a screenshot")), &QAction::triggered, m_overlay, &PlayerOverlay::takeScreenshot);
+    if (YouTube::isReal(video().id))
+        connect(m->addAction(Glyphs::theme("insert-image", "image-x-generic"), tr("Save thumbnail")), &QAction::triggered, this, [this] { Screenshot::saveThumbnail(video()); });
+    CommentsDialog::addTo(m, video(), this);
+    connect(m->addAction(Glyphs::theme("dialog-messages"), commentsShown() ? tr("Hide comments") : tr("Show comments")), &QAction::triggered, this, [this] { showComments(!commentsShown()); });
+    if (!m_info.subtitles.isEmpty())
+        connect(m->addAction(Glyphs::theme("view-list-text"), tr("Transcript")), &QAction::triggered, this, [this] {
+            setPanelShown(true);
+            m_wanted = m_transcript;
+            m_panel->setCurrentWidget(m_transcript);
+        });
+    connect(m->addAction(Glyphs::theme("view-fullscreen"), m_full ? tr("Exit full screen") : tr("Full screen")), &QAction::triggered, m_overlay, &PlayerOverlay::fullscreenRequested);
+    m->popup(global);
+}
