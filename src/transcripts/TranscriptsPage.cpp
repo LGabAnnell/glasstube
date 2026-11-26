@@ -66,6 +66,29 @@ using namespace Qt::StringLiterals;
 TranscriptsPage::TranscriptsPage()
     : Page(tr("Transcripts"))
 {
+    addHeaderTools();
+    addWorkLine();
+    auto *split = new QSplitter;
+    split->setChildrenCollapsible(false);
+    split->addWidget(buildGroupsAndList());
+    split->addWidget(buildReader());
+    split->setStretchFactor(1, 1);
+    split->setSizes({300, 700});
+    adaptSplit(split, 260);
+    m_stack = new QStackedWidget;
+    m_stack->addWidget(split);
+    m_empty = new EmptyState(u"view-list-text"_s, tr("No transcripts kept"), tr("Right-click any video and choose Save transcript, or add links here."));
+    m_stack->addWidget(m_empty);
+    body()->addWidget(m_stack, 1);
+    connectLists();
+    fillGroups();
+    fill();
+    showWork();
+}
+
+/// Search, sort, add, export, and the rest in a menu.
+void TranscriptsPage::addHeaderTools()
+{
     m_search = new QLineEdit;
     m_search->setPlaceholderText(tr("Search in every transcript"));
     m_search->setClearButtonEnabled(true);
@@ -91,7 +114,11 @@ TranscriptsPage::TranscriptsPage()
     connect(m->addAction(Glyphs::theme("document-export"), tr("Export as separate files…")), &QAction::triggered, this, [this] { exportAll(); });
     menu->setMenu(m);
     addHeader(menu);
+}
 
+/// While transcripts of links or a playlist are being fetched: how far it is, and a way to stop.
+void TranscriptsPage::addWorkLine()
+{
     m_work = new QWidget;
     auto *wr = new QHBoxLayout(m_work);
     wr->setContentsMargins(4, 0, 4, 4);
@@ -107,9 +134,11 @@ TranscriptsPage::TranscriptsPage()
     wr->addWidget(halt);
     body()->addWidget(m_work);
     connect(&Transcripts::self(), &Transcripts::workChanged, this, [this] { showWork(); }, Qt::QueuedConnection);
+}
 
-    auto *split = new QSplitter;
-    split->setChildrenCollapsible(false);
+/// Groups above, the transcripts of the chosen group below. Transcripts can be dropped on a group.
+QWidget *TranscriptsPage::buildGroupsAndList()
+{
     m_list = new QListWidget;
     seeThrough(m_list);
     m_list->setWordWrap(true);
@@ -137,25 +166,19 @@ TranscriptsPage::TranscriptsPage()
     connect(newGroup, &QToolButton::clicked, this, [this] { makeGroup({}); });
     lc->addWidget(newGroup, 0, Qt::AlignLeft);
     lc->addWidget(m_list, 1);
-    split->addWidget(left);
+    return left;
+}
 
+/// The open transcript: its title, what can be done with it, its lines and one's own notes.
+QWidget *TranscriptsPage::buildReader()
+{
     auto *right = m_right = new QWidget;
     auto *col = new QVBoxLayout(right);
     col->setContentsMargins(6, 0, 4, 6);
     m_title = new QLabel;
     m_title->setWordWrap(true);
     col->addWidget(m_title);
-    auto *tools = new QWidget;
-    auto *flow = new FlowLayout(tools, 4);
-    auto *play = flatButton("media-playback-start", tr("Play"));
-    auto *copy = flatButton("edit-copy", tr("Copy"));
-    auto *save = flatButton("document-save-as", tr("Export…"));
-    auto *tags = flatButton("tag", tr("Tags…"));
-    auto *group = flatButton("folder", tr("Group…"), tr("Add to a group"));
-    auto *drop = flatButton("edit-delete", tr("Remove"));
-    for (auto *b : {play, copy, save, tags, group, drop})
-        flow->addWidget(b);
-    col->addWidget(tools);
+    col->addWidget(buildReaderTools());
     m_inside = new QLineEdit;
     m_inside->setPlaceholderText(tr("Find in this transcript"));
     m_inside->setClearButtonEnabled(true);
@@ -173,16 +196,38 @@ TranscriptsPage::TranscriptsPage()
     m_note->setPlaceholderText(tr("Your notes"));
     m_note->setFixedHeight(m_note->fontMetrics().lineSpacing() * 4 + 14);
     col->addWidget(m_note);
-    split->addWidget(right);
-    split->setStretchFactor(1, 1);
-    split->setSizes({300, 700});
-    adaptSplit(split, 260);
-    m_stack = new QStackedWidget;
-    m_stack->addWidget(split);
-    m_empty = new EmptyState(u"view-list-text"_s, tr("No transcripts kept"), tr("Right-click any video and choose Save transcript, or add links here."));
-    m_stack->addWidget(m_empty);
-    body()->addWidget(m_stack, 1);
+    return right;
+}
 
+QWidget *TranscriptsPage::buildReaderTools()
+{
+    auto *tools = new QWidget;
+    auto *flow = new FlowLayout(tools, 4);
+    auto *play = flatButton("media-playback-start", tr("Play"));
+    auto *copy = flatButton("edit-copy", tr("Copy"));
+    auto *save = flatButton("document-save-as", tr("Export…"));
+    auto *tags = flatButton("tag", tr("Tags…"));
+    auto *group = flatButton("folder", tr("Group…"), tr("Add to a group"));
+    auto *drop = flatButton("edit-delete", tr("Remove"));
+    for (auto *b : {play, copy, save, tags, group, drop})
+        flow->addWidget(b);
+
+    connect(play, &QToolButton::clicked, this, [this] { playAt(-1); });
+    connect(copy, &QToolButton::clicked, this, &TranscriptsPage::copyLines);
+    connect(save, &QToolButton::clicked, this, [this] { exportOne(); });
+    connect(tags, &QToolButton::clicked, this, &TranscriptsPage::editTags);
+    connect(drop, &QToolButton::clicked, this, [this] { Transcripts::self().remove(m_key); });
+    connect(group, &QToolButton::clicked, this, [this, group] {
+        auto *gm = new QMenu(this);
+        gm->setAttribute(Qt::WA_DeleteOnClose);
+        membership(gm, chosen());
+        gm->popup(group->mapToGlobal(QPoint(0, group->height())));
+    });
+    return tools;
+}
+
+void TranscriptsPage::connectLists()
+{
     auto *wait = new QTimer(this);
     wait->setSingleShot(true);
     wait->setInterval(180);
@@ -202,25 +247,6 @@ TranscriptsPage::TranscriptsPage()
         if (!m_key.isEmpty())
             Transcripts::self().setNote(m_key, m_note->toPlainText());
     });
-    connect(play, &QToolButton::clicked, this, [this] { playAt(-1); });
-    connect(copy, &QToolButton::clicked, this, [this] {
-        const SavedTranscript *t = Transcripts::self().find(m_key);
-        if (!t)
-            return;
-        QStringList chosen; // the marked lines, or everything
-        for (auto *i : m_lines->selectedItems())
-            chosen << i->text();
-        QGuiApplication::clipboard()->setText(chosen.size() > 1 ? chosen.join('\n'_L1) : YouTube::render(t->cues, YouTube::Timestamps));
-        Q_EMIT Library::self().notice(tr("Copied"), {});
-    });
-    connect(save, &QToolButton::clicked, this, [this] { exportOne(); });
-    connect(drop, &QToolButton::clicked, this, [this] { Transcripts::self().remove(m_key); });
-    connect(group, &QToolButton::clicked, this, [this, group] {
-        auto *gm = new QMenu(this);
-        gm->setAttribute(Qt::WA_DeleteOnClose);
-        membership(gm, chosen());
-        gm->popup(group->mapToGlobal(QPoint(0, group->height())));
-    });
     connect(
         &Transcripts::self(), &Transcripts::groupsChanged, this,
         [this] {
@@ -234,22 +260,34 @@ TranscriptsPage::TranscriptsPage()
     });
     connect(m_groups, &QListWidget::customContextMenuRequested, this, [this](const QPoint &pos) { groupMenu(pos); });
     connect(m_list, &QListWidget::customContextMenuRequested, this, [this](const QPoint &pos) { listMenu(pos); });
-    fillGroups();
-    connect(tags, &QToolButton::clicked, this, [this] {
-        const SavedTranscript *t = Transcripts::self().find(m_key);
-        bool ok = false;
-        const QString text
-            = t ? QInputDialog::getText(this, tr("Tags"), tr("Tags, separated by commas:"), QLineEdit::Normal, t->tags.join(u", "_s), &ok) : QString();
-        if (!ok)
-            return;
-        QStringList list;
-        for (const QString &x : text.split(','_L1, Qt::SkipEmptyParts))
-            if (!x.trimmed().isEmpty())
-                list << x.trimmed();
-        Transcripts::self().setTags(m_key, list);
-    });
-    fill();
-    showWork();
+}
+
+/// The marked lines, or the whole transcript with its times.
+void TranscriptsPage::copyLines()
+{
+    const SavedTranscript *t = Transcripts::self().find(m_key);
+    if (!t)
+        return;
+    QStringList chosen; // the marked lines, or everything
+    for (auto *i : m_lines->selectedItems())
+        chosen << i->text();
+    QGuiApplication::clipboard()->setText(chosen.size() > 1 ? chosen.join('\n'_L1) : YouTube::render(t->cues, YouTube::Timestamps));
+    Q_EMIT Library::self().notice(tr("Copied"), {});
+}
+
+void TranscriptsPage::editTags()
+{
+    const SavedTranscript *t = Transcripts::self().find(m_key);
+    bool ok = false;
+    const QString text
+        = t ? QInputDialog::getText(this, tr("Tags"), tr("Tags, separated by commas:"), QLineEdit::Normal, t->tags.join(u", "_s), &ok) : QString();
+    if (!ok)
+        return;
+    QStringList list;
+    for (const QString &x : text.split(','_L1, Qt::SkipEmptyParts))
+        if (!x.trimmed().isEmpty())
+            list << x.trimmed();
+    Transcripts::self().setTags(m_key, list);
 }
 
 bool TranscriptsPage::eventFilter(QObject *o, QEvent *e)

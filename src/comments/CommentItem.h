@@ -44,6 +44,14 @@ Q_SIGNALS:
     void replyTo(const QString &author);
 
 private:
+    QLabel *buildPicture(bool top);
+    void addHeading(class QVBoxLayout *col);
+    void addText(QVBoxLayout *col);
+    class QHBoxLayout *buildActions(bool top);
+    QToolButton *buildMoreButton();
+    void addReplies(QVBoxLayout *col);
+    void showReply(const Comment &reply);
+    void postReply(const QString &text);
     Comment &data() const { return m_index < 0 ? *m_thread : m_thread->replies[m_index]; }
     void refresh();
     void vote(int v);

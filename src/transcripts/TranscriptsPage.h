@@ -29,6 +29,14 @@ protected:
     bool eventFilter(QObject *o, QEvent *e) override;
 
 private:
+    void addHeaderTools();
+    void addWorkLine();
+    QWidget *buildGroupsAndList();
+    QWidget *buildReader();
+    QWidget *buildReaderTools();
+    void connectLists();
+    void copyLines();
+    void editTags();
     QStringList chosen() const; // the marked transcripts, or the one that is open
     void makeGroup(const QStringList &keys);
     /// Every group with a mark for those the transcripts are in.

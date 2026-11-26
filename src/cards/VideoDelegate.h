@@ -24,5 +24,19 @@ public:
     static QRect thumbRect(VideoView::Layout l, const QRect &item);
 
 private:
+    struct Card;
+    static QString badgeFor(const Video &v, bool chapter);
+    void paintMotion(const Card &c) const;
+    void paintBackground(const Card &c) const;
+    void paintCenteredWords(const Card &c, const QRect &box, int y, const QString &title, const QString &below) const;
+    void paintPerson(const Card &c) const;
+    void paintChannelTile(const Card &c) const;
+    void paintGridCard(const Card &c) const;
+    void paintPortraitCard(const Card &c) const;
+    void paintRow(const Card &c) const;
+    void paintRemoveCross(const Card &c) const;
+    void paintChapterRow(const Card &c, const QRect &box, const QRect &th) const;
+    void paintVideoRow(const Card &c, const QRect &box, const QRect &th) const;
+    void paintFocus(const Card &c) const;
     VideoView::Layout m_layout;
 };

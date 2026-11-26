@@ -54,176 +54,259 @@ QRect VideoDelegate::removeRect(const QRect &item)
     return {item.right() - 32, item.center().y() - 13, 26, 26};
 }
 
+/// What every part of a card's drawing needs to know.
+struct VideoDelegate::Card
+{
+    QPainter *p;
+    const QStyleOptionViewItem &o;
+    const QModelIndex &i;
+    Video v;
+    bool hover, chapter;
+    qreal dpr;
+    QFontMetrics fm;
+    QFont bold;
+    QString badge;
+};
+
+/// The small label on a thumbnail: LIVE, UPCOMING, the length, or how many videos a list holds.
+QString VideoDelegate::badgeFor(const Video &v, bool chapter)
+{
+    if (v.live)
+        return tr("LIVE");
+    if (chapter)
+        return {};
+    if (v.upcoming)
+        return tr("UPCOMING");
+    if (v.kind == Video::List)
+        return v.badge.isEmpty() ? QString() : u"☰ "_s + v.badge;
+    return v.seconds > 0 ? Duration::clock(v.seconds) : QString();
+}
+
 void VideoDelegate::paint(QPainter *p, const QStyleOptionViewItem &o, const QModelIndex &i) const
 {
-    const QVariant d = i.data(VideoModel::VideoRole);
+    const Video v = i.data(VideoModel::VideoRole).value<Video>();
     const bool chapter = i.data(VideoModel::StartRole).isValid();
-    const Video v = d.value<Video>();
-    const bool hover = o.state & QStyle::State_MouseOver, sel = o.state & QStyle::State_Selected;
-    const qreal dpr = p->device()->devicePixelRatioF();
-    const QFontMetrics fm(o.font);
-    const auto *owner = qobject_cast<const VideoView *>(o.widget);
-    const double up = owner ? owner->lift(i) : 0, in = owner ? owner->appeared(i) : 1;
+    QFont bold = o.font;
+    bold.setBold(true);
+    const Card card {
+        p, o, i, v, bool(o.state & QStyle::State_MouseOver), chapter, p->device()->devicePixelRatioF(), QFontMetrics(o.font), bold, badgeFor(v, chapter)};
     p->save();
-    if (in < 1) {
-        p->setOpacity(in);
-        p->translate(0, (1 - in) * 18);
-    }
     p->setLayoutDirection(v.title.isRightToLeft() ? Qt::RightToLeft : Qt::LeftToRight); // the words decide, not the interface
-    if (owner && (up > 0.002 || owner->pressed(i) > 0.002)) { // rises, leans toward the pointer, gives when pressed
-        const QPointF c = QRectF(o.rect).center(), tilt = owner->tilt(i);
-        const double s = 1 + 0.022 * up - 0.03 * owner->pressed(i);
+    paintMotion(card);
+    paintBackground(card);
+    switch (m_layout) {
+    case VideoView::People:
+        paintPerson(card);
+        break;
+    case VideoView::Grid:
+        v.kind == Video::Channel ? paintChannelTile(card) : paintGridCard(card);
+        break;
+    case VideoView::Portrait:
+        paintPortraitCard(card);
+        break;
+    case VideoView::Compact:
+        paintRow(card);
+        break;
+    }
+    if (o.state & QStyle::State_HasFocus && o.state & QStyle::State_KeyboardFocusChange)
+        paintFocus(card);
+    p->restore();
+}
+
+/// A card appears by fading in from below; under the pointer it rises, leans toward it and casts a shadow, and gives when pressed.
+void VideoDelegate::paintMotion(const Card &c) const
+{
+    const auto *owner = qobject_cast<const VideoView *>(c.o.widget);
+    if (!owner)
+        return;
+    const double up = owner->lift(c.i), in = owner->appeared(c.i), pressed = owner->pressed(c.i);
+    if (in < 1) {
+        c.p->setOpacity(in);
+        c.p->translate(0, (1 - in) * 18);
+    }
+    if (up > 0.002 || pressed > 0.002) {
+        const QPointF center = QRectF(c.o.rect).center(), tilt = owner->tilt(c.i);
+        const double s = 1 + 0.022 * up - 0.03 * pressed;
         QTransform t;
-        t.translate(c.x(), c.y() - 3 * up);
+        t.translate(center.x(), center.y() - 3 * up);
         if (m_layout != VideoView::Compact) {
             t.rotate(tilt.x() * 2.6 * up, Qt::YAxis, 900);
             t.rotate(-tilt.y() * 2.2 * up, Qt::XAxis, 900);
         }
         t.scale(s, s);
-        t.translate(-c.x(), -c.y());
-        p->setTransform(t, true);
+        t.translate(-center.x(), -center.y());
+        c.p->setTransform(t, true);
     }
-    if (up > 0.01 && m_layout != VideoView::Compact) { // its shadow
-        const QRectF th = thumbRect(m_layout, o.rect);
-        p->setRenderHint(QPainter::Antialiasing);
-        p->setPen(Qt::NoPen);
+    if (up > 0.01 && m_layout != VideoView::Compact) {
+        const QRectF th = thumbRect(m_layout, c.o.rect);
+        c.p->setRenderHint(QPainter::Antialiasing);
+        c.p->setPen(Qt::NoPen);
         for (int k = 5; k > 0; --k) {
-            p->setBrush(QColor(0, 0, 0, int(9 * up)));
-            p->drawRoundedRect(th.adjusted(-k * 1.6, -k * 0.6 + 4 * up, k * 1.6, k * 2.2 + 4 * up), 9 + k, 9 + k);
+            c.p->setBrush(QColor(0, 0, 0, int(9 * up)));
+            c.p->drawRoundedRect(th.adjusted(-k * 1.6, -k * 0.6 + 4 * up, k * 1.6, k * 2.2 + 4 * up), 9 + k, 9 + k);
         }
     }
-    if (hover || sel) {
-        QColor c = o.palette.color(QPalette::Highlight);
-        c.setAlphaF(sel ? 0.30f : 0.16f);
-        p->setRenderHint(QPainter::Antialiasing);
-        p->setPen(Qt::NoPen);
-        p->setBrush(c);
-        p->drawRoundedRect(QRectF(o.rect).adjusted(2, 2, -2, -2), 8, 8);
-    }
-    const bool current = i.data(VideoModel::CurrentRole).toBool();
-    if (current) {
-        QColor c = o.palette.color(QPalette::Highlight);
-        c.setAlphaF(0.20f);
-        p->setRenderHint(QPainter::Antialiasing);
-        p->setPen(Qt::NoPen);
-        p->setBrush(c);
-        p->drawRoundedRect(QRectF(o.rect).adjusted(2, 2, -2, -2), 8, 8);
-        p->setBrush(o.palette.color(QPalette::Highlight));
-        p->drawRoundedRect(QRectF(o.rect.left() + 2, o.rect.top() + 14, 3, o.rect.height() - 28), 1.5, 1.5);
-    }
-    const QString badge = v.live ? tr("LIVE")
-        : chapter                ? QString()
-        : v.upcoming             ? tr("UPCOMING")
-        : v.kind == Video::List  ? (v.badge.isEmpty() ? QString() : u"☰ "_s + v.badge)
-        : v.seconds > 0          ? Duration::clock(v.seconds)
-                                 : QString();
-    QFont bold = o.font;
-    bold.setBold(true);
+}
 
-    if (m_layout == VideoView::People) {
-        const QRect box = o.rect.adjusted(4, 6, -4, -4);
-        const int d = o.rect.width() * 5 / 8;
-        p->drawPixmap(box.center().x() - d / 2, box.top() + 2, Thumbnails::self().avatar(v.image, v.title, d, dpr));
-        p->setPen(o.palette.color(QPalette::Text));
-        const int y = box.top() + d + 8;
-        p->setFont(bold);
-        p->drawText(QRect(box.left(), y, box.width(), fm.height()), Qt::AlignHCenter, QFontMetrics(bold).elidedText(v.title, Qt::ElideRight, box.width()));
-        p->setPen(CardPainting::faded(o.palette));
-        p->setFont(o.font);
-        p->drawText(QRect(box.left(), y + fm.height(), box.width(), fm.height()), Qt::AlignHCenter, fm.elidedText(v.views, Qt::ElideRight, box.width()));
-    } else if (m_layout == VideoView::Grid) {
-        const QRect box = o.rect.adjusted(8, 8, -8, -8);
-        const QRect th(box.topLeft(), QSize(box.width(), box.width() * 9 / 16));
-        if (v.kind == Video::Channel) {
-            const int d = qMin(th.height(), th.width()) - 8;
-            p->drawPixmap(th.center().x() - d / 2, th.top() + 4, Thumbnails::self().avatar(v.image, v.title, d, dpr));
-            p->setPen(o.palette.color(QPalette::Text));
-            p->setFont(bold);
-            p->drawText(QRect(box.left(), th.bottom() + 8, box.width(), fm.height()), Qt::AlignHCenter,
-                        QFontMetrics(bold).elidedText(v.title, Qt::ElideRight, box.width()));
-            p->setPen(CardPainting::faded(o.palette));
-            p->setFont(o.font);
-            p->drawText(QRect(box.left(), th.bottom() + 10 + fm.height(), box.width(), fm.height()), Qt::AlignHCenter,
-                        fm.elidedText(v.views, Qt::ElideRight, box.width()));
-            p->restore();
-            return;
-        }
-        CardPainting::drawThumb(p, th, Thumbnails::self().get(v, th.size(), dpr), hover, badge, v.live, v.watched, o.palette, o.widget);
-        const bool sample = !YouTube::isReal(v.id) && v.handle.isEmpty();
-        const int av = sample ? 32 : 0, x = box.left() + (sample ? av + 10 : 2), y = th.bottom() + 9;
-        if (sample)
-            p->drawPixmap(box.left(), y, Sample::avatar(v.channel, av, dpr));
-        p->setPen(o.palette.color(QPalette::Text));
-        const int used = CardPainting::drawLines(p, QRectF(x, y, box.right() - x, fm.height() * 2), v.title, bold, 2);
-        p->setPen(CardPainting::faded(o.palette));
-        p->setFont(o.font);
-        const int ty = y + fm.height() * used + 3;
-        p->drawText(QRect(x, ty, box.right() - x, fm.height()), Qt::AlignLeft, fm.elidedText(v.channel, Qt::ElideRight, box.right() - x));
-        const QString meta = v.age.isEmpty() ? v.views : v.views + u" · "_s + v.age;
-        p->drawText(QRect(x, ty + fm.height(), box.right() - x, fm.height()), Qt::AlignLeft, fm.elidedText(meta, Qt::ElideRight, box.right() - x));
-    } else if (m_layout == VideoView::Portrait) {
-        const QRect box = o.rect.adjusted(8, 8, -8, -8);
-        const QRect th(box.topLeft(), QSize(box.width(), box.width() * 16 / 9));
-        CardPainting::drawThumb(p, th, Thumbnails::self().get(v, th.size(), dpr), hover, {}, false, 0, o.palette, o.widget);
-        p->setPen(o.palette.color(QPalette::Text));
-        const int used = CardPainting::drawLines(p, QRectF(box.left(), th.bottom() + 8, box.width(), fm.height() * 2), v.title, bold, 2);
-        p->setPen(CardPainting::faded(o.palette));
-        p->setFont(o.font);
-        p->drawText(QRect(box.left(), th.bottom() + 10 + fm.height() * used, box.width(), fm.height()), Qt::AlignLeft, v.views);
-    } else {
-        QRect box = o.rect.adjusted(8, 5, -6, -5);
-        const bool removable = i.data(VideoModel::RemovableRole).toBool();
-        if (removable)
-            box.setRight(box.right() - 26);
-        if (removable && (hover || sel)) {
-            const QRectF x = removeRect(o.rect);
-            p->setRenderHint(QPainter::Antialiasing);
-            p->setPen(QPen(CardPainting::faded(o.palette), 1.6, Qt::SolidLine, Qt::RoundCap));
-            const QRectF c = x.adjusted(8, 8, -8, -8);
-            p->drawLine(c.topLeft(), c.bottomRight());
-            p->drawLine(c.topRight(), c.bottomLeft());
-        }
-        const int tw = CardPainting::thumbWidth(o.rect.width());
-        const QRect th(box.left(), box.top(), tw, tw * 9 / 16);
-        const int x = th.right() + 10, w = box.right() - x;
-        if (chapter) {
-            const double start = i.data(VideoModel::StartRole).toDouble();
-            const QString picture = i.data(Qt::UserRole + 22).toString();
-            QPixmap pm = picture.isEmpty() ? QPixmap() : Thumbnails::self().url(picture, th.size(), dpr);
-            if (pm.isNull())
-                pm = Thumbnails::self().get(i.data(Qt::UserRole + 20).toString(), th.size(), dpr, int(start / 4));
-            CardPainting::drawThumb(p, th, pm, hover, {}, false, 0, o.palette, o.widget);
-            p->setPen(o.palette.color(QPalette::Text));
-            CardPainting::drawLines(p, QRectF(x, box.top() + 2, w, fm.height() * 2), i.data().toString(), bold, 2);
-            p->setFont(o.font);
-            p->setPen(o.palette.color(QPalette::Highlight));
-            p->drawText(QPoint(x, th.bottom() - 4), Duration::clock(start));
-            if (const double len = i.data(Qt::UserRole + 21).toDouble(); len > 0) {
-                p->setPen(CardPainting::faded(o.palette));
-                p->drawText(QPoint(x + fm.horizontalAdvance(Duration::clock(start)) + 8, th.bottom() - 4), u"· "_s + Duration::clock(len));
-            }
-        } else {
-            if (v.kind == Video::Channel)
-                p->drawPixmap(th.center().x() - th.height() / 2, th.top(), Thumbnails::self().avatar(v.image, v.title, th.height(), dpr));
-            else
-                CardPainting::drawThumb(p, th, Thumbnails::self().get(v, th.size(), dpr), hover, badge, v.live, v.watched, o.palette, o.widget);
-            p->setPen(o.palette.color(QPalette::Text));
-            const int used = CardPainting::drawLines(p, QRectF(x, box.top(), w, fm.height() * 2), v.title, bold, 2);
-            p->setPen(CardPainting::faded(o.palette));
-            p->setFont(o.font);
-            const int y = box.top() + fm.height() * used + 2;
-            p->drawText(QRect(x, y, w, fm.height()), Qt::AlignLeft, fm.elidedText(v.channel, Qt::ElideRight, w));
-            const QString meta = v.age.isEmpty() || w < 260 ? v.views : v.views + u" · "_s + v.age;
-            p->drawText(QRect(x, y + fm.height(), w, fm.height()), Qt::AlignLeft, fm.elidedText(meta, Qt::ElideRight, w));
-        }
+/// Under the pointer or chosen: a tint. The video playing now: a stronger tint and a bar at its side.
+void VideoDelegate::paintBackground(const Card &c) const
+{
+    const bool selected = c.o.state & QStyle::State_Selected;
+    const bool current = c.i.data(VideoModel::CurrentRole).toBool();
+    const QRectF r = QRectF(c.o.rect).adjusted(2, 2, -2, -2);
+    QColor tint = c.o.palette.color(QPalette::Highlight);
+    c.p->setRenderHint(QPainter::Antialiasing);
+    c.p->setPen(Qt::NoPen);
+    if (c.hover || selected) {
+        tint.setAlphaF(selected ? 0.30f : 0.16f);
+        c.p->setBrush(tint);
+        c.p->drawRoundedRect(r, 8, 8);
     }
-    if (o.state & QStyle::State_HasFocus && o.state & QStyle::State_KeyboardFocusChange) {
-        p->setRenderHint(QPainter::Antialiasing);
-        p->setPen(QPen(o.palette.color(QPalette::Highlight), 2));
-        p->setBrush(Qt::NoBrush);
-        p->drawRoundedRect(QRectF(o.rect).adjusted(3, 3, -3, -3), 8, 8);
+    if (!current)
+        return;
+    tint.setAlphaF(0.20f);
+    c.p->setBrush(tint);
+    c.p->drawRoundedRect(r, 8, 8);
+    c.p->setBrush(c.o.palette.color(QPalette::Highlight));
+    c.p->drawRoundedRect(QRectF(c.o.rect.left() + 2, c.o.rect.top() + 14, 3, c.o.rect.height() - 28), 1.5, 1.5);
+}
+
+/// A name, centered, bold; under it a line in the faded color.
+void VideoDelegate::paintCenteredWords(const Card &c, const QRect &box, int y, const QString &title, const QString &below) const
+{
+    c.p->setPen(c.o.palette.color(QPalette::Text));
+    c.p->setFont(c.bold);
+    c.p->drawText(QRect(box.left(), y, box.width(), c.fm.height()), Qt::AlignHCenter, QFontMetrics(c.bold).elidedText(title, Qt::ElideRight, box.width()));
+    c.p->setPen(CardPainting::faded(c.o.palette));
+    c.p->setFont(c.o.font);
+    c.p->drawText(QRect(box.left(), y + c.fm.height(), box.width(), c.fm.height()), Qt::AlignHCenter, c.fm.elidedText(below, Qt::ElideRight, box.width()));
+}
+
+/// People: a round picture with the name under it.
+void VideoDelegate::paintPerson(const Card &c) const
+{
+    const QRect box = c.o.rect.adjusted(4, 6, -4, -4);
+    const int d = c.o.rect.width() * 5 / 8;
+    c.p->drawPixmap(box.center().x() - d / 2, box.top() + 2, Thumbnails::self().avatar(c.v.image, c.v.title, d, c.dpr));
+    paintCenteredWords(c, box, box.top() + d + 8, c.v.title, c.v.views);
+}
+
+/// A channel among videos in a grid: its round picture in the thumbnail's place.
+void VideoDelegate::paintChannelTile(const Card &c) const
+{
+    const QRect box = c.o.rect.adjusted(8, 8, -8, -8);
+    const QRect th(box.topLeft(), QSize(box.width(), box.width() * 9 / 16));
+    const int d = qMin(th.height(), th.width()) - 8;
+    c.p->drawPixmap(th.center().x() - d / 2, th.top() + 4, Thumbnails::self().avatar(c.v.image, c.v.title, d, c.dpr));
+    paintCenteredWords(c, box, th.bottom() + 8, c.v.title, c.v.views);
+}
+
+/// The thumbnail, the title on up to two lines, the channel, and views and age.
+void VideoDelegate::paintGridCard(const Card &c) const
+{
+    const QRect box = c.o.rect.adjusted(8, 8, -8, -8);
+    const QRect th(box.topLeft(), QSize(box.width(), box.width() * 9 / 16));
+    CardPainting::drawThumb(c.p, th, Thumbnails::self().get(c.v, th.size(), c.dpr), c.hover, c.badge, c.v.live, c.v.watched, c.o.palette, c.o.widget);
+    const bool sample = !YouTube::isReal(c.v.id) && c.v.handle.isEmpty(); // made-up channels have no pictures of their own
+    const int av = sample ? 32 : 0, x = box.left() + (sample ? av + 10 : 2), y = th.bottom() + 9;
+    if (sample)
+        c.p->drawPixmap(box.left(), y, Sample::avatar(c.v.channel, av, c.dpr));
+    const int w = box.right() - x;
+    c.p->setPen(c.o.palette.color(QPalette::Text));
+    const int used = CardPainting::drawLines(c.p, QRectF(x, y, w, c.fm.height() * 2), c.v.title, c.bold, 2);
+    c.p->setPen(CardPainting::faded(c.o.palette));
+    c.p->setFont(c.o.font);
+    const int ty = y + c.fm.height() * used + 3;
+    c.p->drawText(QRect(x, ty, w, c.fm.height()), Qt::AlignLeft, c.fm.elidedText(c.v.channel, Qt::ElideRight, w));
+    const QString meta = c.v.age.isEmpty() ? c.v.views : c.v.views + u" · "_s + c.v.age;
+    c.p->drawText(QRect(x, ty + c.fm.height(), w, c.fm.height()), Qt::AlignLeft, c.fm.elidedText(meta, Qt::ElideRight, w));
+}
+
+/// Shorts: a tall picture, the title and the views.
+void VideoDelegate::paintPortraitCard(const Card &c) const
+{
+    const QRect box = c.o.rect.adjusted(8, 8, -8, -8);
+    const QRect th(box.topLeft(), QSize(box.width(), box.width() * 16 / 9));
+    CardPainting::drawThumb(c.p, th, Thumbnails::self().get(c.v, th.size(), c.dpr), c.hover, {}, false, 0, c.o.palette, c.o.widget);
+    c.p->setPen(c.o.palette.color(QPalette::Text));
+    const int used = CardPainting::drawLines(c.p, QRectF(box.left(), th.bottom() + 8, box.width(), c.fm.height() * 2), c.v.title, c.bold, 2);
+    c.p->setPen(CardPainting::faded(c.o.palette));
+    c.p->setFont(c.o.font);
+    c.p->drawText(QRect(box.left(), th.bottom() + 10 + c.fm.height() * used, box.width(), c.fm.height()), Qt::AlignLeft, c.v.views);
+}
+
+/// A row of a side list: the thumbnail at the left, the words beside it, and a cross where it can be removed.
+void VideoDelegate::paintRow(const Card &c) const
+{
+    QRect box = c.o.rect.adjusted(8, 5, -6, -5);
+    const bool removable = c.i.data(VideoModel::RemovableRole).toBool();
+    if (removable) {
+        box.setRight(box.right() - 26);
+        if (c.hover || c.o.state & QStyle::State_Selected)
+            paintRemoveCross(c);
     }
-    p->restore();
+    const int tw = CardPainting::thumbWidth(c.o.rect.width());
+    const QRect th(box.left(), box.top(), tw, tw * 9 / 16);
+    if (c.chapter)
+        paintChapterRow(c, box, th);
+    else
+        paintVideoRow(c, box, th);
+}
+
+void VideoDelegate::paintRemoveCross(const Card &c) const
+{
+    const QRectF x = removeRect(c.o.rect).adjusted(8, 8, -8, -8);
+    c.p->setRenderHint(QPainter::Antialiasing);
+    c.p->setPen(QPen(CardPainting::faded(c.o.palette), 1.6, Qt::SolidLine, Qt::RoundCap));
+    c.p->drawLine(x.topLeft(), x.bottomRight());
+    c.p->drawLine(x.topRight(), x.bottomLeft());
+}
+
+/// A chapter: its own picture if it has one, else the video's at that moment; its name; when it starts and how long it lasts.
+void VideoDelegate::paintChapterRow(const Card &c, const QRect &box, const QRect &th) const
+{
+    const int x = th.right() + 10, w = box.right() - x;
+    const double start = c.i.data(VideoModel::StartRole).toDouble();
+    const QString picture = c.i.data(Qt::UserRole + 22).toString();
+    QPixmap pm = picture.isEmpty() ? QPixmap() : Thumbnails::self().url(picture, th.size(), c.dpr);
+    if (pm.isNull())
+        pm = Thumbnails::self().get(c.i.data(Qt::UserRole + 20).toString(), th.size(), c.dpr, int(start / 4));
+    CardPainting::drawThumb(c.p, th, pm, c.hover, {}, false, 0, c.o.palette, c.o.widget);
+    c.p->setPen(c.o.palette.color(QPalette::Text));
+    CardPainting::drawLines(c.p, QRectF(x, box.top() + 2, w, c.fm.height() * 2), c.i.data().toString(), c.bold, 2);
+    c.p->setFont(c.o.font);
+    c.p->setPen(c.o.palette.color(QPalette::Highlight));
+    c.p->drawText(QPoint(x, th.bottom() - 4), Duration::clock(start));
+    if (const double len = c.i.data(Qt::UserRole + 21).toDouble(); len > 0) {
+        c.p->setPen(CardPainting::faded(c.o.palette));
+        c.p->drawText(QPoint(x + c.fm.horizontalAdvance(Duration::clock(start)) + 8, th.bottom() - 4), u"· "_s + Duration::clock(len));
+    }
+}
+
+void VideoDelegate::paintVideoRow(const Card &c, const QRect &box, const QRect &th) const
+{
+    const int x = th.right() + 10, w = box.right() - x;
+    if (c.v.kind == Video::Channel)
+        c.p->drawPixmap(th.center().x() - th.height() / 2, th.top(), Thumbnails::self().avatar(c.v.image, c.v.title, th.height(), c.dpr));
+    else
+        CardPainting::drawThumb(c.p, th, Thumbnails::self().get(c.v, th.size(), c.dpr), c.hover, c.badge, c.v.live, c.v.watched, c.o.palette, c.o.widget);
+    c.p->setPen(c.o.palette.color(QPalette::Text));
+    const int used = CardPainting::drawLines(c.p, QRectF(x, box.top(), w, c.fm.height() * 2), c.v.title, c.bold, 2);
+    c.p->setPen(CardPainting::faded(c.o.palette));
+    c.p->setFont(c.o.font);
+    const int y = box.top() + c.fm.height() * used + 2;
+    c.p->drawText(QRect(x, y, w, c.fm.height()), Qt::AlignLeft, c.fm.elidedText(c.v.channel, Qt::ElideRight, w));
+    const QString meta = c.v.age.isEmpty() || w < 260 ? c.v.views : c.v.views + u" · "_s + c.v.age;
+    c.p->drawText(QRect(x, y + c.fm.height(), w, c.fm.height()), Qt::AlignLeft, c.fm.elidedText(meta, Qt::ElideRight, w));
+}
+
+/// Where the keyboard is, when the keyboard moved it there.
+void VideoDelegate::paintFocus(const Card &c) const
+{
+    c.p->setRenderHint(QPainter::Antialiasing);
+    c.p->setPen(QPen(c.o.palette.color(QPalette::Highlight), 2));
+    c.p->setBrush(Qt::NoBrush);
+    c.p->drawRoundedRect(QRectF(c.o.rect).adjusted(3, 3, -3, -3), 8, 8);
 }
 
 QSize VideoDelegate::sizeHint(const QStyleOptionViewItem &o, const QModelIndex &) const

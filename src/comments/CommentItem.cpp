@@ -53,11 +53,26 @@ CommentItem::CommentItem(Comment *thread, int reply, const QString &channel, con
     , m_title(title)
     , m_duration(duration)
 {
-    const Comment &c = data();
     const bool top = reply < 0;
     auto *row = new QHBoxLayout(this);
     row->setContentsMargins(0, 6, 0, 2);
     row->setSpacing(10);
+    row->addWidget(buildPicture(top), 0, Qt::AlignTop);
+    auto *col = new QVBoxLayout;
+    col->setSpacing(3);
+    row->addLayout(col, 1);
+    addHeading(col);
+    addText(col);
+    col->addLayout(buildActions(top));
+    if (top)
+        addReplies(col);
+    refresh();
+}
+
+/// The author's picture; it opens large when clicked.
+QLabel *CommentItem::buildPicture(bool top)
+{
+    const Comment &c = data();
     m_pic = new QLabel;
     const int size = top ? 36 : 26;
     m_pic->setFixedSize(size, size);
@@ -70,11 +85,14 @@ CommentItem::CommentItem(Comment *thread, int reply, const QString &channel, con
         });
     PictureFolder::attach(m_pic,
                           [this] { return PictureFolder::Person {data().photo, data().author, data().author.startsWith('@'_L1) ? data().author : QString()}; });
-    row->addWidget(m_pic, 0, Qt::AlignTop);
-    auto *col = new QVBoxLayout;
-    col->setSpacing(3);
-    row->addLayout(col, 1);
+    return m_pic;
+}
 
+/// "Pinned by …", then the author, a mark if it is the channel's own, and how long ago.
+void CommentItem::addHeading(QVBoxLayout *col)
+{
+    const Comment &c = data();
+    const QString &channel = m_channel;
     if (c.pinned) {
         auto *pin = new QLabel(tr("Pinned by %1").arg(channel));
         pin->setForegroundRole(QPalette::PlaceholderText);
@@ -88,9 +106,12 @@ CommentItem::CommentItem(Comment *thread, int reply, const QString &channel, con
     auto *name = new QLabel(u"<b>%1</b>%2 <small>%3</small>"_s.arg(
         c.author.toHtmlEscaped(), creator ? u" <small>· %1 ·</small>"_s.arg(tr("creator")) : QString(), c.age.toHtmlEscaped()));
     col->addWidget(name);
+}
 
+void CommentItem::addText(QVBoxLayout *col)
+{
     m_text = new RichText;
-    m_text->setDuration(duration);
+    m_text->setDuration(m_duration);
     m_text->setFormatted(true);
     QSizePolicy sp(QSizePolicy::Ignored, QSizePolicy::Minimum);
     sp.setHeightForWidth(true);
@@ -104,7 +125,12 @@ CommentItem::CommentItem(Comment *thread, int reply, const QString &channel, con
         refresh();
     });
     col->addWidget(m_readMore, 0, Qt::AlignLeft);
+}
 
+/// Like, dislike, reply, the creator's heart and the menu.
+QHBoxLayout *CommentItem::buildActions(bool top)
+{
+    const Comment &c = data();
     auto *actions = new QHBoxLayout;
     actions->setSpacing(2);
     m_like = flatButton(nullptr, {}, tr("Like"));
@@ -130,13 +156,20 @@ CommentItem::CommentItem(Comment *thread, int reply, const QString &channel, con
     actions->addWidget(m_reply);
     if (c.hearted) {
         auto *heart = new QLabel(u"♥"_s);
-        heart->setToolTip(tr("Liked by %1").arg(channel));
+        heart->setToolTip(tr("Liked by %1").arg(m_channel));
         QPalette p = heart->palette();
         p.setColor(QPalette::WindowText, p.color(QPalette::Highlight));
         heart->setPalette(p);
         actions->addWidget(heart);
     }
     actions->addStretch();
+    actions->addWidget(buildMoreButton());
+    return actions;
+}
+
+QToolButton *CommentItem::buildMoreButton()
+{
+    const Comment &c = data();
     m_more = flatButton("overflow-menu", {}, tr("More"));
     if (m_more->icon().isNull())
         m_more->setText(u"⋮"_s);
@@ -149,73 +182,79 @@ CommentItem::CommentItem(Comment *thread, int reply, const QString &channel, con
         connect(menu->addAction(Glyphs::theme("edit-delete"), tr("Delete")), &QAction::triggered, this, &CommentItem::removed);
     }
     m_more->setMenu(menu);
-    actions->addWidget(m_more);
-    col->addLayout(actions);
+    return m_more;
+}
 
-    if (top) {
-        m_toggle = flatButton(nullptr, {});
-        m_toggle->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-        connect(m_toggle, &QToolButton::clicked, this, [this] {
-            if (!m_live.isEmpty() && !m_fetched && !m_replies->isVisibleTo(this))
-                fetchReplies(m_thread->repliesKey);
-            else
-                expandReplies(!m_replies->isVisibleTo(this));
-        });
-        col->addWidget(m_toggle, 0, Qt::AlignLeft);
-        m_replies = new QWidget;
-        m_replyList = new QVBoxLayout(m_replies);
-        m_replyList->setContentsMargins(0, 0, 0, 0);
-        m_replyList->setSpacing(0);
-        m_replies->hide();
-        col->addWidget(m_replies);
-        m_composer = new Composer(tr("Add a reply…"), tr("Reply"), false);
-        m_composer->hide();
-        connect(m_composer, &Composer::canceled, m_composer, &QWidget::hide);
-        if (!m_live.isEmpty())
-            m_composer->setDraftKey(m_live + '/'_L1 + m_thread->id);
-        connect(m_composer, &Composer::posted, this, [this](const QString &t) {
-            const auto show = [this](const Comment &reply) {
-                m_thread->replies << reply;
-                m_composer->done();
-                m_composer->hide();
-                rebuildReplies();
-                expandReplies(true);
-                Q_EMIT changed();
-            };
-            if (m_live.isEmpty()) {
-                show(ownComment(t));
-                return;
-            }
-            m_composer->setEnabled(false);
-            Video v;
-            v.id = m_live;
-            v.channel = m_channel;
-            v.title = m_title;
-            CommentActions::create(this, v, m_thread->id, t, [this, show, t](const QString &id, const QString &error) {
-                m_composer->setEnabled(true);
-                if (!error.isEmpty()) { // keep what was written
-                    m_composer->show();
-                    m_composer->begin(t);
-                    Q_EMIT Library::self().notice(tr("Reply not posted: %1").arg(error), {});
-                    return;
-                }
-                Comment posted = ownComment(t);
-                posted.id = id;
-                posted.mine = !id.isEmpty();
-                if (!m_fetched && !m_thread->repliesKey.isEmpty() && !m_thread->repliesText.isEmpty()) { // the others come first, then this one
-                    m_pending = posted;
-                    m_composer->done();
-                    m_composer->hide();
-                    fetchReplies(m_thread->repliesKey);
-                    return;
-                }
-                show(posted);
-            });
-        });
-        col->addWidget(m_composer);
-        rebuildReplies();
+/// Under a comment: the button that opens its replies, the replies, and the box to write one.
+void CommentItem::addReplies(QVBoxLayout *col)
+{
+    m_toggle = flatButton(nullptr, {});
+    m_toggle->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    connect(m_toggle, &QToolButton::clicked, this, [this] {
+        if (!m_live.isEmpty() && !m_fetched && !m_replies->isVisibleTo(this))
+            fetchReplies(m_thread->repliesKey);
+        else
+            expandReplies(!m_replies->isVisibleTo(this));
+    });
+    col->addWidget(m_toggle, 0, Qt::AlignLeft);
+    m_replies = new QWidget;
+    m_replyList = new QVBoxLayout(m_replies);
+    m_replyList->setContentsMargins(0, 0, 0, 0);
+    m_replyList->setSpacing(0);
+    m_replies->hide();
+    col->addWidget(m_replies);
+    m_composer = new Composer(tr("Add a reply…"), tr("Reply"), false);
+    m_composer->hide();
+    connect(m_composer, &Composer::canceled, m_composer, &QWidget::hide);
+    if (!m_live.isEmpty())
+        m_composer->setDraftKey(m_live + '/'_L1 + m_thread->id);
+    connect(m_composer, &Composer::posted, this, &CommentItem::postReply);
+    col->addWidget(m_composer);
+    rebuildReplies();
+}
+
+void CommentItem::showReply(const Comment &reply)
+{
+    m_thread->replies << reply;
+    m_composer->done();
+    m_composer->hide();
+    rebuildReplies();
+    expandReplies(true);
+    Q_EMIT changed();
+}
+
+/// Sends a reply. Until replies have been loaded, the others are loaded first, then this one goes last.
+void CommentItem::postReply(const QString &t)
+{
+    if (m_live.isEmpty()) {
+        showReply(ownComment(t));
+        return;
     }
-    refresh();
+    m_composer->setEnabled(false);
+    Video v;
+    v.id = m_live;
+    v.channel = m_channel;
+    v.title = m_title;
+    CommentActions::create(this, v, m_thread->id, t, [this, t](const QString &id, const QString &error) {
+        m_composer->setEnabled(true);
+        if (!error.isEmpty()) { // keep what was written
+            m_composer->show();
+            m_composer->begin(t);
+            Q_EMIT Library::self().notice(tr("Reply not posted: %1").arg(error), {});
+            return;
+        }
+        Comment posted = ownComment(t);
+        posted.id = id;
+        posted.mine = !id.isEmpty();
+        if (!m_fetched && !m_thread->repliesKey.isEmpty() && !m_thread->repliesText.isEmpty()) { // the others come first, then this one
+            m_pending = posted;
+            m_composer->done();
+            m_composer->hide();
+            fetchReplies(m_thread->repliesKey);
+            return;
+        }
+        showReply(posted);
+    });
 }
 
 void CommentItem::refresh()
