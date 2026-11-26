@@ -10,6 +10,7 @@
 #include <QTime>
 
 #include <functional>
+#include <memory>
 
 /// What to notify about; kept in the settings file.
 struct NotifyOptions
@@ -63,6 +64,12 @@ private Q_SLOTS:
     void closed(uint id, uint reason);
 
 private:
+    struct Look;
+    bool mayCheck(const std::function<void(int, QString)> &done);
+    void fetchNews(const std::shared_ptr<Look> &look);
+    void fetchSection(const QString &name, const std::shared_ptr<Look> &look, QList<Video> Look::*into);
+    void finishLook(const std::shared_ptr<Look> &look);
+    int tellNews(const QList<Video> &feed, const QList<Video> &bell);
     Notifier();
     void load();
     void store();

@@ -18,6 +18,9 @@ struct DownloadOptions
     bool thumbnailFile = false; // also beside it, as a picture
     QString folder;
     QStringList arguments(const QString &id) const; // for yt-dlp
+    QStringList audioArguments() const;
+    QStringList videoArguments() const;
+    QStringList subtitleArguments() const;
     QString outputName() const; // yt-dlp template
     QString summary() const;
     QJsonObject toJson() const;

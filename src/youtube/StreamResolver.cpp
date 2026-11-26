@@ -194,6 +194,67 @@ QString StreamResolver::userAgent(const QJsonObject &info)
     return {};
 }
 
+namespace
+{
+/// The best format of each kind among those that can be fetched over https.
+struct Chosen
+{
+    QJsonObject video, audio, both; // picture only, sound only, picture with sound
+    double bestVideo = -1, bestAudio = -1, bestBoth = -1;
+};
+
+/// A short side of 1080 is "1080p", also for a Short, which is 1080 wide and 1920 tall.
+int shortSide(const QJsonObject &f)
+{
+    const int w = f["width"_L1].toInt(), h = f["height"_L1].toInt();
+    return w > 0 && h > 0 ? qMin(w, h) : h;
+}
+
+/// Larger first, then smoother, then the newer codec; HDR last, since it shows washed out without an HDR screen.
+double videoScore(const QJsonObject &f)
+{
+    const QString vc = f["vcodec"_L1].toString();
+    const bool hdr = f["dynamic_range"_L1].toString() != "SDR"_L1 && f.contains("dynamic_range"_L1);
+    const double codec = vc.startsWith("av01"_L1) ? 3 : vc.startsWith("vp"_L1) ? 2 : 1;
+    return shortSide(f) * 1e4 + f["fps"_L1].toDouble() * 10 + codec - (hdr ? 5e3 : 0) + f["tbr"_L1].toDouble() * 1e-6;
+}
+
+/// The video's own language first; dynamic range compression ("DRC") last, since it flattens the sound.
+double audioScore(const QJsonObject &f)
+{
+    const bool drc = f["format_note"_L1].toString().contains("DRC"_L1) || f["format_id"_L1].toString().contains("drc"_L1);
+    return f["language_preference"_L1].toDouble() * 1e6 + (drc ? -1e5 : 0) + f["abr"_L1].toDouble(f["tbr"_L1].toDouble());
+}
+
+Chosen choose(const QJsonArray &formats, int maxHeight)
+{
+    Chosen c;
+    for (const auto &fv : formats) {
+        const QJsonObject f = fv.toObject();
+        if (!f["protocol"_L1].toString().startsWith("http"_L1) || !f["url"_L1].toString().startsWith("https://"_L1))
+            continue;
+        const QString vc = f["vcodec"_L1].toString(), ac = f["acodec"_L1].toString();
+        const bool hasV = !vc.isEmpty() && vc != "none"_L1, hasA = !ac.isEmpty() && ac != "none"_L1;
+        if (hasV && maxHeight > 0 && shortSide(f) > maxHeight)
+            continue;
+        if (hasV) {
+            const double score = videoScore(f);
+            if (score > (hasA ? c.bestBoth : c.bestVideo)) {
+                (hasA ? c.bestBoth : c.bestVideo) = score;
+                (hasA ? c.both : c.video) = f;
+            }
+        } else if (hasA) {
+            const double score = audioScore(f);
+            if (score > c.bestAudio || c.audio.isEmpty()) {
+                c.bestAudio = score;
+                c.audio = f;
+            }
+        }
+    }
+    return c;
+}
+}
+
 StreamResolver::Streams StreamResolver::streams(const QJsonObject &info, int maxHeight)
 {
     if (info["is_live"_L1].toBool() || info["live_status"_L1].toString() == "is_upcoming"_L1)
@@ -207,56 +268,25 @@ StreamResolver::Streams StreamResolver::streams(const QJsonObject &info, int max
         }
         return s;
     }
-    QJsonObject video, audio, both;
-    double bestV = -1, bestA = -1, bestB = -1;
-    const auto formats = info["formats"_L1].toArray();
-    for (const auto &fv : formats) {
-        const QJsonObject f = fv.toObject();
-        if (!f["protocol"_L1].toString().startsWith("http"_L1) || !f["url"_L1].toString().startsWith("https://"_L1))
-            continue;
-        const QString vc = f["vcodec"_L1].toString(), ac = f["acodec"_L1].toString();
-        const bool hasV = !vc.isEmpty() && vc != "none"_L1, hasA = !ac.isEmpty() && ac != "none"_L1;
-        const int w = f["width"_L1].toInt(), h = f["height"_L1].toInt();
-        const int size = w > 0 && h > 0 ? qMin(w, h) : h; // a Short is 1080 wide, not 1920 tall
-        if (hasV && maxHeight > 0 && size > maxHeight)
-            continue;
-        if (hasV) {
-            const bool hdr = f["dynamic_range"_L1].toString() != "SDR"_L1 && f.contains("dynamic_range"_L1);
-            const double codec = vc.startsWith("av01"_L1) ? 3 : vc.startsWith("vp"_L1) ? 2 : 1;
-            const double score = size * 1e4 + f["fps"_L1].toDouble() * 10 + codec - (hdr ? 5e3 : 0) + f["tbr"_L1].toDouble() * 1e-6;
-            if (hasA ? score > bestB : score > bestV) {
-                (hasA ? bestB : bestV) = score;
-                (hasA ? both : video) = f;
-            }
-        } else if (hasA) {
-            const double drc = f["format_note"_L1].toString().contains("DRC"_L1) || f["format_id"_L1].toString().contains("drc"_L1) ? -1e5 : 0;
-            const double score = f["language_preference"_L1].toDouble() * 1e6 + drc + f["abr"_L1].toDouble(f["tbr"_L1].toDouble());
-            if (score > bestA || audio.isEmpty()) {
-                bestA = score;
-                audio = f;
-            }
-        }
-    }
+    const Chosen c = choose(info["formats"_L1].toArray(), maxHeight);
     Streams out;
     const QString id = info["id"_L1].toString(), agent = userAgent(info);
-    const auto cached = [&](const QJsonObject &f) {
+    const auto cached = [&](const QJsonObject &f) { // served from the media cache, so playback can start from what is already fetched
         const qint64 size = qint64(f["filesize"_L1].toDouble());
         return MediaCache::self().add(id + '/'_L1 + f["format_id"_L1].toString(), f["url"_L1].toString(), agent, size);
     };
-    if (!video.isEmpty() && !audio.isEmpty()) {
-        out.address = cached(video);
-        out.sound = cached(audio);
+    if (!c.video.isEmpty() && (!c.audio.isEmpty() || c.both.isEmpty())) { // separate picture and sound; some have no sound at all
+        out.address = cached(c.video);
         out.video = out.address.mid(5);
-        out.audio = out.sound.mid(5);
-        out.size = int(bestV / 1e4);
-    } else if (!video.isEmpty() && both.isEmpty()) { // some have no sound at all
-        out.address = cached(video);
-        out.video = out.address.mid(5);
-        out.size = int(bestV / 1e4);
-    } else if (!both.isEmpty()) {
-        out.address = both["url"_L1].toString();
-    } else if (!audio.isEmpty()) {
-        out.address = audio["url"_L1].toString();
+        out.size = int(c.bestVideo / 1e4);
+        if (!c.audio.isEmpty()) {
+            out.sound = cached(c.audio);
+            out.audio = out.sound.mid(5);
+        }
+    } else if (!c.both.isEmpty()) {
+        out.address = c.both["url"_L1].toString();
+    } else if (!c.audio.isEmpty()) {
+        out.address = c.audio["url"_L1].toString();
     }
     return out;
 }

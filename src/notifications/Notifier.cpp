@@ -196,83 +196,106 @@ void Notifier::startInBackground()
     m_timer->start(20000);
 }
 
+/// One look for news in progress: the two lists it reads, and what to call when both are in.
+struct Notifier::Look
+{
+    QList<Video> feed, bell;
+    int waiting = 2;
+    QString failed;
+    std::function<void(int, QString)> done;
+};
+
+/// Not twice at once, and not from the background service while the app is open: the app looks itself.
+bool Notifier::mayCheck(const std::function<void(int, QString)> &done)
+{
+    QString why;
+    if (m_checking)
+        why = tr("Already looking.");
+    else if (!(m_background && Desktop::appRunning()))
+        return true;
+    if (done)
+        done(0, why);
+    return false;
+}
+
 void Notifier::check(std::function<void(int, QString)> done)
 {
-    if (m_checking) {
-        if (done)
-            done(0, tr("Already looking."));
+    if (!mayCheck(done))
         return;
-    }
-    if (m_background && Desktop::appRunning()) { // it looks itself, with an engine that is already up
-        if (done)
-            done(0, {});
-        return;
-    }
     if (m_background)
         load(); // the app may have told about some meanwhile
     m_checking = true;
-    auto feed = std::make_shared<QList<Video>>(), bell = std::make_shared<QList<Video>>();
-    auto left = std::make_shared<int>(2);
-    auto failed = std::make_shared<QString>();
-    const auto finish = [this, feed, bell, left, failed, done] {
-        if (--*left)
-            return;
-        int told = 0;
-        if (!feed->isEmpty() || !bell->isEmpty()) {
-            const auto o = NotifyOptions::load();
-            const auto list = news(*feed, *bell, m_seen, o, m_first);
-            m_first = false;
-            store();
-            if (!o.quietAt(QTime::currentTime())) {
-                for (const News &n : list.mid(0, 5))
-                    tell(n);
-                told = int(list.size());
-                if (list.size() > 5)
-                    tell({News::Bell, [&] {
-                              Video v;
-                              v.title = tr("And %1 more from your channels").arg(list.size() - 5);
-                              return v;
-                          }()});
-            }
-        }
-        m_checking = false;
-        if (m_background)
-            Engine::self().rest(); // nothing stays in memory until the next look
-        Q_EMIT checked();
-        if (done)
-            done(told, *failed);
-    };
-    const auto look = [this, feed, bell, failed, finish] {
-        if (!Engine::self().signedIn()) {
-            *failed = tr("Sign in to YouTube to be notified about your channels.");
-            finish();
-            finish();
-            return;
-        }
-        const auto take = [this, failed, finish](const QString &name, std::shared_ptr<QList<Video>> to) {
-            Engine::self().groups(
-                u"section"_s, {{u"name"_s, name}}, this,
-                [to](const QList<FeedGroup> &g) {
-                    for (const FeedGroup &x : g)
-                        *to += x.items;
-                },
-                [failed, finish](const QString &error) {
-                    if (!error.isEmpty() && error != "Nothing here."_L1)
-                        *failed = error;
-                    finish();
-                });
-        };
-        take(u"subscriptions"_s, feed);
-        take(u"notifications"_s, bell);
-    };
+    auto look = std::make_shared<Look>();
+    look->done = std::move(done);
+    const auto start = [this, look] { fetchNews(look); };
     if (Engine::self().known() && m_background) { // someone may have signed in or out since
-        Engine::self().reloadAccounts(look);
+        Engine::self().reloadAccounts(start);
     } else if (Engine::self().known()) {
-        look();
+        start();
     } else { // it reads them when it starts; asking twice at once makes it wait for itself
-        connect(&Engine::self(), &Engine::accountsChanged, this, look, Qt::SingleShotConnection);
+        connect(&Engine::self(), &Engine::accountsChanged, this, start, Qt::SingleShotConnection);
         Engine::self().start();
     }
+}
+
+void Notifier::fetchNews(const std::shared_ptr<Look> &look)
+{
+    if (!Engine::self().signedIn()) {
+        look->failed = tr("Sign in to YouTube to be notified about your channels.");
+        look->waiting = 1;
+        finishLook(look);
+        return;
+    }
+    fetchSection(u"subscriptions"_s, look, &Look::feed);
+    fetchSection(u"notifications"_s, look, &Look::bell);
+}
+
+void Notifier::fetchSection(const QString &name, const std::shared_ptr<Look> &look, QList<Video> Look::*into)
+{
+    Engine::self().groups(
+        u"section"_s, {{u"name"_s, name}}, this,
+        [look, into](const QList<FeedGroup> &g) {
+            for (const FeedGroup &x : g)
+                (*look).*into += x.items;
+        },
+        [this, look](const QString &error) {
+            if (!error.isEmpty() && error != "Nothing here."_L1)
+                look->failed = error;
+            finishLook(look);
+        });
+}
+
+/// Once both lists are in: what is new is told, the engine rests, and the caller hears how many.
+void Notifier::finishLook(const std::shared_ptr<Look> &look)
+{
+    if (--look->waiting)
+        return;
+    const int told = look->feed.isEmpty() && look->bell.isEmpty() ? 0 : tellNews(look->feed, look->bell);
+    m_checking = false;
+    if (m_background)
+        Engine::self().rest(); // nothing stays in memory until the next look
+    Q_EMIT checked();
+    if (look->done)
+        look->done(told, look->failed);
+}
+
+/// At most five notifications, then one that says how many more; none in quiet hours. Returns how many were new.
+int Notifier::tellNews(const QList<Video> &feed, const QList<Video> &bell)
+{
+    const auto o = NotifyOptions::load();
+    const auto list = news(feed, bell, m_seen, o, m_first);
+    m_first = false;
+    store();
+    if (o.quietAt(QTime::currentTime()))
+        return 0;
+    for (const News &n : list.mid(0, 5))
+        tell(n);
+    if (list.size() > 5) {
+        Video more;
+        more.title = tr("And %1 more from your channels").arg(list.size() - 5);
+        tell({News::Bell, more});
+    }
+    return int(list.size());
 }
 
 QList<Notifier::News> Notifier::news(const QList<Video> &feed, const QList<Video> &bell, QSet<QString> &seen, const NotifyOptions &o, bool first)

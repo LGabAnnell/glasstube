@@ -126,21 +126,27 @@ void YouTube::info(const QString &id, QObject *owner, std::function<void(VideoIn
     });
 }
 
-VideoInfo YouTube::parseInfo(const QString &id, const QJsonObject &o)
+namespace
 {
-    VideoInfo i;
+void readDetails(VideoInfo &i, const QString &id, const QJsonObject &o)
+{
     i.video.id = id;
     i.video.title = o["title"_L1].toString();
     i.video.channel = o["channel"_L1].toString(o["uploader"_L1].toString());
     i.video.seconds = int(o["duration"_L1].toDouble());
     i.video.live = o["is_live"_L1].toBool();
-    i.video.views = QObject::tr("%1 views").arg(shortCount(qint64(o["view_count"_L1].toDouble())));
+    i.video.views = QObject::tr("%1 views").arg(YouTube::shortCount(qint64(o["view_count"_L1].toDouble())));
     const QDate d = QDate::fromString(o["upload_date"_L1].toString(), u"yyyyMMdd"_s);
     i.video.age = d.isValid() ? QLocale().toString(d, QLocale::ShortFormat) : QString();
     i.description = o["description"_L1].toString();
     if (const double s = o["channel_follower_count"_L1].toDouble(-1); s >= 0)
-        i.subscribers = QObject::tr("%1 subscribers").arg(shortCount(qint64(s)));
+        i.subscribers = QObject::tr("%1 subscribers").arg(YouTube::shortCount(qint64(s)));
     i.likes = qint64(o["like_count"_L1].toDouble(-1));
+}
+
+/// How often each part is replayed, and the chapters.
+void readMoments(VideoInfo &i, const QJsonObject &o)
+{
     for (const auto &x : o["heatmap"_L1].toArray()) {
         const QJsonObject p = x.toObject();
         i.heat << qMakePair((p["start_time"_L1].toDouble() + p["end_time"_L1].toDouble()) / 2, qBound(0.0, p["value"_L1].toDouble(), 1.0));
@@ -148,6 +154,11 @@ VideoInfo YouTube::parseInfo(const QString &id, const QJsonObject &o)
     const auto chapters = o["chapters"_L1].toArray();
     for (const auto &c : chapters)
         i.chapters << Chapter {c.toObject()["start_time"_L1].toDouble(), c.toObject()["title"_L1].toString()};
+}
+
+/// The heights offered, the codecs, and roughly how large a download of each height is, sound included.
+void readFormats(VideoInfo &i, const QJsonObject &o)
+{
     QMap<int, qint64> video;
     qint64 audio = 0;
     const auto formats = o["formats"_L1].toArray();
@@ -172,6 +183,10 @@ VideoInfo YouTube::parseInfo(const QString &id, const QJsonObject &o)
     for (auto it = video.cbegin(); it != video.cend(); ++it)
         if (it.value() > 0)
             i.sizes[it.key()] = it.value() + audio;
+}
+
+void readSubtitles(VideoInfo &i, const QJsonObject &o)
+{
     const auto names = [&](const QJsonObject &subs, bool automatic) {
         for (auto it = subs.begin(); it != subs.end(); ++it) {
             if (it.key() == "live_chat"_L1)
@@ -186,6 +201,16 @@ VideoInfo YouTube::parseInfo(const QString &id, const QJsonObject &o)
     };
     names(o["automatic_captions"_L1].toObject(), true);
     names(o["subtitles"_L1].toObject(), false);
+}
+}
+
+VideoInfo YouTube::parseInfo(const QString &id, const QJsonObject &o)
+{
+    VideoInfo i;
+    readDetails(i, id, o);
+    readMoments(i, o);
+    readFormats(i, o);
+    readSubtitles(i, o);
     return i;
 }
 
