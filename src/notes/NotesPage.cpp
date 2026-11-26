@@ -14,6 +14,7 @@
 #include "widgets/EmptyState.h"
 #include "widgets/FlatButton.h"
 #include "widgets/FlowLayout.h"
+#include "widgets/Pictures.h"
 #include "widgets/SeeThrough.h"
 
 #include <QComboBox>
@@ -236,18 +237,7 @@ void NotesPage::pictures()
 {
     const qreal dpr = devicePixelRatioF();
     for (QLabel *l : std::as_const(m_pictures)) {
-        const QPixmap t = Thumbnails::self().get(l->property("video").toString(), l->size(), dpr);
-        QPixmap round(l->size() * dpr);
-        round.setDevicePixelRatio(dpr);
-        round.fill(Qt::transparent);
-        QPainter p(&round);
-        p.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
-        QPainterPath path;
-        path.addRoundedRect(QRectF(QPointF(), l->size()), 6, 6);
-        p.setClipPath(path);
-        p.drawPixmap(l->rect(), t);
-        p.end();
-        l->setPixmap(round);
+        l->setPixmap(Pictures::rounded(Thumbnails::self().get(l->property("video").toString(), l->size(), dpr), l->size(), dpr, 6));
     }
 }
 

@@ -7,6 +7,7 @@
 
 #include <functional>
 #include <vector>
+class BusyBar;
 class QLabel;
 class QLineEdit;
 class QProgressBar;
@@ -59,7 +60,7 @@ private:
     std::vector<std::function<void()>> m_whenAll;
     QLabel *m_cover, *m_title, *m_info, *m_state;
     QLineEdit *m_filter;
-    QProgressBar *m_busy;
+    BusyBar *m_busy;
     QToolButton *m_more, *m_count;
     QLabel *m_length;
     QList<QToolButton *> m_tools;

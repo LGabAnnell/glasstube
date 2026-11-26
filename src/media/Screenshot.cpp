@@ -7,6 +7,7 @@
 #include "media/MediaCache.h"
 #include "media/VideoSurface.h"
 #include "settings/Settings.h"
+#include "widgets/FileNames.h"
 #include "youtube/StreamResolver.h"
 
 #include <QCoreApplication>
@@ -49,11 +50,10 @@ void Screenshot::setBest(bool on)
 
 QString Screenshot::file(const QString &title, double seconds, const QSize &size)
 {
-    static const QRegularExpression bad(u"[/\\\\:*?\"<>|\\x00-\\x1f]"_s);
     const int s = int(seconds);
     const QString at = s >= 3600 ? u"%1h%2m%3s"_s.arg(s / 3600).arg(s / 60 % 60, 2, 10, '0'_L1).arg(s % 60, 2, 10, '0'_L1)
                                  : u"%1m%2s"_s.arg(s / 60).arg(s % 60, 2, 10, '0'_L1);
-    const QString name = QString(title.isEmpty() ? u"Video"_s : title).replace(bad, u"_"_s).left(110).trimmed();
+    const QString name = FileNames::safe(title.isEmpty() ? u"Video"_s : title, 110);
     const QString base = QDir(folder()).filePath(u"%1 [%2] %3x%4"_s.arg(name, at).arg(size.width()).arg(size.height()));
     QString path = base + u".png"_s;
     for (int n = 2; QFileInfo::exists(path); ++n)
@@ -150,9 +150,7 @@ void Screenshot::saveThumbnail(const Video &v)
                 (*next)(i + 1);
                 return;
             }
-            static const QRegularExpression bad(u"[/\\\\:*?\"<>|\\x00-\\x1f]"_s);
-            const QString base = QDir(folder()).filePath(QString(v.title.isEmpty() ? v.id : v.title).replace(bad, u"_"_s).left(110).trimmed()
-                                                         + u" [%1] thumbnail"_s.arg(v.id));
+            const QString base = QDir(folder()).filePath(FileNames::safe(v.title.isEmpty() ? v.id : v.title, 110) + u" [%1] thumbnail"_s.arg(v.id));
             QString path = base + u".jpg"_s;
             for (int n = 2; QFileInfo::exists(path); ++n)
                 path = u"%1 (%2).jpg"_s.arg(base).arg(n);

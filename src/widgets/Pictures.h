@@ -8,5 +8,5 @@
 namespace Pictures
 {
 /// The picture inside a rectangle with rounded corners, the size given.
-QPixmap rounded(const QPixmap &picture, const QSize &size, qreal dpr);
+QPixmap rounded(const QPixmap &picture, const QSize &size, qreal dpr, qreal radius = 8);
 }

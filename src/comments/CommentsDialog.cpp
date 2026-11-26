@@ -6,6 +6,7 @@
 #include "library/Library.h"
 #include "settings/Settings.h"
 #include "theme/Glyphs.h"
+#include "widgets/FileNames.h"
 #include "youtube/YouTube.h"
 
 #include <QCheckBox>
@@ -30,8 +31,7 @@ using namespace Qt::StringLiterals;
 
 QString CommentsDialog::exportName(const Video &v)
 {
-    static const QRegularExpression bad(u"[/\\\\:*?\"<>|\\x00-\\x1f]"_s);
-    return QObject::tr("%1 - comments").arg(QString(v.title.isEmpty() ? v.id : v.title).replace(bad, u"_"_s).left(110));
+    return QObject::tr("%1 - comments").arg(FileNames::safe(v.title.isEmpty() ? v.id : v.title, 110));
 }
 
 QStringList CommentsDialog::filters()

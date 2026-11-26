@@ -6,6 +6,7 @@
 
 #include <QMenu>
 class EmptyState;
+class BusyBar;
 class QProgressBar;
 class QStackedWidget;
 class VideoModel;
@@ -31,7 +32,7 @@ private:
     void load();
     void show(int which);
     QWidget *m_box;
-    QProgressBar *m_busy;
+    BusyBar *m_busy;
     QStackedWidget *m_stack;
     VideoModel *m_model;
     VideoView *m_view;

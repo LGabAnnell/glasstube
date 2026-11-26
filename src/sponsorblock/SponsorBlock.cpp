@@ -3,6 +3,7 @@
 
 #include "sponsorblock/SponsorBlock.h"
 
+#include "net/Network.h"
 #include "settings/Settings.h"
 #include "sponsorblock/SponsorContrib.h"
 
@@ -19,20 +20,6 @@
 
 using namespace Qt::StringLiterals;
 
-static QNetworkAccessManager *net()
-{
-    static auto *n = new QNetworkAccessManager(qApp);
-    n->setTransferTimeout(15000);
-    return n;
-}
-
-static QNetworkRequest request(const QUrl &u)
-{
-    QNetworkRequest r(u);
-    r.setHeader(QNetworkRequest::UserAgentHeader, "glasstube");
-    return r;
-}
-
 void SponsorBlock::segments(const QString &id, QObject *owner, std::function<void(QList<Segment>)> done)
 {
     // Only the first 4 characters of the id's hash are sent, so the server cannot tell which video it is.
@@ -45,7 +32,7 @@ void SponsorBlock::segments(const QString &id, QObject *owner, std::function<voi
     q.addQueryItem(u"categories"_s, QString::fromUtf8(QJsonDocument(cats).toJson(QJsonDocument::Compact)));
     q.addQueryItem(u"actionTypes"_s, u"[\"skip\",\"mute\",\"poi\"]"_s);
     u.setQuery(q);
-    auto *r = net()->get(request(u));
+    auto *r = Network::shared()->get(Network::request(u));
     QObject::connect(r, &QNetworkReply::finished, owner, [r, id, done] {
         r->deleteLater();
         QList<Segment> out;

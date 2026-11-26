@@ -3,6 +3,7 @@
 
 #include "media/Thumbnails.h"
 
+#include "net/Network.h"
 #include "sample/Sample.h"
 #include "youtube/Engine.h"
 #include "youtube/YouTube.h"
@@ -25,13 +26,6 @@
 #include <QTimer>
 
 using namespace Qt::StringLiterals;
-
-static QNetworkRequest request(const QUrl &u)
-{
-    QNetworkRequest r(u);
-    r.setHeader(QNetworkRequest::UserAgentHeader, "glasstube");
-    return r;
-}
 
 Thumbnails &Thumbnails::self()
 {
@@ -131,7 +125,7 @@ void Thumbnails::pump()
 void Thumbnails::send(const QString &url, Rank rank)
 {
     ++m_flying[rank];
-    QNetworkRequest q = request(QUrl(url));
+    QNetworkRequest q = Network::request(QUrl(url));
     q.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::PreferCache);
     q.setPriority(rank == Now ? QNetworkRequest::HighPriority : rank == Sharp ? QNetworkRequest::NormalPriority : QNetworkRequest::LowPriority);
     auto *r = net()->get(q);

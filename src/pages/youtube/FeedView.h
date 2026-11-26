@@ -14,6 +14,7 @@
 class EmptyState;
 class GroupList;
 class Page;
+class BusyBar;
 class QProgressBar;
 class QStackedWidget;
 class Shelf;
@@ -66,7 +67,7 @@ private:
     Mode m_mode;
     QString m_method, m_tail;
     QJsonObject m_params;
-    QProgressBar *m_busy;
+    BusyBar *m_busy;
     QStackedWidget *m_stack;
     GroupList *m_list;
     EmptyState *m_state;

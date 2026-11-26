@@ -8,6 +8,7 @@
 #include <QWidget>
 class Page;
 class EmptyState;
+class BusyBar;
 class QLabel;
 class QProgressBar;
 class QScrollBar;
@@ -44,7 +45,7 @@ private:
     bool m_reading = false;
     int m_round = 0, m_request = 0;
     QString m_error;
-    QProgressBar *m_busy;
+    BusyBar *m_busy;
     QStackedWidget *m_stack;
     EmptyState *m_state;
     VideoModel *m_model;

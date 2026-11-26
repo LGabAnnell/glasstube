@@ -7,6 +7,7 @@
 #include "model/Duration.h"
 #include "theme/Glyphs.h"
 #include "transcripts/Transcripts.h"
+#include "widgets/FileNames.h"
 #include "widgets/FlatButton.h"
 #include "widgets/SeeThrough.h"
 
@@ -104,12 +105,11 @@ TranscriptPanel::TranscriptPanel(QWidget *parent)
         Q_EMIT Library::self().notice(part ? tr("%1 lines copied").arg(some.size()) : tr("Transcript copied"), {});
     });
     connect(m_save, &QToolButton::clicked, this, [this] {
-        static const QRegularExpression bad(u"[/\\\\:*?\"<>|\\x00-\\x1f]"_s);
         QString filter;
         const QString txt = tr("Text (*.txt)"), timed = tr("Text with times (*.txt)"), srt = tr("SubRip subtitles (*.srt)"),
                       vtt = tr("WebVTT subtitles (*.vtt)");
         QString path = QFileDialog::getSaveFileName(
-            this, tr("Save transcript"), QDir::home().filePath(QString(m_title).replace(bad, u"_"_s).left(120) + u".txt"_s),
+            this, tr("Save transcript"), QDir::home().filePath(FileNames::safe(m_title) + u".txt"_s),
             QStringList {m_stamps->isChecked() ? timed : txt, m_stamps->isChecked() ? txt : timed, srt, vtt}.join(u";;"_s), &filter);
         if (path.isEmpty())
             return;

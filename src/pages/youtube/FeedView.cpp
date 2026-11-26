@@ -12,6 +12,7 @@
 #include "pages/ChannelVideos.h"
 #include "pages/GroupList.h"
 #include "pages/Page.h"
+#include "widgets/BusyBar.h"
 #include "widgets/ChannelHeader.h"
 #include "widgets/EmptyState.h"
 #include "widgets/FlatButton.h"
@@ -55,14 +56,7 @@ FeedView::FeedView(Page *page, VideoView::Layout layout, Mode mode)
     auto *col = new QVBoxLayout(this);
     col->setContentsMargins(0, 0, 0, 0);
     col->setSpacing(2);
-    m_busy = new QProgressBar;
-    m_busy->setRange(0, 0);
-    m_busy->setTextVisible(false);
-    m_busy->setFixedHeight(4);
-    QSizePolicy keep = m_busy->sizePolicy();
-    keep.setRetainSizeWhenHidden(true);
-    m_busy->setSizePolicy(keep);
-    m_busy->hide();
+    m_busy = new BusyBar;
     col->addWidget(m_busy);
     m_stack = new QStackedWidget;
     m_list = new GroupList;

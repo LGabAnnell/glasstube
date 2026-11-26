@@ -6,16 +6,16 @@
 #include <QPainter>
 #include <QPainterPath>
 
-QPixmap Pictures::rounded(const QPixmap &pm, const QSize &size, qreal dpr)
+QPixmap Pictures::rounded(const QPixmap &pm, const QSize &size, qreal dpr, qreal radius)
 {
     QPixmap out(size * dpr);
     out.setDevicePixelRatio(dpr);
     out.fill(Qt::transparent);
     QPainter g(&out);
-    g.setRenderHint(QPainter::Antialiasing);
+    g.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
     QPainterPath clip;
-    clip.addRoundedRect(QRect(QPoint(), size), 8, 8);
+    clip.addRoundedRect(QRectF(QPointF(), size), radius, radius);
     g.setClipPath(clip);
-    g.drawPixmap(0, 0, pm);
+    g.drawPixmap(QRect(QPoint(), size), pm);
     return out;
 }

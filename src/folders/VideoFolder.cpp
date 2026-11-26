@@ -12,6 +12,7 @@
 #include "transcripts/TranscriptPanel.h"
 #include "widgets/ChipBar.h"
 #include "widgets/FlatButton.h"
+#include "widgets/Pictures.h"
 #include "youtube/Engine.h"
 #include "youtube/YouTube.h"
 
@@ -154,17 +155,7 @@ void VideoFolder::header()
             info << s;
     m_info->setText(info.join(u" · "_s));
     const qreal dpr = devicePixelRatioF();
-    QPixmap round(m_cover->size() * dpr);
-    round.setDevicePixelRatio(dpr);
-    round.fill(Qt::transparent);
-    QPainter p(&round);
-    p.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
-    QPainterPath path;
-    path.addRoundedRect(QRectF(QPointF(), m_cover->size()), 9, 9);
-    p.setClipPath(path);
-    p.drawPixmap(m_cover->rect(), Thumbnails::self().get(m_video, m_cover->size(), dpr));
-    p.end();
-    m_cover->setPixmap(round);
+    m_cover->setPixmap(Pictures::rounded(Thumbnails::self().get(m_video, m_cover->size(), dpr), m_cover->size(), dpr, 9));
 }
 
 void VideoFolder::play(double at)

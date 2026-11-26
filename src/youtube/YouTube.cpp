@@ -5,6 +5,7 @@
 
 #include "captions/TimedText.h"
 #include "model/Duration.h"
+#include "net/Network.h"
 #include "youtube/Engine.h"
 #include "youtube/StreamResolver.h"
 
@@ -40,20 +41,6 @@
 #include <cmath>
 #include <memory>
 using namespace Qt::StringLiterals;
-
-static QNetworkAccessManager *net()
-{
-    static auto *n = new QNetworkAccessManager(qApp);
-    n->setTransferTimeout(15000);
-    return n;
-}
-
-static QNetworkRequest request(const QUrl &u)
-{
-    QNetworkRequest r(u);
-    r.setHeader(QNetworkRequest::UserAgentHeader, "glasstube");
-    return r;
-}
 
 bool YouTube::isReal(const QString &id)
 {
@@ -238,7 +225,7 @@ void YouTube::captions(const QString &id, const QString &language, QObject *owne
             q.addQueryItem(u"tlang"_s, to);
         }
         u.setQuery(q);
-        auto *r = net()->get(request(u));
+        auto *r = Network::shared()->get(Network::request(u));
         QObject::connect(r, &QNetworkReply::finished, owner, [r, id, code, to, automatic, owner, done] {
             r->deleteLater();
             const QByteArray data = r->readAll();
@@ -412,7 +399,7 @@ void YouTube::dislikes(const QString &id, QObject *owner, std::function<void(qin
 {
     QUrl u(u"https://returnyoutubedislikeapi.com/votes"_s);
     u.setQuery(u"videoId="_s + id);
-    auto *r = net()->get(request(u));
+    auto *r = Network::shared()->get(Network::request(u));
     QObject::connect(r, &QNetworkReply::finished, owner, [r, done] {
         r->deleteLater();
         const QJsonObject o = QJsonDocument::fromJson(r->readAll()).object();

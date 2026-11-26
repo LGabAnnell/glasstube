@@ -67,12 +67,10 @@ double SegmentPanel::parseTime(const QString &text)
 }
 
 SegmentPanel::SegmentPanel(VideoSurface *video, SponsorSkipper *skipper, QWidget *overlay)
-    : QWidget(overlay)
+    : FloatingPanel(FloatingPanel::Window, overlay)
     , m_video(video)
     , m_skipper(skipper)
 {
-    setCursor(Qt::ArrowCursor);
-    setAutoFillBackground(false);
     auto *col = new QVBoxLayout(this);
     col->setContentsMargins(14, 8, 10, 10);
     col->setSpacing(4);
@@ -486,37 +484,4 @@ void SegmentPanel::submit(bool asked)
         Q_EMIT Library::self().notice(tr("Sent to SponsorBlock"), {});
         Q_EMIT submitted(int(made.size()));
     });
-}
-
-void SegmentPanel::mousePressEvent(QMouseEvent *e)
-{
-    m_from = e->position().toPoint();
-    e->accept();
-}
-
-void SegmentPanel::mouseMoveEvent(QMouseEvent *e)
-{
-    if (!(e->buttons() & Qt::LeftButton))
-        return;
-    const QPoint to = pos() + e->position().toPoint() - m_from;
-    move(qBound(0, to.x(), qMax(0, parentWidget()->width() - width())), qBound(0, to.y(), qMax(0, parentWidget()->height() - height())));
-}
-
-void SegmentPanel::wheelEvent(QWheelEvent *e)
-{
-    e->accept();
-}
-
-void SegmentPanel::paintEvent(QPaintEvent *)
-{
-    // A card of the window's own color, so that the fields in it look as they do everywhere.
-    QPainter p(this);
-    p.setRenderHint(QPainter::Antialiasing);
-    QColor back = palette().color(QPalette::Window);
-    back.setAlpha(242);
-    QColor edge = palette().color(QPalette::WindowText);
-    edge.setAlpha(50);
-    p.setPen(edge);
-    p.setBrush(back);
-    p.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 12, 12);
 }

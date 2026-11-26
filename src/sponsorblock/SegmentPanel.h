@@ -2,9 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 #pragma once
+#include "player/FloatingPanel.h"
 #include "sponsorblock/SponsorContrib.h"
-
-#include <QWidget>
 class QLabel;
 class QLineEdit;
 class QPushButton;
@@ -14,7 +13,7 @@ class SponsorSkipper;
 class VideoSurface;
 
 /// Marking parts of a video for SponsorBlock, checking them, sending them; voting on the parts others marked.
-class SegmentPanel : public QWidget
+class SegmentPanel : public FloatingPanel
 {
     Q_OBJECT
 public:
@@ -35,14 +34,6 @@ public:
 Q_SIGNALS:
     void submitted(int count);
 
-protected:
-    void paintEvent(QPaintEvent *) override;
-    void mousePressEvent(QMouseEvent *e) override;
-    void mouseMoveEvent(QMouseEvent *e) override;
-    void mouseDoubleClickEvent(QMouseEvent *) override { }
-    void wheelEvent(QWheelEvent *e) override;
-    void contextMenuEvent(QContextMenuEvent *) override { }
-
 private:
     void fill();
     void fillMine();
@@ -59,7 +50,6 @@ private:
     QLabel *m_theirsTitle, *m_status;
     QPushButton *m_submit;
     QScrollArea *m_area;
-    QPoint m_from;
     double m_previewFrom = -1, m_previewTo = -1;
     bool m_sending = false;
 };

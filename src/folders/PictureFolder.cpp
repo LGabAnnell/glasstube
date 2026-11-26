@@ -7,6 +7,7 @@
 #include "library/Library.h"
 #include "media/Thumbnails.h"
 #include "theme/Metrics.h"
+#include "widgets/FileNames.h"
 #include "widgets/FlatButton.h"
 #include "widgets/Links.h"
 
@@ -123,10 +124,9 @@ PictureFolder::PictureFolder(TabPage *host, QWidget *from, const Person &p, cons
         Q_EMIT Library::self().notice(tr("Picture copied"), {});
     });
     connect(save, &QToolButton::clicked, this, [this, full] {
-        static const QRegularExpression bad(u"[/\\\\:*?\"<>|\\x00-\\x1f]"_s);
         const QPixmap pm = full();
-        const QString path = QFileDialog::getSaveFileName(
-            window(), tr("Save picture"), QDir::home().filePath(QString(m_who.name).replace(bad, u"_"_s).left(80) + u".png"_s), tr("Pictures (*.png *.jpg)"));
+        const QString path = QFileDialog::getSaveFileName(window(), tr("Save picture"), QDir::home().filePath(FileNames::safe(m_who.name, 80) + u".png"_s),
+                                                          tr("Pictures (*.png *.jpg)"));
         if (!path.isEmpty())
             Q_EMIT Library::self().notice(pm.save(path) ? tr("Picture saved") : tr("Could not write %1").arg(path), {});
     });

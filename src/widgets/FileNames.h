@@ -8,5 +8,5 @@
 namespace FileNames
 {
 /// The title with the characters file systems refuse replaced, and short enough for any of them.
-QString safe(const QString &title);
+QString safe(const QString &title, int maxLength = 120);
 }

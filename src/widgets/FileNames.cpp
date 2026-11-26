@@ -7,8 +7,8 @@
 
 using namespace Qt::StringLiterals;
 
-QString FileNames::safe(const QString &title)
+QString FileNames::safe(const QString &title, int maxLength)
 {
     static const QRegularExpression bad(u"[/\\\\:*?\"<>|\\x00-\\x1f]"_s);
-    return QString(title).replace(bad, u"_"_s).left(120);
+    return QString(title).replace(bad, u"_"_s).left(maxLength).trimmed();
 }

@@ -6,6 +6,7 @@
 #include "cards/VideoModel.h"
 #include "cards/VideoView.h"
 #include "theme/Metrics.h"
+#include "widgets/BusyBar.h"
 #include "widgets/EmptyState.h"
 #include "widgets/FlatButton.h"
 #include "youtube/Engine.h"
@@ -45,14 +46,7 @@ BellMenu::BellMenu(QWidget *window)
     for (auto *b : {again, set, shut})
         head->addWidget(b);
     col->addLayout(head);
-    m_busy = new QProgressBar;
-    m_busy->setRange(0, 0);
-    m_busy->setTextVisible(false);
-    m_busy->setFixedHeight(4);
-    QSizePolicy keep = m_busy->sizePolicy();
-    keep.setRetainSizeWhenHidden(true);
-    m_busy->setSizePolicy(keep);
-    m_busy->hide();
+    m_busy = new BusyBar;
     col->addWidget(m_busy);
     m_stack = new QStackedWidget;
     m_model = new VideoModel(this);

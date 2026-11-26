@@ -13,8 +13,10 @@
 #include "theme/Glyphs.h"
 #include "theme/Metrics.h"
 #include "transcripts/TranscriptMenu.h"
+#include "widgets/BusyBar.h"
 #include "widgets/FlatButton.h"
 #include "widgets/FlowLayout.h"
+#include "widgets/Pictures.h"
 #include "youtube/Engine.h"
 
 #include <QClipboard>
@@ -133,14 +135,7 @@ PlaylistFolder::PlaylistFolder(TabPage *host, QWidget *from, const Video &list, 
     m_filter->setPlaceholderText(tr("Search this playlist"));
     m_filter->setClearButtonEnabled(true);
     col->addWidget(m_filter);
-    m_busy = new QProgressBar;
-    m_busy->setRange(0, 0);
-    m_busy->setTextVisible(false);
-    m_busy->setFixedHeight(4);
-    QSizePolicy keep = m_busy->sizePolicy();
-    keep.setRetainSizeWhenHidden(true);
-    m_busy->setSizePolicy(keep);
-    m_busy->hide();
+    m_busy = new BusyBar;
     col->addWidget(m_busy);
     m_state = new QLabel;
     m_state->setAlignment(Qt::AlignCenter);
@@ -261,19 +256,8 @@ void PlaylistFolder::header()
         m_cover->setPixmap(Glyphs::theme("view-media-playlist").pixmap(64));
         m_cover->setAlignment(Qt::AlignCenter);
     } else {
-        const QPixmap t = Thumbnails::self().get(pic, m_cover->size(), devicePixelRatioF());
-        QPixmap round(m_cover->size() * devicePixelRatioF());
-        round.setDevicePixelRatio(devicePixelRatioF());
-        round.fill(Qt::transparent);
-        QPainter p(&round);
-        p.setRenderHint(QPainter::Antialiasing);
-        p.setRenderHint(QPainter::SmoothPixmapTransform);
-        QPainterPath path;
-        path.addRoundedRect(QRectF(QPointF(), m_cover->size()), 9, 9);
-        p.setClipPath(path);
-        p.drawPixmap(m_cover->rect(), t);
-        p.end();
-        m_cover->setPixmap(round);
+        const qreal dpr = devicePixelRatioF();
+        m_cover->setPixmap(Pictures::rounded(Thumbnails::self().get(pic, m_cover->size(), dpr), m_cover->size(), dpr, 9));
     }
     for (auto *b : std::as_const(m_tools))
         b->setEnabled(!videos.isEmpty());

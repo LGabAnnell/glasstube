@@ -22,7 +22,7 @@
 using namespace Qt::StringLiterals;
 
 PicturePanel::PicturePanel(VideoSurface *video, QWidget *overlay)
-    : QWidget(overlay)
+    : FloatingPanel(FloatingPanel::Dark, overlay)
     , m_video(video)
 {
     // It lies over a picture: light words on a shade in any theme.
@@ -30,7 +30,6 @@ PicturePanel::PicturePanel(VideoSurface *video, QWidget *overlay)
     for (auto role : {QPalette::WindowText, QPalette::ButtonText, QPalette::Text})
         p.setColor(role, QColor(255, 255, 255, 235));
     setPalette(p);
-    setCursor(Qt::ArrowCursor);
     auto *col = new QVBoxLayout(this);
     col->setContentsMargins(14, 8, 10, 10);
     col->setSpacing(4);
@@ -137,32 +136,4 @@ void PicturePanel::change()
     l.gamma = m_sliders[6]->value();
     l.hue = m_sliders[7]->value();
     m_video->setLook(l);
-}
-
-void PicturePanel::mousePressEvent(QMouseEvent *e)
-{
-    m_from = e->position().toPoint();
-    e->accept();
-}
-
-void PicturePanel::mouseMoveEvent(QMouseEvent *e)
-{
-    if (!(e->buttons() & Qt::LeftButton))
-        return;
-    const QPoint to = pos() + e->position().toPoint() - m_from;
-    move(qBound(0, to.x(), qMax(0, parentWidget()->width() - width())), qBound(0, to.y(), qMax(0, parentWidget()->height() - height())));
-}
-
-void PicturePanel::wheelEvent(QWheelEvent *e)
-{
-    e->accept();
-}
-
-void PicturePanel::paintEvent(QPaintEvent *)
-{
-    QPainter p(this);
-    p.setRenderHint(QPainter::Antialiasing);
-    p.setPen(QColor(255, 255, 255, 40));
-    p.setBrush(QColor(16, 16, 18, 215));
-    p.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 12, 12);
 }
