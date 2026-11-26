@@ -10,6 +10,7 @@ class QLineEdit;
 class QListWidget;
 class QStackedWidget;
 
+/// Made-up channels one subscribes to.
 class ChannelsPage : public Page
 {
 public:

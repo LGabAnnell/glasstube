@@ -6,6 +6,7 @@
 #include "pages/Page.h"
 #include "pages/youtube/FeedView.h"
 
+/// A page that is one of the engine's feeds, loading more while scrolling.
 class FeedPage : public Page
 {
 public:

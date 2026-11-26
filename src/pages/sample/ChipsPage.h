@@ -4,6 +4,7 @@
 #pragma once
 #include "pages/Page.h"
 
+/// Home and Explore with made-up videos: chips at the top, a grid below.
 class ChipsPage : public Page
 {
 public:

@@ -12,6 +12,7 @@
 #include <functional>
 class QProcess;
 
+/// A titled group of videos as the engine returns it, with the key for loading more.
 struct FeedGroup
 {
     QString handle, title, channelId;
@@ -19,6 +20,7 @@ struct FeedGroup
     QList<Video> items;
 };
 
+/// A signed-in account: its name and picture.
 struct Account
 {
     int id = -1;

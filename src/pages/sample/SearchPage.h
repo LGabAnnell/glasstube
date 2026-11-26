@@ -4,6 +4,7 @@
 #pragma once
 #include "pages/Page.h"
 
+/// Search results among made-up videos.
 class SearchPage : public Page
 {
 public:

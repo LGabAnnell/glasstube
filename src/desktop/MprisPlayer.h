@@ -11,6 +11,7 @@ class QObject;
 class VideoSurface;
 class WatchPage;
 
+/// MPRIS player interface: media keys, the desktop's media controls and its "now playing".
 class MprisPlayer : public QDBusAbstractAdaptor
 {
     Q_OBJECT

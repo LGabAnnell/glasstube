@@ -6,6 +6,7 @@
 
 class QListWidget;
 
+/// New videos from the account's subscriptions, with a strip of the channels.
 class LiveSubscriptionsPage : public Page
 {
 public:

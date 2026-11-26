@@ -4,6 +4,7 @@
 #pragma once
 #include "pages/Page.h"
 
+/// Shorts, one at a time, from the feed or from a list a page handed over.
 class ShortsPage : public Page
 {
 public:

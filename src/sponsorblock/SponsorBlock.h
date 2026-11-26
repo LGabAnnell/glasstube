@@ -20,6 +20,7 @@ struct Segment
 namespace SponsorBlock
 {
 enum Action { Off, Mark, Ask, Skip };
+/// A kind of part (sponsor, intro, ...), its color on the seek bar, and what is done with it unless the user chose otherwise.
 struct Category
 {
     QString id, name;

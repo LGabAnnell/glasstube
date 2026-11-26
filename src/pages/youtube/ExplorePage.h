@@ -4,6 +4,7 @@
 #pragma once
 #include "pages/Page.h"
 
+/// YouTube's Explore: trending, music, gaming and the rest.
 class ExplorePage : public Page
 {
 public:

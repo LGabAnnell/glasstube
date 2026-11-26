@@ -14,6 +14,7 @@ class QScrollArea;
 class QStackedWidget;
 class QToolButton;
 
+/// The Downloads page: every download, filtered and sorted, with the limits on how many and how fast.
 class DownloadsPage : public Page
 {
 public:

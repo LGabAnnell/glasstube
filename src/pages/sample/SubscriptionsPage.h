@@ -10,6 +10,7 @@ class GroupList;
 class QListWidget;
 class QStackedWidget;
 
+/// New videos from made-up subscriptions.
 class SubscriptionsPage : public Page
 {
 public:

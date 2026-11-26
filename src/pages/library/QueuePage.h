@@ -4,6 +4,7 @@
 #pragma once
 #include "pages/Page.h"
 
+/// What plays next, as a page.
 class QueuePage : public Page
 {
 public:

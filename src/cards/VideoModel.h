@@ -9,6 +9,7 @@
 class QMimeData;
 class QModelIndex;
 
+/// The videos of a list or grid, for VideoView. Can let the user remove and reorder them.
 class VideoModel : public QAbstractListModel
 {
     Q_OBJECT

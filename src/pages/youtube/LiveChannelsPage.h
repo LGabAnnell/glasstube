@@ -11,6 +11,7 @@ class QLineEdit;
 class QListWidget;
 class QStackedWidget;
 
+/// The channels the account subscribes to, sorted and searchable.
 class LiveChannelsPage : public Page
 {
 public:

@@ -11,6 +11,7 @@
 class QToolButton;
 class QVariantAnimation;
 
+/// The row of tabs with the new-tab button that follows the last tab.
 class TabStrip : public QWidget
 {
     Q_OBJECT

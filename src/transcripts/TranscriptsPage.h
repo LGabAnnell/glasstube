@@ -20,6 +20,7 @@ class QToolButton;
 class QWidget;
 struct SavedTranscript;
 
+/// The Transcripts page: kept transcripts in groups, searchable, with notes, exportable one by one or together.
 class TranscriptsPage : public Page
 {
 public:

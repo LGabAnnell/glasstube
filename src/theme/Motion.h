@@ -5,6 +5,7 @@
 #include <KConfigGroup>
 #include <KSharedConfig>
 
+/// How long animations take; all of them follow the desktop's animation speed, and none run when it is set to instant.
 namespace Motion
 {
 /// Scales a duration by Plasma's animation speed (0 turns motion off).

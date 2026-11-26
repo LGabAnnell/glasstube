@@ -30,6 +30,9 @@ target_link_libraries(glasstube_core PUBLIC
 add_executable(glasstube src/app/main.cpp)
 target_link_libraries(glasstube PRIVATE glasstube_core)
 
+# Test programs share fakes and helpers from tests/support.
+include_directories(tests)
+
 add_executable(player_test tests/player_test.cpp)
 target_link_libraries(player_test PRIVATE glasstube_core Qt6::Test)
 
@@ -45,5 +48,5 @@ target_link_libraries(motion_test PRIVATE glasstube_core Qt6::Test)
 add_executable(captions_test tests/captions_test.cpp)
 target_link_libraries(captions_test PRIVATE glasstube_core Qt6::Test)
 
-add_executable(features_test tests/features_test.cpp)
+add_executable(features_test tests/features_test.cpp tests/support/FakeDesktop.h tests/support/FakeSponsorBlock.h)
 target_link_libraries(features_test PRIVATE glasstube_core Qt6::Test)

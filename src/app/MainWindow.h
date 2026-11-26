@@ -26,6 +26,7 @@ class QToolBar;
 class TabStrip;
 class WatchPage;
 
+/// The window: tabs, toolbar, sidebar and the pages, and every keyboard shortcut. Each tab is a TabPage.
 class MainWindow : public QMainWindow
 {
     Q_OBJECT

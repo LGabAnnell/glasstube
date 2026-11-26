@@ -4,6 +4,7 @@
 #pragma once
 #include "pages/Page.h"
 
+/// A YouTube channel: its header and its tabs.
 class LiveChannelPage : public Page
 {
 public:

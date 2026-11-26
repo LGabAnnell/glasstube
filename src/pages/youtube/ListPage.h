@@ -4,6 +4,7 @@
 #pragma once
 #include "pages/Page.h"
 
+/// A YouTube playlist or mix opened as a page.
 class ListPage : public Page
 {
 public:

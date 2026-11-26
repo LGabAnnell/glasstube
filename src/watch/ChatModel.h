@@ -8,6 +8,7 @@
 
 class QModelIndex;
 
+/// The messages of a live chat, newest last, as they arrive.
 class ChatModel : public QAbstractListModel
 {
 public:

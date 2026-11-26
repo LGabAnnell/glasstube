@@ -33,12 +33,14 @@ void replace(QWidget *owner, const Video &v, const QString &id, const QString &p
              std::function<void(QString id, QString error)> done);
 }
 
+/// A comment that names a moment of the video, to show over it at that moment.
 struct TimedComment
 {
     double time;
     QString author, photo, text;
 };
 
+/// The comments of the video being watched: sorting, searching, threads of replies, writing and timed comments.
 class CommentsPanel : public QWidget
 {
     Q_OBJECT

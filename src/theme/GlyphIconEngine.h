@@ -6,6 +6,7 @@
 
 #include <QIconEngine>
 
+/// Draws a Glyphs::Kind at any size, in the palette's current text color.
 class GlyphIconEngine : public QIconEngine
 {
 public:

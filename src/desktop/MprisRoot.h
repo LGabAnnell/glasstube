@@ -7,6 +7,7 @@
 class MainWindow;
 class QObject;
 
+/// MPRIS root interface: how the desktop names GlassTube and raises its window.
 class MprisRoot : public QDBusAbstractAdaptor
 {
     Q_OBJECT

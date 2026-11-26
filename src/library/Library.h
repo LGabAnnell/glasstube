@@ -11,6 +11,7 @@
 
 #include <functional>
 
+/// A playlist kept on this computer.
 struct Playlist
 {
     QString name;

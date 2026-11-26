@@ -11,6 +11,7 @@ class QLabel;
 class QStackedWidget;
 class QTabBar;
 
+/// A made-up channel's header and videos, used by the sample Channels and Subscriptions pages.
 class ChannelView : public QWidget
 {
 public:

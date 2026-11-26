@@ -10,6 +10,7 @@ class QStackedWidget;
 class VideoModel;
 class VideoView;
 
+/// One playlist kept on this computer, as a page.
 class PlaylistPage : public Page
 {
 public:

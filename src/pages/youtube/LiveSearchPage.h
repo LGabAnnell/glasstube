@@ -8,6 +8,7 @@
 class FeedView;
 class QComboBox;
 
+/// YouTube search, with its filters.
 class LiveSearchPage : public Page
 {
 public:

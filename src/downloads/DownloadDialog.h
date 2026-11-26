@@ -13,6 +13,7 @@ class QLineEdit;
 class QListWidget;
 class QTabBar;
 
+/// Choosing what to download of a video: quality, format, subtitles and what goes into the file.
 class DownloadDialog : public QDialog
 {
     Q_OBJECT

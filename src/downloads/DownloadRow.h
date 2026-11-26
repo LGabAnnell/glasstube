@@ -17,6 +17,7 @@ class QProgressBar;
 class QResizeEvent;
 class QToolButton;
 
+/// One download in the Downloads page: its picture, progress, and pausing, playing or opening it.
 class DownloadRow : public QWidget
 {
 public:

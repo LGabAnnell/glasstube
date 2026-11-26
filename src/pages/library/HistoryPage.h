@@ -10,6 +10,7 @@ class QLineEdit;
 class QStackedWidget;
 class QToolButton;
 
+/// What was watched on this computer, by day. Signed in, AccountHistoryPage shows the account's instead.
 class HistoryPage : public Page
 {
 public:

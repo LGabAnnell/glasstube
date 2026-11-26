@@ -6,6 +6,7 @@
 
 class QListWidget;
 
+/// The playlists kept on this computer; one opens over the page as a folder.
 class PlaylistsPage : public Page
 {
 public:

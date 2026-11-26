@@ -6,6 +6,7 @@
 #include <QStringList>
 #include <QStringLiteral>
 
+/// What one download asks for, and the yt-dlp arguments that ask for it. Kept with the download in library.json.
 struct DownloadOptions
 {
     bool audioOnly = false;

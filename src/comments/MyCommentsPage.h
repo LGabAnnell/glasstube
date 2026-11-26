@@ -8,6 +8,7 @@ class QLineEdit;
 class QScrollArea;
 class QStackedWidget;
 
+/// The Comments page: comment sections saved here, and comments written from GlassTube.
 class MyCommentsPage : public Page
 {
 public:

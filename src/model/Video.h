@@ -22,11 +22,13 @@ struct Video
     int startSeconds = 0;
     double linkSeconds = -1; // from a link with t=
 };
+/// A named part of a video, from where it starts.
 struct Chapter
 {
     double start;
     QString title, image = {};
 };
+/// A comment or reply, as shown and as saved.
 struct Comment
 {
     QString author, text, age;
