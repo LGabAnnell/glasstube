@@ -178,6 +178,7 @@ namespace Shorts
 inline const Setting<bool> advance {"shorts/advance", false}; // go to the next Short at the end
 inline const Setting<bool> ahead {"shorts/ahead", true}; // load the first Shorts before they are opened
 inline const Setting<QString> source {"shorts/source", QString()}; // "subscriptions" or the recommended feed
+inline const Setting<bool> comments {"shorts/comments", true}; // comments beside the Short, where the window has room
 }
 
 namespace SponsorBlock

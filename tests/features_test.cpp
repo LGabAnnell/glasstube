@@ -1724,8 +1724,8 @@ private Q_SLOTS:
         qInfo("flick to a moving picture: %lld ms", t.elapsed());
         QTRY_VERIFY(!FrameClock::self().running(s));
         // one notch, one Short; back as well
-        QWheelEvent down(QPointF(s->width() / 2, 200), s->mapToGlobal(QPointF(s->width() / 2, 200)), {}, {0, -120}, Qt::NoButton, Qt::NoModifier,
-                         Qt::NoScrollPhase, false);
+        const QPointF over = s->current()->geometry().center(); // over the Short: over the comments, the wheel reads them
+        QWheelEvent down(over, s->mapToGlobal(over), {}, {0, -120}, Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
         QCoreApplication::sendEvent(s, &down);
         QCOMPARE(s->at(), 2);
         QTest::qWait(400);
@@ -1749,7 +1749,11 @@ private Q_SLOTS:
         QVERIFY(s->current()->surface()->paused());
         QTest::keyClick(s, Qt::Key_Space);
         QVERIFY(!s->current()->surface()->paused());
-        // comments beside; the video makes room
+        // a medium window: comments slide in beside, and the video makes room (wide ones show them from the start)
+        w->resize(1000, 800);
+        if (s->commentsOpen())
+            s->showComments(false, false);
+        QTRY_VERIFY(!FrameClock::self().running(s));
         const int x = s->current()->x();
         QTest::keyClick(s, Qt::Key_C);
         QTRY_VERIFY(!FrameClock::self().running(s));
@@ -1883,6 +1887,49 @@ private Q_SLOTS:
                 QVERIFY(!b->isVisible() || s->rect().contains(b->geometry()));
             shot(u"shorts%1"_s.arg(z.width()));
         }
+        w->resize(1500, 920);
+    }
+    void shortsSideBySide()
+    {
+        Settings::Shorts::comments.reset();
+        w->resize(1580, 960);
+        w->newTab(); // a Shorts page of its own, whatever the tests before did with theirs
+        w->page()->goSection(u"Shorts"_s);
+        QTRY_VERIFY(shorts());
+        auto *s = shorts();
+        QTRY_VERIFY_WITH_TIMEOUT(s->current() && s->current()->ready(), 8000);
+        QTest::qWait(600);
+        QVERIFY(s->sideBySide());
+        const QRect video = s->current()->geometry(), grid = s->comingUp()->parentWidget()->geometry();
+        QVERIFY2(video.left() < 60, qPrintable(QString::number(video.left()))); // the Short at the left
+        // comments beside it (open by default), what comes next at the right, nothing over anything
+        auto *comments = s->findChild<CommentsPanel *>();
+        QTRY_VERIFY(comments->isVisible());
+        const QRect talk = comments->parentWidget()->geometry();
+        QVERIFY(talk.left() > video.right() && grid.left() >= talk.right());
+        QVERIFY(grid.right() <= s->width() && grid.width() > 200);
+        auto *model = s->comingUp()->videoModel();
+        QCOMPARE(model->videos().first().id, s->items()[s->at() + 1].id);
+        shot(u"shorts_side"_s);
+        // a card further on: straight there, and the grid starts after it
+        const int from = s->at();
+        Q_EMIT s->comingUp()->openVideo(model->videos()[2], false);
+        QCOMPARE(s->at(), from + 3);
+        QTRY_COMPARE(model->videos().first().id, s->items()[s->at() + 1].id);
+        s->step(1);
+        QTRY_COMPARE(model->videos().first().id, s->items()[s->at() + 1].id);
+        // closed comments give their room to the grid, and stay closed next time
+        s->showComments(false);
+        QTRY_VERIFY(!comments->isVisible());
+        QTRY_VERIFY(s->comingUp()->parentWidget()->geometry().left() < grid.left() - 100);
+        QVERIFY(!Settings::Shorts::comments.get());
+        shot(u"shorts_side_closed"_s);
+        // a medium window: no grid, the Short in the middle as before
+        w->resize(1000, 800);
+        QTest::qWait(600);
+        QVERIFY(!s->comingUp()->parentWidget()->isVisible());
+        QVERIFY(s->current()->geometry().left() > 100);
+        Settings::Shorts::comments.reset();
         w->resize(1500, 920);
     }
     void shelfScrolls()

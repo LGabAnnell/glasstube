@@ -33,7 +33,13 @@ public:
     const QList<Video> &items() const { return m_items; }
     ShortCell *current() const;
     bool commentsOpen() const { return m_commentsOpen; }
-    void showComments(bool on);
+    /// `remember`: the user chose it, so the next Shorts open the same way.
+    void showComments(bool on, bool remember = true);
+    /// What comes after the Short being watched; a click goes straight there.
+    class VideoView *comingUp() const { return m_upNext; }
+    void jumpTo(const Video &v);
+    /// Wide windows: the Short at the left, comments and what comes next beside it.
+    bool sideBySide() const;
     void step(int d);
     void togglePlay();
 
@@ -61,6 +67,10 @@ private:
     void createActions();
     void createCommentSheet();
     void createTimers();
+    void createComingUp();
+    void syncComingUp();
+    void placeColumns(const QRectF &video);
+    void placeSheet();
     void subscribe(bool on);
     void layoutAll();
     void animate();
@@ -90,6 +100,11 @@ private:
     QPushButton *m_subscribe;
     CommentsPanel *m_comments;
     QWidget *m_sheet;
+    QWidget *m_upNextBox;
+    VideoView *m_upNext;
+    class VideoModel *m_upNextModel;
+    bool m_wasSideBySide = false;
+    void followCommentsChoice();
     QLabel *m_state;
     bool m_commentsOpen = false, m_loading = false, m_drag = false, m_moved = false, m_wasPlaying = true, m_holding = false, m_seekDrag = false;
     QString m_token, m_shownFor, m_detailsFor, m_channelId, m_channelImage;

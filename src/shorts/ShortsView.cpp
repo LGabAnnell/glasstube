@@ -4,6 +4,8 @@
 #include "shorts/ShortsView.h"
 
 #include "app/SignInDialog.h"
+#include "cards/VideoModel.h"
+#include "cards/VideoView.h"
 #include "comments/CommentsDialog.h"
 #include "comments/CommentsPanel.h"
 #include "downloads/DownloadDialog.h"
@@ -23,6 +25,7 @@
 #include "transcripts/TranscriptMenu.h"
 #include "widgets/ChipBar.h"
 #include "widgets/FlatButton.h"
+#include "widgets/SeeThrough.h"
 #include "youtube/Engine.h"
 #include "youtube/StreamResolver.h"
 #include "youtube/YouTube.h"
@@ -41,6 +44,7 @@
 #include <QPainterPath>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QScrollBar>
 #include <QTabBar>
 #include <QTimer>
 #include <QToolButton>
@@ -84,6 +88,7 @@ ShortsView::ShortsView(QWidget *parent)
     createActions();
     createCommentSheet();
     createTimers();
+    createComingUp();
     m_actions->hide();
 }
 
@@ -199,6 +204,67 @@ void ShortsView::createCommentSheet()
     });
 }
 
+/// The grid of what comes next, beside the Short on wide windows.
+void ShortsView::createComingUp()
+{
+    m_upNextBox = new QWidget(this);
+    auto *col = new QVBoxLayout(m_upNextBox);
+    col->setContentsMargins(0, 8, 4, 0);
+    col->setSpacing(4);
+    auto *title = new QLabel(tr("Coming up"));
+    QFont f = title->font();
+    f.setBold(true);
+    title->setFont(f);
+    title->setContentsMargins(8, 0, 0, 0);
+    col->addWidget(title);
+    m_upNextModel = new VideoModel(this);
+    m_upNext = new VideoView(VideoView::Portrait);
+    seeThrough(m_upNext);
+    m_upNext->setModel(m_upNextModel);
+    m_upNext->setProperty("noMenu", true); // the cards are for jumping ahead
+    col->addWidget(m_upNext, 1);
+    connect(m_upNext, &VideoView::openVideo, this, [this](const Video &v) { jumpTo(v); });
+    connect(m_upNext->verticalScrollBar(), &QScrollBar::valueChanged, this, [this](int at) {
+        if (m_upNext->verticalScrollBar()->maximum() - at < 400)
+            more(); // looking further ahead than is loaded
+    });
+    m_upNextBox->hide();
+}
+
+/// Keeps the grid in step with the Shorts after this one: those passed leave the top, new ones join the end.
+/// Only when the list changed in some other way is it filled anew, which moves it back to the top.
+void ShortsView::syncComingUp()
+{
+    const QList<Video> wanted = m_items.mid(m_at + 1);
+    const QList<Video> &shown = m_upNextModel->videos();
+    qsizetype passed = 0;
+    while (passed < shown.size() && !wanted.isEmpty() && shown[passed].id != wanted.first().id)
+        ++passed;
+    const bool continues = passed < shown.size() && shown.size() - passed <= wanted.size()
+        && std::equal(shown.begin() + passed, shown.end(), wanted.begin(), [](const Video &a, const Video &b) { return a.id == b.id; });
+    if (!continues) {
+        m_upNextModel->setVideos(wanted);
+        return;
+    }
+    for (qsizetype i = 0; i < passed; ++i)
+        m_upNextModel->removeAt(0);
+    if (wanted.size() > m_upNextModel->rowCount())
+        m_upNextModel->append(wanted.mid(m_upNextModel->rowCount()));
+}
+
+/// Straight to a Short further on, without playing the ones between.
+void ShortsView::jumpTo(const Video &v)
+{
+    for (int i = m_at + 1; i < m_items.size(); ++i) {
+        if (m_items[i].id != v.id)
+            continue;
+        if (i > m_at + 1)
+            m_pos.snap(i - 1); // a short slide from the one before, not a rush through all of them
+        settle(i);
+        return;
+    }
+}
+
 void ShortsView::createTimers()
 {
     m_release = new QTimer(this);
@@ -300,6 +366,7 @@ void ShortsView::got(const QList<Video> &list)
     fillCells();
     if (first && !m_items.isEmpty())
         arrived();
+    syncComingUp();
     layoutAll();
 }
 
@@ -317,6 +384,7 @@ void ShortsView::more()
             fillCells();
             arrived();
         }
+        syncComingUp();
         layoutAll();
         return;
     }
@@ -446,6 +514,7 @@ void ShortsView::arrived()
         m_rest->start();
     }
     Library::self().watched(current()->video());
+    syncComingUp();
     layoutAll();
 }
 
@@ -492,9 +561,22 @@ void ShortsView::details()
 
 // ---------------------------------------------------------------- where things are
 
+bool ShortsView::sideBySide() const
+{
+    return width() >= Metrics::px(1100);
+}
+
 QRectF ShortsView::videoRect() const
 {
     const bool narrow = width() < Metrics::px(560);
+    if (sideBySide()) { // at the left, as large as the height allows, but never more than half the width
+        double h = height() * 0.90, w = h * 9 / 16;
+        if (w > width() * 0.5) {
+            w = width() * 0.5;
+            h = w * 16 / 9;
+        }
+        return {double(Metrics::px(24)), (height() - h) / 2, w, h};
+    }
     const double side = narrow ? 0 : 84, panel = narrow ? 0 : m_panel.value * qMin(double(Metrics::px(400)), width() * 0.42);
     double h = narrow ? height() : height() * 0.90, w = h * 9 / 16;
     const double room = width() - side * 2 - panel - 24;
@@ -542,24 +624,60 @@ void ShortsView::layoutAll()
     const int ax = narrow ? int(v.right()) - a.width() - 2 : int(v.right()) + 10;
     m_actions->setGeometry(qMin(ax, width() - a.width()), qMax(0, int(v.bottom()) - a.height() - (narrow ? 70 : 0)), a.width(), a.height());
     m_actions->raise();
-    if (m_panel.value > 0.005) {
-        if (narrow) {
-            const int h = int(height() * 0.62);
-            m_sheet->setGeometry(0, height() - int(h * m_panel.value), width(), h);
-        } else {
-            const int w = int(qMin(double(Metrics::px(400)), width() * 0.42));
-            m_sheet->setGeometry(width() - int(w * m_panel.value), 0, w, height());
-        }
-        m_sheet->show();
-        m_sheet->raise();
-    } else {
-        m_sheet->hide();
-    }
+    if (sideBySide())
+        placeColumns(QRectF(m_actions->geometry()).united(v));
+    else
+        placeSheet();
     const QSize chips = m_sources->sizeHint().expandedTo({Metrics::px(210), 0});
-    m_sources->setGeometry(10, 8, chips.width(), chips.height());
-    m_sources->setVisible(m_isFeed && (v.left() > chips.width() + 16 || m_items.isEmpty())); // else it is in the menu
+    if (sideBySide() && m_upNextBox->isVisible() && m_isFeed) { // above what comes next, since the Short is at the left
+        const QRect g = m_upNextBox->geometry();
+        m_sources->setGeometry(g.left() + 4, 8, qMin(chips.width(), g.width() - 8), chips.height());
+        m_upNextBox->setGeometry(g.adjusted(0, chips.height() + 12, 0, 0));
+        m_sources->setVisible(true);
+    } else {
+        m_sources->setGeometry(10, 8, chips.width(), chips.height());
+        m_sources->setVisible(m_isFeed && (v.left() > chips.width() + 16 || m_items.isEmpty())); // else it is in the menu
+    }
+    m_sources->raise();
     m_state->setGeometry(rect().adjusted(20, 0, -20, 0));
     update();
+}
+
+/// Beside the Short and its buttons: the comments, then what comes next, which takes their room while they are closed.
+void ShortsView::placeColumns(const QRectF &shortAndButtons)
+{
+    const int left = int(shortAndButtons.right()) + Metrics::px(16);
+    const int room = width() - left;
+    const int comments = int(m_panel.value * qMin(double(Metrics::px(440)), room * 0.5));
+    m_sheet->setVisible(comments > 4);
+    if (comments > 4) {
+        m_sheet->setGeometry(left, 0, comments, height());
+        m_sheet->raise();
+    }
+    const int grid = room - comments;
+    const bool showGrid = grid >= Metrics::px(200) && m_items.size() > m_at + 1;
+    m_upNextBox->setVisible(showGrid);
+    if (showGrid)
+        m_upNextBox->setGeometry(left + comments, 0, grid, height());
+}
+
+/// Medium and narrow windows: no grid; the comments slide in from the right edge, or up from the bottom.
+void ShortsView::placeSheet()
+{
+    m_upNextBox->hide();
+    if (m_panel.value <= 0.005) {
+        m_sheet->hide();
+        return;
+    }
+    if (width() < Metrics::px(560)) {
+        const int h = int(height() * 0.62);
+        m_sheet->setGeometry(0, height() - int(h * m_panel.value), width(), h);
+    } else {
+        const int w = int(qMin(double(Metrics::px(400)), width() * 0.42));
+        m_sheet->setGeometry(width() - int(w * m_panel.value), 0, w, height());
+    }
+    m_sheet->show();
+    m_sheet->raise();
 }
 
 void ShortsView::paintEvent(QPaintEvent *)
@@ -608,8 +726,10 @@ void ShortsView::step(int d)
     settle(to);
 }
 
-void ShortsView::showComments(bool on)
+void ShortsView::showComments(bool on, bool remember)
 {
+    if (remember)
+        Settings::Shorts::comments.set(on);
     m_commentsOpen = on;
     m_panel.target = on ? 1 : 0;
     m_talk->setDown(on);
@@ -890,6 +1010,8 @@ void ShortsView::mouseDoubleClickEvent(QMouseEvent *e)
 void ShortsView::resizeEvent(QResizeEvent *e)
 {
     QWidget::resizeEvent(e);
+    if (isVisible())
+        followCommentsChoice();
     layoutAll();
 }
 
@@ -904,7 +1026,19 @@ void ShortsView::showEvent(QShowEvent *e)
     for (auto *c : m_cells)
         if (c->index() >= 0)
             c->setActive(c->index() == m_at && m_wasPlaying);
+    followCommentsChoice();
     layoutAll();
+}
+
+/// Whenever the Short moves to the side-by-side layout, its comments are open or closed as the user last chose.
+void ShortsView::followCommentsChoice()
+{
+    const bool side = sideBySide();
+    if (side == m_wasSideBySide)
+        return;
+    m_wasSideBySide = side;
+    if (side && Settings::Shorts::comments.get() != m_commentsOpen)
+        showComments(Settings::Shorts::comments.get(), false);
 }
 
 void ShortsView::hideEvent(QHideEvent *e)
