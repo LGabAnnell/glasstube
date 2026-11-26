@@ -198,8 +198,10 @@ void VideoView::setModel(QAbstractItemModel *m)
         m_born = {qMakePair(0, 0.0)};
         animate();
     });
-    if (m->rowCount())
+    if (m->rowCount()) { // cards that came with the model fade in too; without the clock running they would stay unseen
         m_born = {qMakePair(0, 0.0)};
+        animate();
+    }
     connect(m, &QAbstractItemModel::rowsRemoved, this, &VideoView::refit);
     if (auto *v = qobject_cast<VideoModel *>(m); v && v->flags({}) & Qt::ItemIsDropEnabled) {
         setDragDropMode(InternalMove);

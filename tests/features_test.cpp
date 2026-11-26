@@ -1889,6 +1889,19 @@ private Q_SLOTS:
         }
         w->resize(1500, 920);
     }
+    void cardsThatCameWithTheirRow()
+    {
+        // Explore and Home build rows whose videos are there before the view: they must appear without any input
+        auto *v = new VideoView(VideoView::Grid);
+        auto *m = new VideoModel(v);
+        m->setVideos(Sample::section(u"home"_s, 6));
+        v->setModel(m);
+        v->resize(900, 400);
+        v->show();
+        QTRY_COMPARE_WITH_TIMEOUT(v->appeared(m->index(0)), 1.0, 2000);
+        QTRY_COMPARE_WITH_TIMEOUT(v->appeared(m->index(5)), 1.0, 2000);
+        delete v;
+    }
     void shortsSideBySide()
     {
         Settings::Shorts::comments.reset();

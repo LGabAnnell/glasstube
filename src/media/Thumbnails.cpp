@@ -10,6 +10,7 @@
 
 #include <QApplication>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
@@ -108,7 +109,21 @@ void Thumbnails::fetch(const QString &url, Rank r)
     }
     m_asked.insert(url);
     m_queue[r] << url;
+    trace(url, "asked", r);
     pump();
+}
+
+/// With GLASSTUBE_THUMBS_TRACE set: what happens to each picture and when, to find where waiting comes from.
+void Thumbnails::trace(const QString &url, const char *what, int rank, const QString &more)
+{
+    static const bool on = qEnvironmentVariableIsSet("GLASSTUBE_THUMBS_TRACE");
+    if (!on)
+        return;
+    static QElapsedTimer clock;
+    if (!clock.isValid())
+        clock.start();
+    qInfo("thumbs %6lld ms %-7s rank %d  in flight %d/%d/%d  queued %lld/%lld/%lld  %s %s", clock.elapsed(), what, rank, m_flying[Now], m_flying[Sharp],
+          m_flying[Idle], m_queue[Now].size(), m_queue[Sharp].size(), m_queue[Idle].size(), qPrintable(url.section('/'_L1, -3)), qPrintable(more));
 }
 
 /// What is missing goes first; better and later pictures only when nothing is.
@@ -125,6 +140,7 @@ void Thumbnails::pump()
 void Thumbnails::send(const QString &url, Rank rank)
 {
     ++m_flying[rank];
+    trace(url, "sent", rank);
     QNetworkRequest q = Network::request(QUrl(url));
     q.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::PreferCache);
     q.setPriority(rank == Now ? QNetworkRequest::HighPriority : rank == Sharp ? QNetworkRequest::NormalPriority : QNetworkRequest::LowPriority);
@@ -132,6 +148,10 @@ void Thumbnails::send(const QString &url, Rank rank)
     connect(r, &QNetworkReply::finished, this, [this, r, url, rank] {
         r->deleteLater();
         --m_flying[rank];
+        trace(url, "got", rank,
+              u"%1 bytes%2%3"_s.arg(r->bytesAvailable())
+                  .arg(r->attribute(QNetworkRequest::SourceIsFromCacheAttribute).toBool() ? u" from disk"_s : QString())
+                  .arg(r->error() ? u" error "_s + r->errorString() : QString()));
         pump();
         if (r->error() != QNetworkReply::NoError) {
             m_asked.remove(url);
@@ -155,6 +175,7 @@ void Thumbnails::send(const QString &url, Rank rank)
                         return;
                     }
                     m_have.insert(url, new QImage(img), img.sizeInBytes());
+                    trace(url, "decoded", -1);
                     for (const Shape &s : shapes)
                         shape(url, img, s);
                     if (shapes.isEmpty())

@@ -19,6 +19,11 @@ tests/run.sh features_test notesAndLengths # one test in it
 Other knobs: `GLASSTUBE_SHOTS=dir` keeps the screenshots the tests take, `KEEP=1` keeps the private
 folder, `BUILD=dir` for a build elsewhere, `TIMEOUT=seconds`.
 
+When pictures seem slow, run the app with `GLASSTUBE_THUMBS_TRACE=1`: every thumbnail is logged
+when it is asked for, sent, received (and whether from the disk cache) and decoded, with the queues
+at that moment. If they all arrive quickly and the cards still look empty, the wait is in drawing,
+not in the network.
+
 ## The programs
 
 | Program | What it covers | Network |

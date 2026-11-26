@@ -47,6 +47,7 @@ private:
     enum Rank { Now, Sharp, Idle }; // missing on screen; better on screen; soon on screen
     void fetch(const QString &url, Rank r = Now);
     void pump();
+    void trace(const QString &url, const char *what, int rank, const QString &more = {});
     void send(const QString &url, Rank r);
     QPixmap shaped(const QString &url, QSize size, qreal dpr, bool round, Rank r);
     class QNetworkAccessManager *net();
