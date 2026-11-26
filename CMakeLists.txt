@@ -50,3 +50,15 @@ target_link_libraries(captions_test PRIVATE glasstube_core Qt6::Test)
 
 add_executable(features_test tests/features_test.cpp tests/support/FakeDesktop.h tests/support/FakeSponsorBlock.h)
 target_link_libraries(features_test PRIVATE glasstube_core Qt6::Test)
+
+# ctest --test-dir build -LE network  every test that needs no network (each in a hidden KWin)
+# ctest --test-dir build -L network   the tests that also talk to YouTube
+enable_testing()
+foreach(t player_test features_test layout_test motion_test)
+  add_test(NAME ${t} COMMAND ${CMAKE_SOURCE_DIR}/tests/run.sh ${t})
+  set_tests_properties(${t} PROPERTIES ENVIRONMENT "BUILD=${CMAKE_BINARY_DIR}" LABELS "ui")
+endforeach()
+add_test(NAME captions_test COMMAND captions_test)
+set_tests_properties(captions_test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" LABELS "unit")
+add_test(NAME engine_test COMMAND ${CMAKE_SOURCE_DIR}/tests/run.sh engine_test)
+set_tests_properties(engine_test PROPERTIES ENVIRONMENT "BUILD=${CMAKE_BINARY_DIR};GLASSTUBE_NET=1" LABELS "network")

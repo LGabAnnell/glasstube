@@ -1,8 +1,12 @@
-# The same frames laid out by Chromium with youtube.com's caption styles.
-import re,html,subprocess,glob,sys
-S='/tmp/claude-1000/-home-musab/0a41c3eb-eb89-4214-96c6-26ccf0aea78f/scratchpad'
-F='/home/musab/Projects/glasstube/data/fonts/'
-chrome=[c for c in glob.glob('/home/musab/.cache/ms-playwright/chromium_headless_shell-*/*/*') if c.endswith('/headless_shell') or c.endswith('/chrome-headless-shell')][-1]
+# The same caption frames laid out by Chromium with youtube.com's styles, to compare captions_test's pictures with.
+#   python3 tests/nested/captions_reference.py WORKDIR
+# WORKDIR holds subs/8Oos6D4_Bjo.<lang>.srv3 (as for GLASSTUBE_SUBS); the pictures go to WORKDIR/shots.
+# Needs Playwright's headless Chromium (pip install playwright; playwright install chromium-headless-shell).
+import re,html,subprocess,glob,sys,os
+S=os.path.abspath(sys.argv[1])
+F=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','data','fonts')+'/'
+os.makedirs(S+'/shots',exist_ok=True)
+chrome=[c for c in glob.glob(os.path.expanduser('~/.cache/ms-playwright/chromium_headless_shell-*/*/*')) if c.endswith('/headless_shell') or c.endswith('/chrome-headless-shell')][-1]
 for lang in ('en','en-US','en-GB'):
     s=open(f'{S}/subs/8Oos6D4_Bjo.{lang}.srv3',encoding='utf8').read()
     pens={m[1]:m[0] for m in re.finditer(r'<pen id="(\d+)"[^>]*>',s)}

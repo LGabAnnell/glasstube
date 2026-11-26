@@ -41,6 +41,7 @@
 #include "sponsorblock/SponsorContrib.h"
 #include "sponsorblock/SponsorSkipper.h"
 #include "theme/FrameClock.h"
+#include "theme/Metrics.h"
 #include "theme/Spring.h"
 #include "transcripts/TranscriptPanel.h"
 #include "transcripts/Transcripts.h"
@@ -1513,12 +1514,22 @@ private Q_SLOTS:
         w->openVideo(Sample::section(u"Home"_s)[0], false);
         QTest::qWait(300);
         auto *p = w->watch();
+        if (p->theater()) // whatever the tests before left: two columns are for the default view with its panel
+            w->toggleTheater();
+        p->setPanelShown(true);
         p->showComments(true);
+        QTest::qWait(300);
         QTabWidget *talk = nullptr, *next = p->panel();
         for (auto *t : p->findChildren<QTabWidget *>(Qt::FindDirectChildrenOnly))
             if (t != next && t->isVisible())
                 talk = t;
-        QVERIFY(talk);
+        QVERIFY2(talk,
+                 qPrintable(u"page %1x%2, two columns from %3, window %4x%5, panel %6"_s.arg(p->width())
+                                .arg(p->height())
+                                .arg(Metrics::px(1280))
+                                .arg(w->width())
+                                .arg(w->height())
+                                .arg(p->panelShown())));
         QVERIFY(talk->x() >= p->surface()->geometry().right()); // both right of the video
         QVERIFY(next->x() >= talk->geometry().right()); // comments left, next right
         QVERIFY(talk->indexOf(p->comments()) >= 0);
