@@ -120,7 +120,7 @@ void FeedView::reload()
             }
             if (!error.isEmpty() && error != "Nothing here."_L1) {
                 m_state->set(u"dialog-warning"_s, tr("Could not load this"), error);
-                m_state->setAction(tr("Try again"), [this] { reload(); });
+                m_state->setAction(tr("Try Again"), [this] { reload(); });
             } else {
                 m_state->set(u"view-media-playlist"_s, emptyTitle, emptyHint);
                 m_state->setAction({}, {});
@@ -155,7 +155,7 @@ Shelf *FeedView::shelf(const QString &title, VideoView::Layout layout)
 void FeedView::askToSignIn(const QString &title, const QString &hint)
 {
     m_state->set(u"user-identity"_s, title, hint);
-    m_state->setAction(tr("Sign in…"), [this] { (new SignInDialog(window()))->open(); });
+    m_state->setAction(tr("Sign In…"), [this] { (new SignInDialog(window()))->open(); });
     m_stack->setCurrentIndex(1);
 }
 
@@ -246,7 +246,7 @@ void FeedView::add(QList<FeedGroup> groups)
             VideoView *v = m_list->add(g.title, g.items, layout, removable);
             m_page->addVideoView(v);
             if (g.more) {
-                auto *b = flatButton("arrow-down", tr("Show more"));
+                auto *b = flatButton("arrow-down", tr("Show More"));
                 m_list->addWidget(b);
                 connect(b, &QToolButton::clicked, this, [this, v, b, handle = std::make_shared<QString>(g.handle)] {
                     b->setEnabled(false);

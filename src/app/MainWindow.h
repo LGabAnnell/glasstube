@@ -74,6 +74,7 @@ private:
     void buildAccount();
     void buildSuggestions();
     void accountChanged();
+    void addProfiles(QMenu *menu);
     QWidget *buildSidebar();
     void buildActions();
     QAction *action(const QString &text, const QList<QKeySequence> &keys, std::function<void()> f, bool repeat = false);

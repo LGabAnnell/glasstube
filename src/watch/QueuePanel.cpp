@@ -29,8 +29,8 @@ QueuePanel::QueuePanel(QWidget *parent)
     m_count->setWordWrap(true);
     m_count->setMinimumWidth(60);
     head->addWidget(m_count, 1);
-    m_shuffle = flatButton("media-playlist-shuffle", {}, tr("Shuffle what is left"));
-    m_save = flatButton("document-save", {}, tr("Save as playlist…"));
+    m_shuffle = flatButton("media-playlist-shuffle", {}, tr("Shuffle What Is Left"));
+    m_save = flatButton("document-save", {}, tr("Save as Playlist…"));
     m_clear = flatButton("edit-clear-all", {}, tr("Clear queue"));
     for (auto *b : {m_shuffle, m_save, m_clear})
         head->addWidget(b);

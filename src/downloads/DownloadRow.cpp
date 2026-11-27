@@ -95,8 +95,8 @@ DownloadRow::DownloadRow(Download *d, Page *page)
     row->addSpacing(6);
     row->addLayout(col, 1);
     m_main = flatButton("media-playback-pause", {});
-    m_play = flatButton("media-playback-start", {}, tr("Play here"));
-    m_folder = flatButton("document-open-folder", {}, tr("Show in folder"));
+    m_play = flatButton("media-playback-start", {}, tr("Play Here"));
+    m_folder = flatButton("document-open-folder", {}, tr("Show in Folder"));
     m_more = flatButton("overflow-menu", {}, tr("More"));
     if (m_more->icon().isNull())
         m_more->setText(u"⋮"_s);
@@ -204,11 +204,11 @@ void DownloadRow::menu(const QPoint &at)
     m->setAttribute(Qt::WA_DeleteOnClose);
     Download *d = m_d;
     const bool there = d->state() == Download::Done && !d->missing() && !d->file().isEmpty();
-    connect(m->addAction(Glyphs::theme("media-playback-start"), tr("Play here")), &QAction::triggered, this, [this] { play(); });
+    connect(m->addAction(Glyphs::theme("media-playback-start"), tr("Play Here")), &QAction::triggered, this, [this] { play(); });
     QAction *with = m->addAction(Glyphs::theme("document-open"), tr("Open with the default player"));
     with->setEnabled(there);
     connect(with, &QAction::triggered, d, [d] { QDesktopServices::openUrl(QUrl::fromLocalFile(d->file())); });
-    QAction *folder = m->addAction(Glyphs::theme("document-open-folder"), tr("Show in folder"));
+    QAction *folder = m->addAction(Glyphs::theme("document-open-folder"), tr("Show in Folder"));
     folder->setEnabled(there);
     connect(folder, &QAction::triggered, d, [d] { QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(d->file()).path())); });
     m->addSeparator();
@@ -296,7 +296,7 @@ void DownloadRow::refresh()
     m_main->setVisible(s != Download::Done && s != Download::Working);
     const bool runs = s == Download::Active || s == Download::Queued;
     m_main->setIcon(Glyphs::theme(runs ? "media-playback-pause" : s == Download::Failed ? "view-refresh" : "media-playback-start"));
-    m_main->setToolTip(runs ? tr("Pause") : s == Download::Failed ? tr("Try again") : tr("Resume"));
+    m_main->setToolTip(runs ? tr("Pause") : s == Download::Failed ? tr("Try Again") : tr("Resume"));
     const bool there = s == Download::Done && !m_d->missing();
     m_folder->setVisible(there && !m_d->file().isEmpty());
     m_play->setVisible(s == Download::Done);

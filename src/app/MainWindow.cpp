@@ -5,6 +5,7 @@
 
 #include "app/Shell.h"
 #include "app/SignInDialog.h"
+#include "library/Profiles.h"
 #include "app/TabPage.h"
 #include "cards/CardSize.h"
 #include "folders/PlaylistFolder.h"
@@ -15,6 +16,7 @@
 #include "pages/Page.h"
 #include "player/PlayerOverlay.h"
 #include "settings/Settings.h"
+#include "settings/SettingsDialog.h"
 #include "shorts/ShortsPool.h"
 #include "shorts/ShortsView.h"
 #include "theme/Glass.h"
@@ -40,6 +42,7 @@
 #include <QCloseEvent>
 #include <QComboBox>
 #include <QCompleter>
+#include <QInputDialog>
 #include <QDesktopServices>
 #include <QHBoxLayout>
 #include <QJsonArray>
@@ -507,7 +510,7 @@ void MainWindow::tabMenu(int id, const QPoint &global)
         return;
     auto *m = new QMenu(this);
     m->setAttribute(Qt::WA_DeleteOnClose);
-    connect(m->addAction(Glyphs::theme("tab-new"), tr("New tab")), &QAction::triggered, this, [this] { newTab(); });
+    connect(m->addAction(Glyphs::theme("tab-new"), tr("New Tab")), &QAction::triggered, this, [this] { newTab(); });
     connect(m->addAction(Glyphs::theme("tab-duplicate", "edit-copy"), tr("Duplicate")), &QAction::triggered, this, [this, id] {
         if (TabPage *from = m_pages.value(id)) {
             const TabPage::Place at = from->place();
@@ -517,7 +520,7 @@ void MainWindow::tabMenu(int id, const QPoint &global)
     });
     if (p->player()) {
         const bool muted = p->player()->surface()->muted();
-        connect(m->addAction(Glyphs::theme(muted ? "audio-volume-high" : "audio-volume-muted"), muted ? tr("Unmute tab") : tr("Mute tab")), &QAction::triggered,
+        connect(m->addAction(Glyphs::theme(muted ? "audio-volume-high" : "audio-volume-muted"), muted ? tr("Unmute Tab") : tr("Mute tab")), &QAction::triggered,
                 this, [this, id, muted] {
                     if (TabPage *t = m_pages.value(id); t && t->player())
                         t->player()->surface()->setMuted(!muted);
@@ -536,7 +539,7 @@ void MainWindow::tabMenu(int id, const QPoint &global)
     };
     connect(m->addAction(tr("Close other tabs")), &QAction::triggered, this, [closeWhere] { closeWhere([](int) { return true; }); });
     connect(m->addAction(tr("Close tabs to the right")), &QAction::triggered, this, [closeWhere] { closeWhere([](int d) { return d > 0; }); });
-    QAction *re = m->addAction(Glyphs::theme("edit-undo"), tr("Reopen closed tab"));
+    QAction *re = m->addAction(Glyphs::theme("edit-undo"), tr("Reopen Closed Tab"));
     re->setEnabled(!m_closed.isEmpty());
     connect(re, &QAction::triggered, this, &MainWindow::reopenTab);
     m->popup(global);
@@ -673,17 +676,17 @@ void MainWindow::buildActions()
 {
     const double jump = 10; // seconds for Left/Right and J/L
     using K = QKeySequence;
-    playerAction(tr("Play or pause"), {K(Qt::Key_K), K(Qt::Key_Space)}, [](auto *o) { o->togglePlay(); });
-    playerAction(tr("Back 10 seconds"), {K(Qt::Key_Left), K(Qt::Key_J)}, [jump](auto *o) { o->skip(-jump); }, true);
-    playerAction(tr("Forward 10 seconds"), {K(Qt::Key_Right), K(Qt::Key_L)}, [jump](auto *o) { o->skip(jump); }, true);
-    playerAction(tr("Volume up"), {K(Qt::Key_Up)}, [](auto *o) { o->changeVolume(5); }, true);
-    playerAction(tr("Volume down"), {K(Qt::Key_Down)}, [](auto *o) { o->changeVolume(-5); }, true);
+    playerAction(tr("Play or Pause"), {K(Qt::Key_K), K(Qt::Key_Space)}, [](auto *o) { o->togglePlay(); });
+    playerAction(tr("Back 10 Seconds"), {K(Qt::Key_Left), K(Qt::Key_J)}, [jump](auto *o) { o->skip(-jump); }, true);
+    playerAction(tr("Forward 10 Seconds"), {K(Qt::Key_Right), K(Qt::Key_L)}, [jump](auto *o) { o->skip(jump); }, true);
+    playerAction(tr("Volume Up"), {K(Qt::Key_Up)}, [](auto *o) { o->changeVolume(5); }, true);
+    playerAction(tr("Volume Down"), {K(Qt::Key_Down)}, [](auto *o) { o->changeVolume(-5); }, true);
     playerAction(tr("Mute"), {K(Qt::Key_M)}, [](auto *o) { o->toggleMute(); });
     playerAction(tr("Subtitles"), {K(Qt::Key_C)}, [](auto *o) { o->toggleCaptions(); });
     playerAction(tr("Save a screenshot"), {K(Qt::Key_S)}, [](auto *o) { o->takeScreenshot(); });
     playerAction(tr("SponsorBlock: mark where a part starts or ends"), {K(Qt::Key_Semicolon)}, [](auto *o) { Q_EMIT o->markRequested(); });
     playerAction(tr("Zoom and colors"), {K(Qt::Key_Z)}, [](auto *o) { o->togglePicture(); });
-    action(tr("Write a note"), {K(Qt::Key_N)}, [this] {
+    action(tr("Write a Note"), {K(Qt::Key_N)}, [this] {
         WatchPage *w = activePlayer();
         if (!w)
             return;
@@ -691,32 +694,32 @@ void MainWindow::buildActions()
             page()->goVideo(w->video());
         w->writeNote();
     });
-    playerAction(tr("Larger captions"), {K(Qt::Key_Plus), K(Qt::Key_Equal)}, [](auto *o) { o->captionSize(1); }, true);
-    playerAction(tr("Smaller captions"), {K(Qt::Key_Minus)}, [](auto *o) { o->captionSize(-1); }, true);
-    playerAction(tr("Caption text opacity"), {K(Qt::Key_O)}, [](auto *o) { o->captionOpacity(false); });
-    playerAction(tr("Caption window opacity"), {K(Qt::Key_W)}, [](auto *o) { o->captionOpacity(true); });
-    playerAction(tr("Comments over the video"), {K(Qt::SHIFT | Qt::Key_C)}, [](auto *o) { o->toggleTimed(); });
+    playerAction(tr("Larger Captions"), {K(Qt::Key_Plus), K(Qt::Key_Equal)}, [](auto *o) { o->captionSize(1); }, true);
+    playerAction(tr("Smaller Captions"), {K(Qt::Key_Minus)}, [](auto *o) { o->captionSize(-1); }, true);
+    playerAction(tr("Caption Text Opacity"), {K(Qt::Key_O)}, [](auto *o) { o->captionOpacity(false); });
+    playerAction(tr("Caption Window Opacity"), {K(Qt::Key_W)}, [](auto *o) { o->captionOpacity(true); });
+    playerAction(tr("Comments Over the Video"), {K(Qt::SHIFT | Qt::Key_C)}, [](auto *o) { o->toggleTimed(); });
     playerAction(tr("Faster"), {K(Qt::Key_Greater), K(Qt::SHIFT | Qt::Key_Greater)}, [](auto *o) { o->changeSpeed(1); });
     playerAction(tr("Slower"), {K(Qt::Key_Less), K(Qt::SHIFT | Qt::Key_Less)}, [](auto *o) { o->changeSpeed(-1); });
-    playerAction(tr("Next frame"), {K(Qt::Key_Period)}, [](auto *o) { o->frame(true); }, true);
-    playerAction(tr("Previous frame"), {K(Qt::Key_Comma)}, [](auto *o) { o->frame(false); }, true);
+    playerAction(tr("Next Frame"), {K(Qt::Key_Period)}, [](auto *o) { o->frame(true); }, true);
+    playerAction(tr("Previous Frame"), {K(Qt::Key_Comma)}, [](auto *o) { o->frame(false); }, true);
     playerAction(tr("Start"), {K(Qt::Key_Home)}, [](auto *o) { o->seekFraction(0); });
     playerAction(tr("End"), {K(Qt::Key_End)}, [](auto *o) { o->seekFraction(1); });
-    playerAction(tr("Next chapter"), {K(Qt::CTRL | Qt::Key_Right)}, [](auto *o) { o->jumpChapter(1); });
-    playerAction(tr("Previous chapter"), {K(Qt::CTRL | Qt::Key_Left)}, [](auto *o) { o->jumpChapter(-1); });
+    playerAction(tr("Next Chapter"), {K(Qt::CTRL | Qt::Key_Right)}, [](auto *o) { o->jumpChapter(1); });
+    playerAction(tr("Previous Chapter"), {K(Qt::CTRL | Qt::Key_Left)}, [](auto *o) { o->jumpChapter(-1); });
     for (int d = 0; d <= 9; ++d)
         playerAction(tr("Jump to %1%").arg(d * 10), {K(Qt::Key_0 + d)}, [d](auto *o) { o->seekFraction(d / 10.0); });
-    action(tr("Theater mode"), {K(Qt::Key_T)}, [this] { toggleTheater(); });
-    action(tr("Full screen"), {K(Qt::Key_F), K(Qt::Key_F11)}, [this] { toggleFullscreen(); });
-    m_escape = action(tr("Exit full screen"), {K(Qt::Key_Escape)}, [this] { toggleFullscreen(); });
+    action(tr("Theater Mode"), {K(Qt::Key_T)}, [this] { toggleTheater(); });
+    action(tr("Full Screen"), {K(Qt::Key_F), K(Qt::Key_F11)}, [this] { toggleFullscreen(); });
+    m_escape = action(tr("Exit Full Screen"), {K(Qt::Key_Escape)}, [this] { toggleFullscreen(); });
     m_escape->setEnabled(false);
-    action(tr("Picture in picture"), {K(Qt::Key_P), K(Qt::Key_I)}, [this] { togglePip(); });
-    playerAction(tr("Skip segment"), {K(Qt::Key_Return), K(Qt::Key_Enter)}, [](auto *o) { o->takeOffer(); });
-    action(tr("Next video"), {K(Qt::SHIFT | Qt::Key_N)}, [this] {
+    action(tr("Picture in Picture"), {K(Qt::Key_P), K(Qt::Key_I)}, [this] { togglePip(); });
+    playerAction(tr("Skip Segment"), {K(Qt::Key_Return), K(Qt::Key_Enter)}, [](auto *o) { o->takeOffer(); });
+    action(tr("Next Video"), {K(Qt::SHIFT | Qt::Key_N)}, [this] {
         if (watch())
             watch()->playNext();
     });
-    action(tr("Previous video"), {K(Qt::SHIFT | Qt::Key_P)}, [this] {
+    action(tr("Previous Video"), {K(Qt::SHIFT | Qt::Key_P)}, [this] {
         if (watch())
             page()->back();
     });
@@ -725,17 +728,17 @@ void MainWindow::buildActions()
             toggleFullscreen();
         openSearch(true);
     });
-    action(tr("Side panel"), {K(Qt::Key_F10)}, [this] {
+    action(tr("Side Panel"), {K(Qt::Key_F10)}, [this] {
         if (watch())
             watch()->setPanelShown(!watch()->panelShown());
     });
 
-    action(tr("New tab"), {K(Qt::CTRL | Qt::Key_T)}, [this] { newTab(); });
+    action(tr("New Tab"), {K(Qt::CTRL | Qt::Key_T)}, [this] { newTab(); });
     action(tr("Close tab"), {K(Qt::CTRL | Qt::Key_W), K(Qt::CTRL | Qt::Key_F4)}, [this] { closeTab(idOf(page())); });
-    action(tr("Reopen closed tab"), {K(Qt::CTRL | Qt::SHIFT | Qt::Key_T)}, [this] { reopenTab(); });
-    action(tr("Next tab"), {K(Qt::CTRL | Qt::Key_Tab), K(Qt::CTRL | Qt::Key_PageDown)}, [this] { cycle(1); }, true);
+    action(tr("Reopen Closed Tab"), {K(Qt::CTRL | Qt::SHIFT | Qt::Key_T)}, [this] { reopenTab(); });
+    action(tr("Next Tab"), {K(Qt::CTRL | Qt::Key_Tab), K(Qt::CTRL | Qt::Key_PageDown)}, [this] { cycle(1); }, true);
     action(
-        tr("Previous tab"), {K(Qt::CTRL | Qt::SHIFT | Qt::Key_Backtab), K(Qt::CTRL | Qt::SHIFT | Qt::Key_Tab), K(Qt::CTRL | Qt::Key_PageUp)},
+        tr("Previous Tab"), {K(Qt::CTRL | Qt::SHIFT | Qt::Key_Backtab), K(Qt::CTRL | Qt::SHIFT | Qt::Key_Tab), K(Qt::CTRL | Qt::Key_PageUp)},
         [this] { cycle(-1); }, true);
     for (int n = 1; n <= 9; ++n)
         action(tr("Tab %1").arg(n), {K(Qt::CTRL | Qt::Key(Qt::Key_0 + n))},
@@ -790,7 +793,7 @@ void MainWindow::buildToolBars()
     m_tabRow->setMovable(false);
     m_tabRow->addWidget(m_strip = new TabStrip);
     addToolBarBreak();
-    m_bar = addToolBar(tr("Main toolbar"));
+    m_bar = addToolBar(tr("Main Toolbar"));
     m_bar->setMovable(false);
     m_bar->setToolButtonStyle(Qt::ToolButtonIconOnly);
     m_back = addBarAction("go-previous", tr("Back"), QKeySequence(Qt::ALT | Qt::Key_Left), [this] { page()->back(); });
@@ -862,7 +865,7 @@ void MainWindow::buildMenu()
     auto *menu = m_menu = new QMenu(this);
     addGlassSlider(menu);
     menu->addSeparator();
-    auto *cards = menu->addMenu(Glyphs::theme("view-grid-symbolic", "view-grid"), tr("Card size"));
+    auto *cards = menu->addMenu(Glyphs::theme("view-grid-symbolic", "view-grid"), tr("Card Size"));
     cards->addAction(Glyphs::theme("zoom-in"), tr("Larger"), QKeySequence(Qt::CTRL | Qt::Key_Plus), this, [] { CardSize::self().change(1.15); });
     cards->addAction(Glyphs::theme("zoom-out"), tr("Smaller"), QKeySequence(Qt::CTRL | Qt::Key_Minus), this, [] { CardSize::self().change(1 / 1.15); });
     cards->addAction(tr("Normal"), QKeySequence(Qt::CTRL | Qt::Key_0), this, [] { CardSize::self().change(0); });
@@ -886,8 +889,10 @@ void MainWindow::buildMenu()
         }
         menu->setProperty("extra", QVariant::fromValue(extra));
     });
-    menu->addAction(Glyphs::theme("configure"), tr("Settings"), QKeySequence(Qt::CTRL | Qt::Key_Comma), this, [this] { page()->goSection(u"Settings"_s); });
-    addAction(menu->actions().last());
+    // KDE's "Configure …" is Ctrl+Shift+, ; the Less key is what that comma becomes on most keyboards.
+    QAction *settings = menu->addAction(Glyphs::theme("configure"), tr("Configure GlassTube…"), this, [this] { SettingsDialog::openFor(this); });
+    settings->setShortcuts({QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Comma), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Less)});
+    addAction(settings);
     menu->addSeparator();
     QAction *quit = menu->addAction(Glyphs::theme("application-exit"), tr("Quit"), QKeySequence(Qt::CTRL | Qt::Key_Q), this, &QWidget::close);
     addAction(quit);
@@ -948,30 +953,92 @@ void MainWindow::buildAccount()
             connect(x, &QAction::triggered, this, [id = a.id] { Engine::self().select(id); });
         }
         if (!e.accounts().isEmpty()) {
-            QAction *none = menu->addAction(tr("Browse signed out"));
+            QAction *none = menu->addAction(tr("Browse Signed Out"));
             none->setCheckable(true);
             none->setChecked(!e.signedIn());
             group->addAction(none);
             connect(none, &QAction::triggered, this, [] { Engine::self().select(-1); });
             menu->addSeparator();
         }
-        connect(menu->addAction(Glyphs::theme("list-add-user", "list-add"), e.accounts().isEmpty() ? tr("Sign in…") : tr("Add account…")), &QAction::triggered,
+        connect(menu->addAction(Glyphs::theme("list-add-user", "list-add"), e.accounts().isEmpty() ? tr("Sign In…") : tr("Add Account…")), &QAction::triggered,
                 this, [this] { (new SignInDialog(this))->open(); });
         if (e.signedIn()) {
             const Account a = e.current();
-            connect(menu->addAction(Glyphs::theme("system-log-out"), tr("Sign out %1").arg(a.name)), &QAction::triggered, this, [this, a] {
-                auto *q = new QMessageBox(QMessageBox::Question, tr("Sign out?"), tr("Remove %1 from this app? You can sign in again at any time.").arg(a.name),
+            connect(menu->addAction(Glyphs::theme("system-log-out"), tr("Sign Out %1").arg(a.name)), &QAction::triggered, this, [this, a] {
+                auto *q = new QMessageBox(QMessageBox::Question, tr("Sign Out?"), tr("Remove %1 from this app? You can sign in again at any time.").arg(a.name),
                                           QMessageBox::Cancel, this);
                 q->setAttribute(Qt::WA_DeleteOnClose);
-                connect(q->addButton(tr("Sign out"), QMessageBox::AcceptRole), &QPushButton::clicked, this, [a] { Engine::self().remove(a.id); });
+                connect(q->addButton(tr("Sign Out"), QMessageBox::AcceptRole), &QPushButton::clicked, this, [a] { Engine::self().remove(a.id); });
                 q->open();
             });
         }
+        menu->addSeparator();
+        addProfiles(menu);
     });
     connect(&Engine::self(), &Engine::accountsChanged, this, &MainWindow::accountChanged);
+    connect(&Library::self(), &Library::profileChanged, this, [this] {
+        for (TabPage *p : std::as_const(m_pages))
+            p->forgetSections(); // what was shown was another profile's
+    });
     connect(&Thumbnails::self(), &Thumbnails::arrived, this, [this](const QString &u) {
         if (Engine::self().signedIn() && u == Engine::self().current().image)
             accountChanged();
+    });
+}
+
+/// Local profiles: their own history, playlists and subscriptions on this computer. Not Google accounts.
+void MainWindow::addProfiles(QMenu *menu)
+{
+    QWidget *parent = this;
+    const auto &ps = Profiles::self();
+    auto *sub = menu->addMenu(Glyphs::theme("user-identity"), tr("Local Profiles"));
+    auto *group = new QActionGroup(sub);
+    for (const Profile &p : ps.all()) {
+        QAction *x = sub->addAction(p.name);
+        x->setCheckable(true);
+        x->setChecked(p.id == ps.active().id);
+        group->addAction(x);
+        QObject::connect(x, &QAction::triggered, parent, [id = p.id] { Library::self().useProfile(id); });
+    }
+    sub->addSeparator();
+    QObject::connect(sub->addAction(tr("New Profile…")), &QAction::triggered, parent, [parent] {
+        bool ok = false;
+        const QString name = QInputDialog::getText(parent, tr("New Profile"), tr("Name of the profile:"), QLineEdit::Normal, QString(), &ok);
+        if (ok && !name.trimmed().isEmpty())
+            Library::self().useProfile(Profiles::self().create(name));
+    });
+    QObject::connect(sub->addAction(tr("Rename Profile…")), &QAction::triggered, parent, [parent] {
+        const Profile now = Profiles::self().active();
+        bool ok = false;
+        const QString name = QInputDialog::getText(parent, tr("Rename Profile"), tr("Name of the profile:"), QLineEdit::Normal, now.name, &ok);
+        if (ok)
+            Profiles::self().rename(now.id, name);
+    });
+    QAction *del = sub->addAction(tr("Delete Profile…"));
+    bool any = false;
+    for (const Profile &p : ps.all())
+        any = any || ps.canRemove(p.id);
+    del->setEnabled(any);
+    QObject::connect(del, &QAction::triggered, parent, [parent] {
+        QStringList names;
+        QList<Profile> removable;
+        for (const Profile &p : Profiles::self().all())
+            if (Profiles::self().canRemove(p.id)) {
+                removable << p;
+                names << p.name;
+            }
+        bool ok = false;
+        const QString pick = QInputDialog::getItem(parent, tr("Delete Profile"), tr("Profile to delete:"), names, 0, false, &ok);
+        const int at = names.indexOf(pick);
+        if (!ok || at < 0)
+            return;
+        const Profile victim = removable[at];
+        if (QMessageBox::question(parent, tr("Delete %1?").arg(victim.name),
+                                  tr("Its history, playlists and subscriptions are deleted from this computer. Downloaded videos stay where they are. "
+                                     "This cannot be undone."),
+                                  QMessageBox::Yes | QMessageBox::No, QMessageBox::No)
+            == QMessageBox::Yes)
+            Profiles::self().remove(victim.id);
     });
 }
 
@@ -980,7 +1047,7 @@ void MainWindow::accountChanged()
     const Account a = Engine::self().current();
     const bool in = Engine::self().signedIn();
     m_account->setIcon(in ? QIcon(Thumbnails::self().avatar(a.image, a.name, 22, devicePixelRatioF())) : Glyphs::theme("user-identity"));
-    m_account->setToolTip(in ? a.name : tr("Sign in"));
+    m_account->setToolTip(in ? a.name : tr("Sign In"));
     const QString key = in ? QString::number(a.id) : QString();
     const bool first = m_accountKey == u"?"_s;
     if (key == m_accountKey)

@@ -3,6 +3,7 @@
 
 #include "library/Library.h"
 
+#include "library/Profiles.h"
 #include "youtube/Engine.h"
 
 #include <QCoreApplication>
@@ -29,7 +30,7 @@ Library &Library::self()
 
 static QString storePath()
 {
-    return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u"/glasstube/library.json"_s;
+    return Profiles::self().filePath(Profiles::self().active().id);
 }
 
 static QJsonObject toJson(const Video &v)
@@ -75,6 +76,11 @@ void Library::load()
     QFile f(storePath());
     const QJsonObject o = f.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(f.readAll()).object() : QJsonObject();
     m_queue = listFromJson(o["queue"_L1]);
+    for (const auto &c : o["subscriptions"_L1].toArray())
+        m_subscriptions << c.toString();
+    const QJsonObject names = o["subscriptionNames"_L1].toObject();
+    for (auto it = names.begin(); it != names.end(); ++it)
+        m_subscriptionNames[it.key()] = it.value().toString();
     m_queueAt = qBound(-1, o["queueAt"_L1].toInt(-1), int(m_queue.size()) - 1);
     m_historyPaused = o["historyPaused"_L1].toBool();
     const QDate today = QDate::currentDate();
@@ -114,6 +120,43 @@ void Library::load()
         }
 }
 
+/// Moves everything to another local profile: its data replaces what is shown, and this one's is written first.
+void Library::useProfile(const QString &id)
+{
+    if (!Engine::live() || id == Profiles::self().active().id || !Profiles::self().exists(id))
+        return;
+    pauseDownloads(); // their partial files stay for when this profile comes back
+    save();
+    for (Download *d : std::as_const(m_downloads))
+        d->deleteLater();
+    m_downloads.clear();
+    m_queue.clear();
+    m_queueAt = -1;
+    m_listId.clear();
+    m_listTitle.clear();
+    m_listMore.clear();
+    m_today.clear();
+    m_earlier.clear();
+    m_playlists.clear();
+    m_subscriptions.clear();
+    m_subscriptionNames.clear();
+    m_marks.clear();
+    m_written.clear();
+    m_drafts.clear();
+    m_comments.clear();
+    m_historyPaused = false;
+    Profiles::self().setActive(id);
+    load();
+    Q_EMIT profileChanged();
+    Q_EMIT queueChanged();
+    Q_EMIT historyChanged();
+    Q_EMIT playlistsChanged();
+    Q_EMIT subscriptionsChanged();
+    Q_EMIT writtenChanged();
+    Q_EMIT progressChanged();
+    Q_EMIT downloadsChanged();
+}
+
 void Library::save() const
 {
     QJsonObject days;
@@ -149,6 +192,13 @@ void Library::save() const
     QJsonObject drafts;
     for (auto it = m_drafts.cbegin(); it != m_drafts.cend(); ++it)
         drafts[it.key()] = it.value();
+    QJsonArray subs;
+    for (const QString &c : m_subscriptions)
+        subs << c;
+    QJsonObject names;
+    for (const QString &c : m_subscriptions)
+        if (m_subscriptionNames.contains(c))
+            names[c] = m_subscriptionNames.value(c);
     QDir().mkpath(QFileInfo(storePath()).path());
     QSaveFile f(storePath());
     if (f.open(QIODevice::WriteOnly)) {
@@ -161,6 +211,8 @@ void Library::save() const
                                            {u"progress"_s, progress},
                                            {u"written"_s, written},
                                            {u"drafts"_s, drafts},
+                                           {u"subscriptions"_s, subs},
+                                           {u"subscriptionNames"_s, names},
                                            {u"downloads"_s, downloads}})
                     .toJson(QJsonDocument::Compact));
         f.commit();
@@ -182,7 +234,7 @@ Library::Library()
         connect(t, &QTimer::timeout, this, &Library::save);
         for (auto sig : {&Library::queueChanged, &Library::historyChanged, &Library::playlistsChanged})
             connect(this, sig, t, qOverload<>(&QTimer::start));
-        for (auto sig : {&Library::downloadsChanged, &Library::writtenChanged, &Library::progressChanged})
+        for (auto sig : {&Library::downloadsChanged, &Library::writtenChanged, &Library::progressChanged, &Library::subscriptionsChanged})
             connect(this, sig, t, qOverload<>(&QTimer::start));
         connect(qApp, &QCoreApplication::aboutToQuit, this, &Library::save);
         QTimer::singleShot(4000, this, &Library::pump);
@@ -615,14 +667,16 @@ void Library::movePlaylistItem(const QString &name, int from, int to)
         }
 }
 
-void Library::setSubscribed(const QString &channel, bool on)
+void Library::setSubscribed(const QString &channel, bool on, const QString &name)
 {
     if (on == subscribed(channel))
         return;
     on ? m_subscriptions.append(channel) : void(m_subscriptions.removeAll(channel));
+    if (on && !name.isEmpty())
+        m_subscriptionNames[channel] = name;
     Q_EMIT subscriptionsChanged();
     if (!on)
-        Q_EMIT notice(tr("Unsubscribed from %1").arg(channel), [this, channel] { setSubscribed(channel, true); });
+        Q_EMIT notice(tr("Unsubscribed from %1").arg(name.isEmpty() ? channel : name), [this, channel, name] { setSubscribed(channel, true, name); });
 }
 
 Download *Library::download(const Video &v, const DownloadOptions &o)

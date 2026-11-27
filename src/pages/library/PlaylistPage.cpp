@@ -60,7 +60,7 @@ PlaylistPage::PlaylistPage(const QString &name)
     m_info->setForegroundRole(QPalette::PlaceholderText);
     col->addWidget(m_info);
     auto *buttons = new QHBoxLayout;
-    m_play = new QPushButton(Glyphs::theme("media-playback-start"), tr("Play all"));
+    m_play = new QPushButton(Glyphs::theme("media-playback-start"), tr("Play All"));
     m_shuffle = new QPushButton(Glyphs::theme("media-playlist-shuffle"), tr("Shuffle"));
     buttons->addWidget(m_play);
     buttons->addWidget(m_shuffle);

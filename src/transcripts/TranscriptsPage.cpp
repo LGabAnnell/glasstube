@@ -162,7 +162,7 @@ QWidget *TranscriptsPage::buildGroupsAndList()
     m_groups->viewport()->setAcceptDrops(true);
     m_groups->viewport()->installEventFilter(this);
     lc->addWidget(m_groups);
-    auto *newGroup = flatButton("folder-new", tr("New group…"));
+    auto *newGroup = flatButton("folder-new", tr("New Group…"));
     connect(newGroup, &QToolButton::clicked, this, [this] { makeGroup({}); });
     lc->addWidget(newGroup, 0, Qt::AlignLeft);
     lc->addWidget(m_list, 1);
@@ -336,7 +336,7 @@ void TranscriptsPage::makeGroup(const QStringList &keys)
 
 void TranscriptsPage::membership(QMenu *m, const QStringList &keys)
 {
-    connect(m->addAction(Glyphs::theme("folder-new", "list-add"), tr("New group…")), &QAction::triggered, this, [this, keys] { makeGroup(keys); });
+    connect(m->addAction(Glyphs::theme("folder-new", "list-add"), tr("New Group…")), &QAction::triggered, this, [this, keys] { makeGroup(keys); });
     if (!Transcripts::self().groups().isEmpty())
         m->addSeparator();
     for (const auto &g : Transcripts::self().groups()) {
@@ -363,7 +363,7 @@ void TranscriptsPage::groupMenu(const QPoint &pos)
         QGuiApplication::clipboard()->setText(Transcripts::together(name, Transcripts::self().inGroup(id), Transcripts::Plain));
         Q_EMIT Library::self().notice(tr("Copied"), {});
     });
-    connect(m->addAction(Glyphs::theme("media-playback-start"), tr("Play all")), &QAction::triggered, this, [this, id] {
+    connect(m->addAction(Glyphs::theme("media-playback-start"), tr("Play All")), &QAction::triggered, this, [this, id] {
         QList<Video> v;
         for (const SavedTranscript *t : Transcripts::self().inGroup(id))
             v << t->video;

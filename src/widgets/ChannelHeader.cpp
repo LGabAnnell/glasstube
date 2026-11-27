@@ -30,7 +30,7 @@ ChannelHeader::ChannelHeader(QWidget *parent)
     m_text = new QLabel(this);
     m_text->setTextFormat(Qt::PlainText);
     m_text->setCursor(Qt::PointingHandCursor);
-    m_text->setToolTip(tr("More about this channel"));
+    m_text->setToolTip(tr("More About This Channel"));
     m_text->setAttribute(Qt::WA_TransparentForMouseEvents);
     m_buttons = new QWidget(this);
     auto *row = new QHBoxLayout(m_buttons);
@@ -38,7 +38,7 @@ ChannelHeader::ChannelHeader(QWidget *parent)
     m_sub = new QPushButton(tr("Subscribe"));
     m_sub->setCheckable(true);
     row->addWidget(m_sub);
-    m_bell = flatButton("notifications", {}, tr("Notify me about this channel"));
+    m_bell = flatButton("notifications", {}, tr("Notify Me About This Channel"));
     m_bell->setCheckable(true);
     m_bell->hide();
     row->addWidget(m_bell);

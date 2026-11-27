@@ -45,7 +45,7 @@ void NotesPanel::addHeader(QVBoxLayout *col)
 {
     auto *head = new QHBoxLayout;
     head->setSpacing(2);
-    m_add = flatButton("list-add", tr("New note"), tr("Write a note at this moment (N)"));
+    m_add = flatButton("list-add", tr("New Note"), tr("Write a note at this moment (N)"));
     connect(m_add, &QToolButton::clicked, this, [this] { write(m_now ? m_now() : 0); });
     head->addWidget(m_add);
     m_filter = new QLineEdit;

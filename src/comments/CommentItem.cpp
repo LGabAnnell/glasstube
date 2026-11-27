@@ -119,7 +119,7 @@ void CommentItem::addText(QVBoxLayout *col)
     connect(m_text, &RichText::seek, this, &CommentItem::seek);
     connect(m_text, &RichText::seekLikely, this, &CommentItem::seekLikely);
     col->addWidget(m_text);
-    m_readMore = flatButton(nullptr, tr("Read more"));
+    m_readMore = flatButton(nullptr, tr("Read More"));
     connect(m_readMore, &QToolButton::clicked, this, [this] {
         m_open = !m_open;
         refresh();
@@ -263,7 +263,7 @@ void CommentItem::refresh()
     m_long = c.text.size() > 260;
     m_text->setPlain(m_long && !m_open ? c.text.left(230).trimmed() + u"…"_s : c.text);
     m_readMore->setVisible(m_long);
-    m_readMore->setText(m_open ? tr("Show less") : tr("Read more"));
+    m_readMore->setText(m_open ? tr("Show Less") : tr("Read More"));
     m_like->setChecked(c.vote > 0);
     m_dislike->setChecked(c.vote < 0);
     const int n = c.likes + (c.vote > 0);
@@ -543,7 +543,7 @@ void CommentItem::rebuildReplies()
     for (int i : tree.root)
         addReply(i, tree, m_replyList, 0);
     if (!m_nextReplies.isEmpty()) {
-        auto *b = flatButton("arrow-down", tr("More replies"));
+        auto *b = flatButton("arrow-down", tr("More Replies"));
         connect(b, &QToolButton::clicked, this, [this] { fetchReplies(m_nextReplies); }, Qt::QueuedConnection);
         m_replyList->addWidget(b);
     }

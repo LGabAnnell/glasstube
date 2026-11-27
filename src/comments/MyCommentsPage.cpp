@@ -65,7 +65,7 @@ using namespace Qt::StringLiterals;
 MyCommentsPage::MyCommentsPage()
     : Page(tr("Comments"))
 {
-    auto *add = flatButton("list-add", tr("Save from a link…"), tr("Save the comments of a video without opening it"));
+    auto *add = flatButton("list-add", tr("Save From a Link…"), tr("Save the comments of a video without opening it"));
     connect(add, &QToolButton::clicked, this, [this] { CommentsDialog::askLink(this); });
     addHeader(add);
     auto *chips = new ChipBar({tr("Saved"), tr("Written by you")});

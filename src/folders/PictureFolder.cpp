@@ -99,7 +99,7 @@ PictureFolder::PictureFolder(TabPage *host, QWidget *from, const Person &p, cons
     col->addWidget(m_picture, 1);
     auto *row = new QHBoxLayout;
     row->addStretch();
-    auto *go = flatButton("im-user", tr("Open channel"));
+    auto *go = flatButton("im-user", tr("Open Channel"));
     auto *save = flatButton("document-save", tr("Save…"));
     auto *copy = flatButton("edit-copy", tr("Copy"));
     go->setVisible(!p.channel.isEmpty());

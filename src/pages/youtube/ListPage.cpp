@@ -47,7 +47,7 @@ using namespace Qt::StringLiterals;
 ListPage::ListPage(const QString &handle, const QString &title)
     : Page(title)
 {
-    auto *play = flatButton("media-playback-start", tr("Play all"));
+    auto *play = flatButton("media-playback-start", tr("Play All"));
     auto *shuffle = flatButton("media-playlist-shuffle", tr("Shuffle"));
     addHeader(play);
     addHeader(shuffle);

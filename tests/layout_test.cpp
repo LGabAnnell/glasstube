@@ -142,7 +142,7 @@ private Q_SLOTS:
         w->resize(W, H);
         QTRY_COMPARE_WITH_TIMEOUT(w->size(), QSize(W, H), 3000);
         QTRY_VERIFY(!FrameClock::self().running(w->findChild<Shell *>())); // the sidebar has settled
-        for (const char *s : {"Home", "Subscriptions", "Shorts", "Transcripts", "Comments", "Settings", "Explore", "Channels", "Playlists",
+        for (const char *s : {"Home", "Subscriptions", "Shorts", "Transcripts", "Comments", "Explore", "Channels", "Playlists",
                               "Playlist:Workshop ideas", "History", "Queue", "Downloads", "Search:lathe", "Channel:Field Notes"}) {
             w->page()->goSection(QString::fromLatin1(s));
             QTest::qWait(W == 360 || W == 1920 ? 60 : 25);

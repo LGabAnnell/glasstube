@@ -427,7 +427,7 @@ private Q_SLOTS:
             QTest::qWait(400);
             bool ask = false;
             for (auto *b : w->page()->currentWidget()->findChildren<QPushButton *>())
-                ask |= b->isVisible() && b->text().startsWith(u"Sign in"_s);
+                ask |= b->isVisible() && b->text().startsWith(u"Sign In"_s);
             QVERIFY2(ask, s);
         }
         for (const char *s : {"Playlists", "History", "Queue", "Downloads"}) { // local ones still work

@@ -21,7 +21,7 @@ using namespace Qt::StringLiterals;
 SignInDialog::SignInDialog(QWidget *parent)
     : QDialog(parent)
 {
-    setWindowTitle(tr("Sign in"));
+    setWindowTitle(tr("Sign In"));
     setAttribute(Qt::WA_DeleteOnClose);
     Glass::install(this, parent && Glass::of(parent) && Glass::of(parent)->active());
     auto *col = new QVBoxLayout(this);
@@ -41,9 +41,9 @@ SignInDialog::SignInDialog(QWidget *parent)
     m_code->setTextInteractionFlags(Qt::TextSelectableByMouse);
     col->addWidget(m_code);
     auto *row = new QHBoxLayout;
-    m_open = new QPushButton(Glyphs::theme("internet-web-browser"), tr("Open page"));
-    m_copy = new QPushButton(Glyphs::theme("edit-copy"), tr("Copy code"));
-    m_retry = new QPushButton(Glyphs::theme("view-refresh"), tr("New code"));
+    m_open = new QPushButton(Glyphs::theme("internet-web-browser"), tr("Open Page"));
+    m_copy = new QPushButton(Glyphs::theme("edit-copy"), tr("Copy Code"));
+    m_retry = new QPushButton(Glyphs::theme("view-refresh"), tr("New Code"));
     row->addStretch();
     for (auto *b : {m_open, m_copy, m_retry})
         row->addWidget(b);

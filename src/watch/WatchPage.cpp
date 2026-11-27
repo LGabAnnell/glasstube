@@ -4,6 +4,7 @@
 #include "watch/WatchPage.h"
 
 #include "app/SignInDialog.h"
+#include "widgets/ActionButton.h"
 #include "cards/VideoModel.h"
 #include "cards/VideoView.h"
 #include "comments/CommentsDialog.h"
@@ -76,6 +77,12 @@
 
 #include <algorithm>
 using namespace Qt::StringLiterals;
+
+/// How the local list knows a channel: by id for real videos, by name for the rest.
+static QString localKey(const Video &v)
+{
+    return Engine::live() && YouTube::isReal(v.id) && !v.channelId.isEmpty() ? v.channelId : v.channel;
+}
 
 WatchPage::WatchPage(QWidget *parent)
     : GlassPane(QPalette::Base, 0.35, parent)
@@ -383,11 +390,13 @@ QWidget *WatchPage::buildChannelBox()
     m_channel = new QLabel;
     m_channel->setMinimumWidth(60);
     m_channel->setCursor(Qt::PointingHandCursor);
-    m_channel->setToolTip(tr("Open channel"));
+    m_channel->setToolTip(tr("Open Channel"));
     m_channel->installEventFilter(this);
     who->addWidget(m_channel);
-    m_subscribe = new QPushButton(tr("Subscribe"));
-    m_subscribe->setCheckable(true);
+    auto *subscribe = new ActionButton({}, tr("Subscribe"), ActionButton::Beside);
+    subscribe->setStrong(true);
+    subscribe->setCheckable(true);
+    m_subscribe = subscribe;
     connect(m_subscribe, &QPushButton::clicked, this, &WatchPage::subscribe);
     who->addWidget(m_subscribe);
     who->addSpacing(8);
@@ -401,10 +410,13 @@ void WatchPage::subscribe(bool on)
         Library::self().setSubscribed(video().channel, on);
         return;
     }
-    if (!Engine::self().signedIn() || video().channelId.isEmpty()) {
+    if (!Engine::self().signedIn()) { // a local profile: kept on this computer, by channel id
+        Library::self().setSubscribed(localKey(video()), on, video().channel);
         showSubscribed();
-        if (!Engine::self().signedIn())
-            (new SignInDialog(window()))->open();
+        return;
+    }
+    if (video().channelId.isEmpty()) {
+        showSubscribed();
         return;
     }
     m_accountSubscribed = on;
@@ -428,7 +440,7 @@ QWidget *WatchPage::buildActionBox()
     auto *row = new QHBoxLayout(doBox);
     row->setContentsMargins(0, 0, 0, 0);
     row->addLayout(buildRating());
-    m_save = new QPushButton(Glyphs::theme("bookmark-new"), tr("Save"));
+    m_save = new ActionButton(Glyphs::theme("bookmark-new"), tr("Save"), ActionButton::Beside);
     connect(m_save, &QPushButton::clicked, this, [this] {
         auto *m = new QMenu(this);
         m->setAttribute(Qt::WA_DeleteOnClose);
@@ -436,7 +448,7 @@ QWidget *WatchPage::buildActionBox()
         m->popup(m_save->mapToGlobal(QPoint(0, m_save->height())));
     });
     row->addWidget(m_save);
-    auto *dl = new QPushButton(Glyphs::theme("folder-download"), {});
+    auto *dl = new ActionButton(Glyphs::theme("folder-download"), tr("Download"), ActionButton::Beside);
     dl->setToolTip(tr("Download…"));
     connect(dl, &QPushButton::clicked, this, [this] { DownloadDialog::ask(video(), window(), &m_info); });
     row->addWidget(dl);
@@ -448,9 +460,9 @@ QLayout *WatchPage::buildRating()
     auto *rateBox = new QVBoxLayout;
     rateBox->setSpacing(3);
     auto *rate = new QHBoxLayout;
-    rate->setSpacing(0);
-    m_like = new QPushButton(Glyphs::icon(Glyphs::ThumbUp), {});
-    m_dislike = new QPushButton(Glyphs::icon(Glyphs::ThumbDown), {});
+    rate->setSpacing(6);
+    m_like = new ActionButton(Glyphs::icon(Glyphs::ThumbUp), {}, ActionButton::Beside);
+    m_dislike = new ActionButton(Glyphs::icon(Glyphs::ThumbDown), {}, ActionButton::Beside);
     m_like->setToolTip(tr("I like this"));
     for (auto *b : {m_like, m_dislike}) {
         b->setCheckable(true);
@@ -481,8 +493,8 @@ QWidget *WatchPage::buildTalkBox()
     auto *talkBox = new QWidget;
     auto *talkRow = new QHBoxLayout(talkBox);
     talkRow->setContentsMargins(0, 0, 0, 0);
-    m_talkButton = new QPushButton(Glyphs::theme("dialog-messages"), tr("Comments"));
-    m_chatButton = new QPushButton(Glyphs::theme("im-user"), tr("Live chat"));
+    m_talkButton = new ActionButton(Glyphs::theme("dialog-messages"), tr("Comments"), ActionButton::Beside);
+    m_chatButton = new ActionButton(Glyphs::theme("im-user"), tr("Live chat"), ActionButton::Beside);
     for (auto *b : {m_talkButton, m_chatButton}) {
         b->setCheckable(true);
         talkRow->addWidget(b);
@@ -938,7 +950,7 @@ void WatchPage::showDescription()
     m_desc->setPlain(folded && !m_descOpen ? part.trimmed() + u"…"_s : all);
     m_desc->setVisible(!all.isEmpty());
     m_descMore->setVisible(folded);
-    m_descMore->setText(m_descOpen ? tr("Show less") : tr("Show more"));
+    m_descMore->setText(m_descOpen ? tr("Show Less") : tr("Show More"));
 }
 
 void WatchPage::startStream(double at)
@@ -1053,8 +1065,8 @@ void WatchPage::showVotes()
 
 void WatchPage::showSubscribed()
 {
-    const bool account = Engine::live() && YouTube::isReal(video().id);
-    const bool on = account ? m_accountSubscribed && Engine::self().signedIn() : Library::self().subscribed(video().channel);
+    const bool account = Engine::live() && YouTube::isReal(video().id) && Engine::self().signedIn();
+    const bool on = account ? m_accountSubscribed : Library::self().subscribed(localKey(video()));
     m_subscribe->setChecked(on);
     m_subscribe->setText(on ? tr("Subscribed") : tr("Subscribe"));
     m_subscribe->setEnabled(!video().channel.isEmpty());
@@ -1316,11 +1328,11 @@ void WatchPage::talkButtons()
     if (!m_talkButton)
         return;
     m_talkButton->setChecked(m_talkOpen);
-    m_talkButton->setToolTip(m_talkOpen ? tr("Hide the comments") : tr("Show the comments"));
+    m_talkButton->setToolTip(m_talkOpen ? tr("Hide the Comments") : tr("Show the comments"));
     if (m_chatButton->isHidden() == m_hasChat)
         m_chatButton->setVisible(m_hasChat);
     m_chatButton->setChecked(m_chatOpen);
-    m_chatButton->setToolTip(m_chatOpen ? tr("Hide the live chat") : tr("Show the live chat"));
+    m_chatButton->setToolTip(m_chatOpen ? tr("Hide the Live Chat") : tr("Show the live chat"));
 }
 
 bool WatchPage::commentsShown() const
@@ -1618,7 +1630,7 @@ void WatchPage::popupMenu(const QPoint &global)
     m->addSeparator();
     connect(m->addAction(Glyphs::theme("tab-duplicate", "tab-new"), tr("Open in new tab")), &QAction::triggered, this,
             [this] { Q_EMIT openVideo(video(), true); });
-    connect(m->addAction(Glyphs::icon(Glyphs::Pip), pip() ? tr("Back to tab") : tr("Picture in picture")), &QAction::triggered, m_overlay,
+    connect(m->addAction(Glyphs::icon(Glyphs::Pip), pip() ? tr("Back to tab") : tr("Picture in Picture")), &QAction::triggered, m_overlay,
             &PlayerOverlay::pipRequested);
     if (YouTube::isReal(video().id))
         connect(m->addAction(Glyphs::theme("edit-copy"), tr("Copy link")), &QAction::triggered, this,
@@ -1639,7 +1651,7 @@ void WatchPage::popupMenu(const QPoint &global)
             m_wanted = m_transcript;
             m_panel->setCurrentWidget(m_transcript);
         });
-    connect(m->addAction(Glyphs::theme("view-fullscreen"), m_full ? tr("Exit full screen") : tr("Full screen")), &QAction::triggered, m_overlay,
+    connect(m->addAction(Glyphs::theme("view-fullscreen"), m_full ? tr("Exit Full Screen") : tr("Full Screen")), &QAction::triggered, m_overlay,
             &PlayerOverlay::fullscreenRequested);
     m->popup(global);
 }

@@ -14,7 +14,7 @@ glasstube [options] [link…]
 | `--no-glass` | A solid window: no translucency, no blur. |
 | `--glass <percent>` | The glass amount for this run, 0 to 100, instead of the setting. |
 | `--size <W>x<H>` | The window's size, for example `1600x1000`. |
-| `--screen <name>` | Start on a section, named as in the sidebar (`Home`, `Subscriptions`, `Transcripts`, `Settings`, …). For tests, one of these states, with made-up videos: `watch`, `controls` (the player's controls showing), `pip`, `theater`, `fullscreen`, `tabs` (five videos in five tabs). The last tabs are not restored. |
+| `--screen <name>` | Start on a section, named as in the sidebar (`Home`, `Subscriptions`, `Transcripts`, …). For tests, one of these states, with made-up videos: `watch`, `controls` (the player's controls showing), `pip`, `theater`, `fullscreen`, `tabs` (five videos in five tabs). The last tabs are not restored. |
 | `--panel <n>` | With one of those states: which tab of the side panel is open, counting from 0. |
 | `-h`, `--help` | The list above. |
 

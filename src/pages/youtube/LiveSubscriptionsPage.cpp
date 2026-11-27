@@ -12,7 +12,9 @@
 #include "pages/youtube/LiveHomePage.h"
 #include "pages/youtube/LiveSearchPage.h"
 #include "widgets/SeeThrough.h"
+#include "library/Library.h"
 #include "youtube/Engine.h"
+#include "youtube/LocalFeed.h"
 #include "youtube/Subscribed.h"
 
 #include <QActionGroup>
@@ -65,7 +67,17 @@ LiveSubscriptionsPage::LiveSubscriptionsPage()
     feed->emptyTitle = tr("No subscriptions yet");
     feed->emptyHint = tr("Subscribe to a channel and its videos show up here.");
     body()->addWidget(feed, 1);
-    feed->load(u"section"_s, {{u"name"_s, u"subscriptions"_s}});
+    // Signed out, a local profile shows the channels it subscribes to, from their own pages.
+    // Signed out, a local profile shows its own list, or says it is empty; signing in is not asked for.
+    const QStringList local = Library::self().subscriptions();
+    if (!Engine::self().signedIn()) {
+        if (local.isEmpty())
+            feed->put({});
+        else
+            LocalFeed::fetch(local, this, [feed](const QList<FeedGroup> &groups) { feed->put(groups); });
+    } else {
+        feed->load(u"section"_s, {{u"name"_s, u"subscriptions"_s}});
+    }
     connect(m_strip, &QListWidget::itemClicked, this,
             [this](QListWidgetItem *i) { Q_EMIT openSection(u"Channel:%1|%2"_s.arg(i->data(Qt::UserRole).toString(), i->text())); });
     connect(&Thumbnails::self(), &Thumbnails::arrived, this, [this] { icons(); });

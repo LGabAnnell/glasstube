@@ -105,7 +105,7 @@ QWidget *SavedCommentsView::buildWorkLine()
     m_workBar->setTextVisible(false);
     m_workBar->setMaximumSize(160, 8);
     wr->addWidget(m_workBar);
-    auto *halt = flatButton("dialog-cancel", tr("Stop and keep"));
+    auto *halt = flatButton("dialog-cancel", tr("Stop and Keep"));
     connect(halt, &QToolButton::clicked, this, [] { CommentArchive::self().stop(); });
     wr->addWidget(halt);
     return m_work;
@@ -159,7 +159,7 @@ QWidget *SavedCommentsView::buildTools()
     auto *out = flatButton("document-export", tr("Export…"));
     auto *shown = flatButton("document-export", tr("Export what is shown…"), tr("Only the comments that match the search"));
     auto *copy = flatButton("edit-copy", tr("Copy"));
-    auto *again = flatButton("view-refresh", tr("Save again…"));
+    auto *again = flatButton("view-refresh", tr("Save Again…"));
     auto *drop = flatButton("edit-delete", tr("Remove"));
     for (auto *b : {play, out, shown, copy, again, drop})
         flow->addWidget(b);

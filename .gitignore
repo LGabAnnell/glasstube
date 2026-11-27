@@ -4,3 +4,5 @@ packaging/cache/
 packaging/out/
 .flatpak-builder/
 build-pkg/
+graphify-out/
+NEXT-SESSION.md

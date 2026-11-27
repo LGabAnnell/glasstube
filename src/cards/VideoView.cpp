@@ -510,7 +510,7 @@ void VideoView::contextMenuEvent(QContextMenuEvent *e)
                 [this, row = indexAt(e->pos()).row()] { Q_EMIT removeRequested(row); });
     m->addSeparator();
     if (!v.channelId.isEmpty())
-        connect(m->addAction(Glyphs::theme("im-user"), tr("Open channel")), &QAction::triggered, this,
+        connect(m->addAction(Glyphs::theme("im-user"), tr("Open Channel")), &QAction::triggered, this,
                 [this, v] { Q_EMIT openSection(u"Channel:%1|%2"_s.arg(v.channelId, v.channel)); });
     if (v.canDismiss && !v.handle.isEmpty() && Engine::self().signedIn()) {
         const int row = indexAt(e->pos()).row();

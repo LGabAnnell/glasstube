@@ -131,6 +131,8 @@ namespace Look
 {
 inline const Setting<int> glass {"look/glass", 50}; // how much of the desktop shows through, in percent
 inline const Setting<double> cardScale {"look/cards", 1.0}; // size of video cards, 0.5 to 2.2
+inline const Setting<bool> animations {"look/animations", true}; // off: nothing moves, everything goes straight to where it ends
+inline const Setting<bool> smoothScrolling {"look/smoothScrolling", true}; // a wheel step glides; off: it jumps, as in most KDE apps
 inline const Setting<bool> previews {"look/previews", true}; // silent previews when resting on a card
 inline const Setting<bool> cardMenu {"look/cardMenu", true}; // the arrow with transcript, comments and download on cards
 inline const Setting<bool> restoreTabs {"look/restore", true}; // open the tabs that were open when GlassTube was last closed

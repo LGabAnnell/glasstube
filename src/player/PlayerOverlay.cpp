@@ -79,7 +79,7 @@ void PlayerOverlay::createControls()
                      return Glyphs::theme(v == 0 ? "audio-volume-muted" : v < 34 ? "audio-volume-low" : v < 67 ? "audio-volume-medium" : "audio-volume-high");
                  }));
     m_volume = new OverlaySlider(&m_fade, this);
-    m_chapterButton = button(tr("Show chapters"), [this](QPainter *p, const QRectF &r) {
+    m_chapterButton = button(tr("Show Chapters"), [this](QPainter *p, const QRectF &r) {
         p->setPen(ink);
         const QString t = chapterAt(m_video->position());
         p->drawText(r.adjusted(12, 0, -6, 0), Qt::AlignVCenter | Qt::AlignLeft, p->fontMetrics().elidedText(t, Qt::ElideRight, int(r.width()) - 18));
@@ -96,9 +96,9 @@ void PlayerOverlay::createControls()
         Glyphs::paint(p, m_isPip ? Glyphs::PipExit : Glyphs::Pip, QRectF(r.center() - QPointF(12, 12), QSizeF(24, 24)), ink, false);
     });
     m_close = button(tr("Close"), OverlayButton::themed([] { return Glyphs::theme("window-close"); }));
-    m_shot = button(tr("Save a screenshot (S)"), OverlayButton::themed([] { return Glyphs::theme("camera-photo", "insert-image"); }));
-    m_lookButton = button(tr("Zoom and colors (Z)"), OverlayButton::themed([] { return Glyphs::theme("adjustlevels", "color-management"); }));
-    m_note = button(tr("Write a note here (N)"), OverlayButton::themed([] { return Glyphs::theme("document-edit"); }));
+    m_shot = button(tr("Save a Screenshot (S)"), OverlayButton::themed([] { return Glyphs::theme("camera-photo", "insert-image"); }));
+    m_lookButton = button(tr("Zoom and Colors (Z)"), OverlayButton::themed([] { return Glyphs::theme("adjustlevels", "color-management"); }));
+    m_note = button(tr("Write a Note Here (N)"), OverlayButton::themed([] { return Glyphs::theme("document-edit"); }));
     connect(m_shot, &QAbstractButton::clicked, this, &PlayerOverlay::takeScreenshot);
     connect(m_lookButton, &QAbstractButton::clicked, this, &PlayerOverlay::togglePicture);
     connect(m_note, &QAbstractButton::clicked, this, &PlayerOverlay::noteRequested);
@@ -368,7 +368,7 @@ void PlayerOverlay::toggleTimed()
 {
     m_showTimed = !m_showTimed;
     Settings::Player::timedComments.set(m_showTimed);
-    feedback(Top, m_showTimed ? tr("Comments over the video") : tr("Comments hidden"));
+    feedback(Top, m_showTimed ? tr("Comments Over the Video") : tr("Comments hidden"));
     update();
 }
 

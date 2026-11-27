@@ -115,8 +115,8 @@ void DownloadsPage::addHeaderTools()
 {
     auto &lib = Library::self();
     auto *add = flatButton("list-add", tr("Add links…"), tr("Download from pasted links or a playlist"));
-    m_pause = flatButton("media-playback-pause", tr("Pause all"));
-    m_resume = flatButton("media-playback-start", tr("Resume all"));
+    m_pause = flatButton("media-playback-pause", tr("Pause All"));
+    m_resume = flatButton("media-playback-start", tr("Resume All"));
     auto *folder = flatButton("folder-download", tr("Folder"), tr("Open the download folder"));
     auto *more = flatButton("overflow-menu", {}, tr("More"));
     more->setPopupMode(QToolButton::InstantPopup);

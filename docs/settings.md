@@ -4,7 +4,7 @@ Everything GlassTube keeps is in three places, in plain files you can read, back
 
 | Where | What |
 |---|---|
-| `~/.config/glasstube/glasstube.ini` | Settings: everything in the Settings page and the player's menus, and how windows and panels were left. |
+| `~/.config/glasstube/glasstube.ini` | Settings: everything in the Configure GlassTube dialog (Ctrl+Shift+,) and the player's menus, and how windows and panels were left. |
 | `~/.local/share/glasstube/` | What you made: `library.json` (queue, history, playlists, where each video was left, downloads), `notes.json`, `transcripts/`, `comments/` (saved comment sections), `engine/` (the sign-in; readable by you only), `notifier.json` (what was already announced). |
 | `~/.cache/glasstube/` | What can be fetched again: pictures (`images/`, at most 200 MB), the engine's cache, channel pictures and ids, screenshots being made. Safe to delete. |
 
@@ -17,7 +17,7 @@ Made-up content (`--sample`) keeps its transcripts and comments apart (`transcri
 ## Every setting
 
 `src/settings/Settings.h` lists each setting with its key in `glasstube.ini`, its type, its default and a
-comment, grouped as the Settings page groups them: Player, Captions, Downloads, Look, Home, Notes,
+comment, grouped as the Configure GlassTube dialog groups them: Player, Captions, Downloads, Look, Home, Notes,
 Notifications, Screenshots, Shorts, SponsorBlock, Transcripts, and the choices of the dialog that saves
 comments. Removing a line from `glasstube.ini` returns that setting to its default.
 

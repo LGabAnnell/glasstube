@@ -34,6 +34,8 @@
 #include "player/EndScreen.h"
 #include "player/PlayerOverlay.h"
 #include "settings/Settings.h"
+#include "settings/SettingsDialog.h"
+#include "library/Profiles.h"
 #include "shorts/ShortCell.h"
 #include "shorts/ShortsPool.h"
 #include "shorts/ShortsView.h"
@@ -287,6 +289,29 @@ private Q_SLOTS:
         Notifier::systemctl = real;
         cfg.isEmpty() ? qunsetenv("XDG_CONFIG_HOME") : qputenv("XDG_CONFIG_HOME", cfg);
         data.isEmpty() ? qunsetenv("XDG_DATA_HOME") : qputenv("XDG_DATA_HOME", data);
+    }
+    void localProfiles()
+    {
+        auto &ps = Profiles::self();
+        QCOMPARE(ps.active().id, u"default"_s);
+        QVERIFY(!ps.canRemove(u"default"_s)); // the first one always stays
+        QVERIFY(ps.filePath(u"default"_s).endsWith(u"/glasstube/library.json"_s)); // what was collected before profiles existed
+        const QString a = ps.create(u"Work"_s), b = ps.create(u"Work"_s);
+        QCOMPARE(ps.all().last().name, u"Work 2"_s); // names are told apart
+        QVERIFY(ps.rename(a, u"Office"_s));
+        QVERIFY(!ps.rename(a, u"  "_s)); // an empty name is refused
+        QVERIFY(!ps.rename(u"nope"_s, u"x"_s));
+        QVERIFY(ps.filePath(a).endsWith(u"/library-"_s + a + u".json"_s));
+        ps.setActive(a);
+        QCOMPARE(ps.active().id, a);
+        QVERIFY(!ps.canRemove(a)); // the one in use stays until another is chosen
+        QVERIFY(!ps.remove(a));
+        ps.setActive(u"default"_s);
+        QVERIFY(ps.remove(a));
+        QVERIFY(!ps.exists(a));
+        QVERIFY(ps.remove(b));
+        QVERIFY(!ps.remove(b));
+        QCOMPARE(ps.all().size(), 1);
     }
     void notificationReachesTheDesktop()
     {
@@ -2083,13 +2108,28 @@ private Q_SLOTS:
         QCOMPARE(again["tabs"_L1].toArray()[1].toObject()["at"_L1].toDouble(), 42.0);
         QVERIFY(again["tabs"_L1].toArray()[2].toObject()["current"_L1].toBool());
     }
+    void watchButtons()
+    {
+        // The buttons under the video: a screenshot to look at, with one of each state on.
+        const Video v = Sample::section(u"Home"_s)[0];
+        w->openVideo(v, false);
+        QTest::qWait(300);
+        w->watch()->overlay()->wake();
+        w->watch()->surface()->setPaused(true);
+        w->watch()->findChild<QPushButton *>(QString(), Qt::FindDirectChildrenOnly); // the page is up
+        QTest::qWait(120);
+        shot(u"watch-buttons"_s);
+    }
     void settingsAndOthers()
     {
-        for (const char *s : {"Settings", "Comments"}) {
-            w->page()->goSection(QString::fromLatin1(s));
-            QTest::qWait(200);
-            shot(QString::fromLatin1(s));
-        }
+        w->page()->goSection(u"Comments"_s);
+        QTest::qWait(200);
+        shot(u"Comments"_s);
+        SettingsDialog::openFor(w); // Configure GlassTube is a dialog now, not a page
+        QTest::qWait(200);
+        shot(u"Settings"_s);
+        for (QDialog *d : w->findChildren<QDialog *>(QString(), Qt::FindDirectChildrenOnly))
+            d->reject();
     }
 };
 

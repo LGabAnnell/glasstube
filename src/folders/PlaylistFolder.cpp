@@ -133,10 +133,10 @@ QWidget *PlaylistFolder::buildTools()
 {
     auto *tools = new QWidget;
     auto *flow = new FlowLayout(tools, 4);
-    auto *play = flatButton("media-playback-start", tr("Play all"));
+    auto *play = flatButton("media-playback-start", tr("Play All"));
     auto *shuffle = flatButton("media-playlist-shuffle", tr("Shuffle"));
     auto *queue = flatButton("media-playlist-append", tr("Add to queue"));
-    auto *texts = flatButton("view-list-text", tr("Save transcripts…"), tr("Save the transcripts of every video here, to a group"));
+    auto *texts = flatButton("view-list-text", tr("Save Transcripts…"), tr("Save the transcripts of every video here, to a group"));
     m_more = flatButton("overflow-menu", {}, tr("More"));
     if (m_more->icon().isNull())
         m_more->setText(u"⋮"_s);

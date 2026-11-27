@@ -16,7 +16,7 @@ void SaveMenu::fill(QMenu *m, const Video &v)
 {
     const auto ask = [m] {
         bool ok = false;
-        const QString n = QInputDialog::getText(m->parentWidget() ? m->parentWidget()->window() : nullptr, QObject::tr("New playlist"), QObject::tr("Name:"),
+        const QString n = QInputDialog::getText(m->parentWidget() ? m->parentWidget()->window() : nullptr, QObject::tr("New Playlist"), QObject::tr("Name:"),
                                                 QLineEdit::Normal, {}, &ok)
                               .trimmed();
         return ok ? n : QString();

@@ -50,6 +50,9 @@ public:
     void removeWatched(const QString &id);
     void clearHistory();
 
+    /// Local profiles: each keeps its own history, playlists, subscriptions, queue, progress and downloads.
+    void useProfile(const QString &id);
+
     const QList<Playlist> &playlists() const { return m_playlists; }
     const Playlist *playlist(const QString &name) const;
     void createPlaylist(const QString &name);
@@ -59,8 +62,11 @@ public:
     void movePlaylistItem(const QString &name, int from, int to);
 
     QStringList subscriptions() const { return m_subscriptions; }
+    /// The name a local subscription was made with; the id when unknown.
+    QString subscriptionName(const QString &channel) const { return m_subscriptionNames.value(channel, channel); }
     bool subscribed(const QString &channel) const { return m_subscriptions.contains(channel); }
-    void setSubscribed(const QString &channel, bool on);
+    /// `name` is what the notice says; the channel id is what is kept.
+    void setSubscribed(const QString &channel, bool on, const QString &name = {});
 
     const QList<Download *> &downloads() const { return m_downloads; }
     Download *download(const Video &v, const DownloadOptions &o);
@@ -113,6 +119,7 @@ Q_SIGNALS:
     void writtenChanged();
     void progressChanged();
     void downloadsChanged(); // one was added or removed
+    void profileChanged();
     void queuedFrom(const QPixmap &pm, const QRect &global);
     /// Short notice; `undo` may be empty.
     void notice(const QString &text, const std::function<void()> &undo);
@@ -125,6 +132,7 @@ private:
     QList<QList<Video>> m_earlier;
     QList<Playlist> m_playlists;
     QStringList m_subscriptions;
+    QHash<QString, QString> m_subscriptionNames; // channel id -> name
     QList<Download *> m_downloads;
     QHash<QString, QList<Comment>> m_comments;
     struct Mark

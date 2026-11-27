@@ -24,7 +24,7 @@ PipWindow::PipWindow(VideoSurface *video, PlayerOverlay *overlay, bool quiet)
     , m_quiet(quiet)
 {
     setAttribute(Qt::WA_ShowWithoutActivating, quiet);
-    setWindowTitle(tr("Picture in picture"));
+    setWindowTitle(tr("Picture in Picture"));
     setAttribute(Qt::WA_TranslucentBackground); // rounded corners
     setAttribute(Qt::WA_QuitOnClose, false);
     setMinimumSize(256, 144);

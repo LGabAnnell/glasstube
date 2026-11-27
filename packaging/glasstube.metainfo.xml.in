@@ -40,6 +40,13 @@
     <control>keyboard</control>
   </supports>
   <releases>
+    <release version="0.2.0" date="2026-11-28">
+      <description>
+        <p>Local profiles: each one keeps its own history, playlists, subscriptions, queue and progress, with no Google account. Subscribing without an account is kept on this computer, and the Subscriptions page shows the newest videos of those channels.</p>
+        <p>Configure GlassTube (Ctrl+Shift+,) is a dialog now. Menus and buttons use title case, as KDE applications do.</p>
+        <p>Smooth scrolling with the mouse wheel and animations can be turned off in the settings.</p>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-11-27">
       <description><p>The first release.</p></description>
     </release>

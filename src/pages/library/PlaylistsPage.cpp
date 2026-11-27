@@ -46,10 +46,10 @@ using namespace Qt::StringLiterals;
 PlaylistsPage::PlaylistsPage()
     : Page(tr("Playlists"))
 {
-    auto *add = flatButton("list-add", tr("New playlist"));
+    auto *add = flatButton("list-add", tr("New Playlist"));
     connect(add, &QToolButton::clicked, this, [this] {
         bool ok = false;
-        const QString n = QInputDialog::getText(this, tr("New playlist"), tr("Name:"), QLineEdit::Normal, {}, &ok);
+        const QString n = QInputDialog::getText(this, tr("New Playlist"), tr("Name:"), QLineEdit::Normal, {}, &ok);
         if (ok)
             Library::self().createPlaylist(n);
     });
@@ -79,7 +79,7 @@ PlaylistsPage::PlaylistsPage()
         const QString n = i->data(Qt::UserRole).toString();
         auto *m = new QMenu(this);
         m->setAttribute(Qt::WA_DeleteOnClose);
-        connect(m->addAction(Glyphs::theme("media-playback-start"), tr("Play all")), &QAction::triggered, this, [this, n] {
+        connect(m->addAction(Glyphs::theme("media-playback-start"), tr("Play All")), &QAction::triggered, this, [this, n] {
             if (const Playlist *p = Library::self().playlist(n); p && !p->videos.isEmpty()) {
                 Library::self().playAll(p->videos, false);
                 Q_EMIT openVideo(Library::self().queue().first(), false);

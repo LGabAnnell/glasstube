@@ -5,6 +5,7 @@
 
 #include "cards/VideoModel.h"
 #include "cards/VideoView.h"
+#include "settings/SettingsDialog.h"
 #include "theme/Metrics.h"
 #include "widgets/BusyBar.h"
 #include "widgets/EmptyState.h"
@@ -40,8 +41,8 @@ BellMenu::BellMenu(QWidget *window)
     title->setFont(f);
     head->addWidget(title);
     head->addStretch();
-    auto *again = flatButton("view-refresh", {}, tr("Look again"));
-    auto *set = flatButton("configure", {}, tr("Notification settings"));
+    auto *again = flatButton("view-refresh", {}, tr("Look Again"));
+    auto *set = flatButton("configure", {}, tr("Notification Settings"));
     auto *shut = flatButton("window-close", {}, tr("Close (Esc)"));
     for (auto *b : {again, set, shut})
         head->addWidget(b);
@@ -68,7 +69,7 @@ BellMenu::BellMenu(QWidget *window)
     connect(shut, &QToolButton::clicked, this, &QMenu::close);
     connect(set, &QToolButton::clicked, this, [this] {
         close();
-        Q_EMIT openSection(u"Settings"_s);
+        SettingsDialog::openFor(parentWidget()); // the window it came from, not the menu that just closed
     });
     connect(m_view, &VideoView::openVideo, this, [this](const Video &v, bool newTab) {
         if (!newTab)
@@ -122,7 +123,7 @@ void BellMenu::load()
     auto &e = Engine::self();
     if (e.known() && !e.signedIn()) {
         m_state->set(u"user-identity"_s, tr("Sign in to see your notifications"), {});
-        m_state->setAction(tr("Sign in…"), [this] {
+        m_state->setAction(tr("Sign In…"), [this] {
             close();
             Q_EMIT signInWanted();
         });
@@ -166,7 +167,7 @@ void BellMenu::load()
             }
             m_state->set(failed ? u"dialog-warning"_s : u"notifications"_s, failed ? tr("Could not load this") : tr("No notifications"),
                          failed ? error : QString());
-            m_state->setAction(failed ? tr("Try again") : QString(), [this] { load(); });
+            m_state->setAction(failed ? tr("Try Again") : QString(), [this] { load(); });
             show(1);
         });
 }

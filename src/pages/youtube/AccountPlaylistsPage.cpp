@@ -85,11 +85,11 @@ using namespace Qt::StringLiterals;
 AccountPlaylistsPage::AccountPlaylistsPage()
     : FeedPage(tr("Playlists"), u"playlists"_s, VideoView::Grid, FeedView::Flat, true)
 {
-    auto *add = flatButton("list-add", tr("New playlist"));
+    auto *add = flatButton("list-add", tr("New Playlist"));
     addHeader(add);
     connect(add, &QToolButton::clicked, this, [this] {
         bool ok = false;
-        const QString n = QInputDialog::getText(this, tr("New playlist"), tr("Name:"), QLineEdit::Normal, {}, &ok).trimmed();
+        const QString n = QInputDialog::getText(this, tr("New Playlist"), tr("Name:"), QLineEdit::Normal, {}, &ok).trimmed();
         if (ok && !n.isEmpty())
             Engine::self().act(u"playlistCreate"_s, {{u"name"_s, n}}, [f = QPointer<QWidget>(feed), feed = feed](const QString &e) {
                 if (f && e.isEmpty())

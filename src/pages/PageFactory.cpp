@@ -33,7 +33,6 @@
 #include "pages/youtube/LiveHomePage.h"
 #include "pages/youtube/LiveSearchPage.h"
 #include "pages/youtube/LiveSubscriptionsPage.h"
-#include "settings/SettingsPage.h"
 #include "transcripts/TranscriptsPage.h"
 #include "watch/QueuePanel.h"
 #include "youtube/Engine.h"
@@ -162,7 +161,6 @@ const char *Page::icon(const QString &s)
                                                            {"Transcripts", "view-list-text"},
                                                            {"Comments", "dialog-messages"},
                                                            {"Notes", "document-edit"},
-                                                           {"Settings", "configure"},
                                                            {"Search", "search"}};
     for (const auto &[name, icon] : icons)
         if (s.startsWith(QLatin1String(name)))
@@ -196,8 +194,6 @@ Page *Page::create(const QString &s)
         return new QueuePage;
     if (Page *p = createKeptPage(s))
         return p;
-    if (s == "Settings"_L1)
-        return createSettingsPage();
     if (s.startsWith("Search:"_L1))
         return new SearchPage(arg);
     return new ChipsPage(s, {tr("All"), tr("Music"), tr("Gaming"), tr("Live"), tr("News"), tr("Workshop"), tr("Watched")}, VideoView::Grid, u"Home"_s);

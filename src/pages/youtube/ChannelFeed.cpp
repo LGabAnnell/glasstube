@@ -3,7 +3,6 @@
 
 #include "pages/youtube/ChannelFeed.h"
 
-#include "app/SignInDialog.h"
 #include "cards/Shelf.h"
 #include "cards/VideoView.h"
 #include "folders/PlaylistFolder.h"
@@ -162,9 +161,11 @@ void ChannelFeed::connectSearch()
 /// Signed out, subscribing asks to sign in first.
 void ChannelFeed::subscribe(bool on)
 {
-    if (!Engine::self().signedIn()) {
-        m_head->setSubscribed(false);
-        (new SignInDialog(window()))->open();
+    if (!Engine::self().signedIn()) { // a local profile: kept on this computer
+        Library::self().setSubscribed(m_id, on, m_info.name);
+        m_head->setSubscribed(on);
+        if (on)
+            Hero::burst(m_head->subscribe(), palette().color(QPalette::Highlight));
         return;
     }
     m_head->setSubscribed(on);
@@ -205,7 +206,7 @@ void ChannelFeed::show(const QString &id, const QString &name, const QString &im
         drop(k);
     m_head->setCompact(false);
     m_head->setInfo(m_info);
-    m_head->setSubscribed(isSubscribed);
+    m_head->setSubscribed(isSubscribed || (!Engine::self().signedIn() && Library::self().subscribed(id)));
     bell();
     const QStringList tabs {tr("Home"), tr("Videos"), tr("Shorts"), tr("Live"), tr("Playlists"), tr("About")};
     m_tabs->setNames(id.startsWith("UC"_L1) ? tabs : QStringList {tr("Home")});
@@ -578,7 +579,7 @@ void ChannelFeed::details(const QList<FeedGroup> &groups)
                 m_asked = true;
                 Engine::self().call(u"metadata"_s, {{u"videoId"_s, v.id}}, this, [this, id = m_id](const QJsonObject &o, const QString &error) {
                     if (error.isEmpty() && id == m_id && o["channelId"_L1].toString() == id)
-                        m_head->setSubscribed(o["subscribed"_L1].toBool());
+                        m_head->setSubscribed(Engine::self().signedIn() ? o["subscribed"_L1].toBool() : Library::self().subscribed(id));
                 });
                 return;
             }

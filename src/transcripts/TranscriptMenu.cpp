@@ -77,7 +77,7 @@ QDialog *dialog(QWidget *parent, const QString &title, QWidget *top, const QStri
     name->setVisible(!suggested.isEmpty());
     col->addLayout(form);
     auto *box = new QDialogButtonBox(QDialogButtonBox::Cancel);
-    auto *ok = box->addButton(QObject::tr("Save transcripts"), QDialogButtonBox::AcceptRole);
+    auto *ok = box->addButton(QObject::tr("Save Transcripts"), QDialogButtonBox::AcceptRole);
     col->addWidget(box);
     QObject::connect(box, &QDialogButtonBox::rejected, d, &QDialog::reject);
     QObject::connect(ok, &QPushButton::clicked, d, [d, lang, where, name, go] {
@@ -125,7 +125,7 @@ void TranscriptMenu::add(QMenu *m, const Video &v, QWidget *owner, std::function
 void TranscriptMenu::groups(QMenu *m, QWidget *parent, std::function<void(const QString &)> chosen, const QString &suggested)
 {
     QObject::connect(
-        m->addAction(Glyphs::theme("folder-new", "list-add"), QObject::tr("New group…")), &QAction::triggered, parent, [parent, chosen, suggested] {
+        m->addAction(Glyphs::theme("folder-new", "list-add"), QObject::tr("New Group…")), &QAction::triggered, parent, [parent, chosen, suggested] {
             bool ok = false;
             const QString n = QInputDialog::getText(parent->window(), QObject::tr("New group"), QObject::tr("Name:"), QLineEdit::Normal, suggested, &ok);
             if (ok && !n.trimmed().isEmpty())
@@ -150,7 +150,7 @@ void TranscriptMenu::askLinks(QWidget *parent, const QString &group)
     if (clip.contains("youtu"_L1) && clip.size() < 4000)
         edit->setPlainText(clip.trimmed() + '\n'_L1);
     col->addWidget(edit);
-    dialog(parent, QObject::tr("Save transcripts"), top, group, {}, [edit](const QString &language, const QString &to) {
+    dialog(parent, QObject::tr("Save Transcripts"), top, group, {}, [edit](const QString &language, const QString &to) {
         if (Transcripts::self().fetchLinks(edit->toPlainText(), language, to))
             return true;
         Q_EMIT Library::self().notice(QObject::tr("No YouTube link found"), {});
@@ -168,7 +168,7 @@ void TranscriptMenu::start(const QList<Video> &videos, const QString &group)
 void TranscriptMenu::askAll(QWidget *parent, const QList<Video> &videos, const QString &suggested)
 {
     auto *label = new QLabel(QObject::tr("Save the transcripts of these %1 videos?").arg(videos.size()));
-    dialog(parent, QObject::tr("Save transcripts"), label, {}, suggested, [videos](const QString &language, const QString &group) {
+    dialog(parent, QObject::tr("Save Transcripts"), label, {}, suggested, [videos](const QString &language, const QString &group) {
         Transcripts::self().fetch(videos, language, group);
         return true;
     });

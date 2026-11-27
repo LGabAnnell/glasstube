@@ -141,7 +141,7 @@ void TabBar::setSound(int id, bool playing, bool muted)
     if (!s)
         return;
     s->setIcon(Glyphs::theme(muted ? "audio-volume-muted" : "audio-volume-high"));
-    s->setToolTip(muted ? tr("Unmute tab") : tr("Mute tab"));
+    s->setToolTip(muted ? tr("Unmute Tab") : tr("Mute tab"));
     const bool show = playing || muted;
     if (s->isVisibleTo(s->parentWidget()) != show) {
         s->setVisible(show);

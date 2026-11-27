@@ -4,6 +4,7 @@
 #include "pages/youtube/LiveChannelsPage.h"
 
 #include "app/SignInDialog.h"
+#include "library/Library.h"
 #include "folders/PlaylistFolder.h"
 #include "media/Thumbnails.h"
 #include "pages/ChannelVideos.h"
@@ -91,6 +92,10 @@ LiveChannelsPage::LiveChannelsPage()
         }
     });
     connect(&Thumbnails::self(), &Thumbnails::arrived, this, [this] { icons(); });
+    connect(&Library::self(), &Library::subscriptionsChanged, this, [this] {
+        if (!Engine::self().signedIn())
+            load();
+    });
     if (Engine::self().known())
         load();
     else
@@ -102,8 +107,22 @@ void LiveChannelsPage::load()
     m_list->clear();
     m_stack->setCurrentIndex(1);
     if (!Engine::self().signedIn()) {
+        const QStringList local = Library::self().subscriptions(); // a local profile lists the channels it subscribes to
+        if (!local.isEmpty()) {
+            for (const QString &id : local) {
+                const QString name = Library::self().subscriptionName(id);
+                auto *i = new QListWidgetItem(name, m_list);
+                i->setData(Qt::UserRole, id);
+                i->setData(Qt::UserRole + 1, QString());
+                i->setData(Qt::UserRole + 2, name);
+                i->setSizeHint({0, 46});
+            }
+            icons();
+            m_list->setCurrentRow(0);
+            return;
+        }
         m_empty->set(u"user-identity"_s, tr("Sign in to see your channels"), {});
-        m_empty->setAction(tr("Sign in…"), [this] { (new SignInDialog(window()))->open(); });
+        m_empty->setAction(tr("Sign In…"), [this] { (new SignInDialog(window()))->open(); });
         return;
     }
     Subscribed::self().get(m_sort->currentIndex() == 1, this, [this](const QList<Video> &list, const QString &error) {

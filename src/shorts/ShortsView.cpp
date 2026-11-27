@@ -27,6 +27,7 @@
 #include "widgets/ChipBar.h"
 #include "widgets/FlatButton.h"
 #include "widgets/SeeThrough.h"
+#include "widgets/ActionButton.h"
 #include "youtube/Engine.h"
 #include "youtube/StreamResolver.h"
 #include "youtube/YouTube.h"
@@ -125,7 +126,8 @@ void ShortsView::createHeader()
     m_state->setForegroundRole(QPalette::PlaceholderText);
 }
 
-/// The buttons beside the Short, as on youtube.com.
+/// The buttons beside the Short, as on youtube.com: the channel, then subscribe, like, dislike, comments, save,
+/// copy and more, each with its count under the icon.
 void ShortsView::createActions()
 {
     m_actions = new QWidget(this);
@@ -133,24 +135,25 @@ void ShortsView::createActions()
     col->setContentsMargins(0, 0, 0, 0);
     col->setSpacing(6);
     const auto button = [&](const QIcon &icon, const QString &tip, std::function<void()> f) {
-        auto *b = new QToolButton;
-        b->setAutoRaise(true);
-        b->setIcon(icon);
-        b->setIconSize({26, 26});
+        auto *b = new ActionButton(icon, {}, ActionButton::Under);
         b->setToolTip(tip);
-        b->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
-        b->setMinimumSize(56, 54);
         b->setFocusPolicy(Qt::NoFocus);
-        connect(b, &QToolButton::clicked, this, f);
+        connect(b, &QPushButton::clicked, this, f);
         col->addWidget(b, 0, Qt::AlignHCenter);
         return b;
     };
-    m_channel = button({}, tr("Open channel"), [this] {
+    m_channel = new QToolButton;
+    m_channel->setAutoRaise(true);
+    m_channel->setIconSize({40, 40});
+    m_channel->setToolTip(tr("Open Channel"));
+    m_channel->setFocusPolicy(Qt::NoFocus);
+    connect(m_channel, &QToolButton::clicked, this, [this] {
         if (!m_channelId.isEmpty())
             Q_EMIT openSection(u"Channel:%1|%2"_s.arg(m_channelId, current()->video().channel));
     });
-    m_channel->setIconSize({40, 40});
-    m_subscribe = new QPushButton(tr("Subscribe"));
+    col->addWidget(m_channel, 0, Qt::AlignHCenter);
+    m_subscribe = new ActionButton({}, tr("Subscribe"), ActionButton::Beside);
+    m_subscribe->setStrong(true);
     m_subscribe->setFocusPolicy(Qt::NoFocus);
     m_subscribe->setCheckable(true);
     col->addWidget(m_subscribe, 0, Qt::AlignHCenter);
@@ -160,6 +163,7 @@ void ShortsView::createActions()
     for (auto *b : {m_like, m_dislike})
         b->setCheckable(true);
     m_talk = button(Glyphs::theme("dialog-messages"), tr("Comments (C)"), [this] { showComments(!m_commentsOpen); });
+    m_talk->setCheckable(true);
     m_save = button(Glyphs::theme("bookmark-new"), tr("Save"), [this] {
         auto *m = new QMenu(this);
         m->setAttribute(Qt::WA_DeleteOnClose);
@@ -173,11 +177,17 @@ void ShortsView::createActions()
     m_more = button(Glyphs::theme("overflow-menu", "view-more-symbolic"), tr("More"), [this] { menu(); });
 }
 
-/// Only signed in, and only to a channel that is known.
+/// Signed in, the account's subscription; signed out, the local profile's. Only to a channel that is known.
 void ShortsView::subscribe(bool on)
 {
-    if (!signedIn() || m_channelId.isEmpty()) {
+    if (m_channelId.isEmpty()) {
         m_subscribe->setChecked(false);
+        return;
+    }
+    if (Engine::live() && !Engine::self().signedIn()) { // a local profile: kept on this computer
+        Library::self().setSubscribed(m_channelId, on, current() ? current()->video().channel : QString());
+        m_subscribe->setChecked(on);
+        m_subscribe->setText(on ? tr("Subscribed") : tr("Subscribe"));
         return;
     }
     m_subscribe->setText(on ? tr("Subscribed") : tr("Subscribe"));
@@ -231,7 +241,7 @@ void ShortsView::createGrid()
         if (bar->maximum() - at < 300)
             more(); // digging further than is loaded
     });
-    m_gridMore = flatButton("arrow-down", tr("Load more Shorts"));
+    m_gridMore = flatButton("arrow-down", tr("Load More Shorts"));
     col->addWidget(m_gridMore, 0, Qt::AlignHCenter);
     connect(m_gridMore, &QToolButton::clicked, this, [this] {
         more();
@@ -288,7 +298,7 @@ void ShortsView::updateMoreButton()
 {
     m_gridMore->setVisible(m_endless || m_loading);
     m_gridMore->setEnabled(!m_loading);
-    m_gridMore->setText(m_loading ? tr("Loading…") : tr("Load more Shorts"));
+    m_gridMore->setText(m_loading ? tr("Loading…") : tr("Load More Shorts"));
 }
 
 /// Straight to any Short in the list, without playing the ones between.
@@ -586,8 +596,9 @@ void ShortsView::details()
         m_channelId = o["channelId"_L1].toString(m_channelId);
         m_channelImage = o["authorImage"_L1].toString();
         m_channel->setIcon(QIcon(Thumbnails::self().avatar(m_channelImage, o["author"_L1].toString(), 40, devicePixelRatioF())));
-        m_subscribe->setChecked(o["subscribed"_L1].toBool());
-        m_subscribe->setText(o["subscribed"_L1].toBool() ? tr("Subscribed") : tr("Subscribe"));
+        const bool subscribed = Engine::self().signedIn() ? o["subscribed"_L1].toBool() : Library::self().subscribed(m_channelId);
+        m_subscribe->setChecked(subscribed);
+        m_subscribe->setText(subscribed ? tr("Subscribed") : tr("Subscribe"));
         Video &v = m_items[m_at];
         if (v.channel.isEmpty())
             v.channel = o["author"_L1].toString();
@@ -778,7 +789,7 @@ void ShortsView::showComments(bool on, bool remember)
         Settings::Shorts::comments.set(on);
     m_commentsOpen = on;
     m_panel.target = on ? 1 : 0;
-    m_talk->setDown(on);
+    m_talk->setChecked(on);
     if (on)
         details();
     animate();
@@ -802,7 +813,7 @@ bool ShortsView::signedIn()
 
 void ShortsView::rate(bool up)
 {
-    QToolButton *b = up ? m_like : m_dislike;
+    ActionButton *b = up ? m_like : m_dislike;
     if (!signedIn() || !current()) {
         b->setChecked(false);
         return;

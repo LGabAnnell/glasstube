@@ -72,11 +72,11 @@ void PlayerOverlay::addHiddenButtons(QMenu *m)
         if (!b->isVisible())
             connect(m->addAction(icon, text), &QAction::triggered, b, &QAbstractButton::click);
     };
-    missing(m_prev, tr("Previous video"), Glyphs::theme("media-skip-backward"));
-    missing(m_next, tr("Next video"), Glyphs::theme("media-skip-forward"));
+    missing(m_prev, tr("Previous Video"), Glyphs::theme("media-skip-backward"));
+    missing(m_next, tr("Next Video"), Glyphs::theme("media-skip-forward"));
     if (!m_isFull) {
-        missing(m_theater, m_isTheater ? tr("Default view") : tr("Theater mode"), Glyphs::icon(Glyphs::Theater));
-        missing(m_pip, tr("Picture in picture"), Glyphs::icon(Glyphs::Pip));
+        missing(m_theater, m_isTheater ? tr("Default view") : tr("Theater Mode"), Glyphs::icon(Glyphs::Theater));
+        missing(m_pip, tr("Picture in Picture"), Glyphs::icon(Glyphs::Pip));
     }
     if (!m_isPip) {
         missing(m_note, tr("Write a note here"), Glyphs::theme("document-edit"));
@@ -187,7 +187,7 @@ void PlayerOverlay::addDislikesToggle(QMenu *m)
 void PlayerOverlay::captionMenu(QMenu *m)
 {
     m->setEnabled(m_video->hasSubtitles());
-    QAction *on = m->addAction(tr("Show captions"));
+    QAction *on = m->addAction(tr("Show Captions"));
     on->setCheckable(true);
     on->setChecked(m_video->subtitles());
     connect(on, &QAction::toggled, m_video, &VideoSurface::setSubtitles);
@@ -283,7 +283,7 @@ void PlayerOverlay::addOwnCaptionLooks(QMenu *m)
     m->addSeparator();
     addLookToggle(m, tr("Light up words as they are said"), &CaptionStyle::words);
     addLookToggle(m, tr("Bold"), &CaptionStyle::bold);
-    connect(m->addAction(tr("Reset position")), &QAction::triggered, this, [this] {
+    connect(m->addAction(tr("Reset Position")), &QAction::triggered, this, [this] {
         m_captions.style().place = CaptionStyle().place;
         m_captions.style().save();
         update();

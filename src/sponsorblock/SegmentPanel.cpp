@@ -134,7 +134,7 @@ QWidget *SegmentPanel::buildLists()
     m_mine->setSpacing(6);
     inner->addWidget(m_mineBox);
     auto *row = new QHBoxLayout;
-    auto *add = flatButton("list-add", tr("Mark a part"), tr("Starts a part here; press ; while watching to start and end one"));
+    auto *add = flatButton("list-add", tr("Mark a Part"), tr("Starts a part here; press ; while watching to start and end one"));
     connect(add, &QToolButton::clicked, this, &SegmentPanel::mark);
     row->addWidget(add);
     row->addStretch();
@@ -359,7 +359,7 @@ void SegmentPanel::addTimeField(QHBoxLayout *row, int k, bool start)
     e->setObjectName(start ? u"start"_s : u"end"_s);
     e->setPlaceholderText(tr("not yet"));
     e->setMaximumWidth(fontMetrics().horizontalAdvance(u"00:00:00.0"_s) + 24);
-    auto *now = flatButton("chronometer", {}, tr("Set to now"));
+    auto *now = flatButton("chronometer", {}, tr("Set to Now"));
     row->addWidget(e);
     row->addWidget(now);
     connect(e, &QLineEdit::editingFinished, this, [this, e, k, start] { setDraftTime(k, start, e->text()); });
@@ -403,7 +403,7 @@ QWidget *SegmentPanel::buildSegmentRow(const Segment &s)
     what->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     const QString when = s.action == "poi"_L1 ? timeText(s.start) : timeText(s.start) + u" – "_s + timeText(s.end);
     what->setText(c.name + u"  "_s + when + (SponsorContrib::isMine(s.id) ? tr("  (yours)") : QString()) + (s.action == "mute"_L1 ? tr("  muted") : QString()));
-    what->setToolTip(tr("Play from just before it"));
+    what->setToolTip(tr("Play From Just Before It"));
     connect(what, &QToolButton::clicked, this, [this, s] {
         m_video->seek(qMax(0.0, s.start - 2));
         m_video->setPaused(false);

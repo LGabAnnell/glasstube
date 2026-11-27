@@ -3,6 +3,7 @@
 
 #include "widgets/SmoothScroll.h"
 
+#include "settings/Settings.h"
 #include "theme/FrameClock.h"
 
 #include <QAbstractScrollArea>
@@ -32,7 +33,7 @@ bool SmoothScroll::eventFilter(QObject *o, QEvent *e)
     if (!w->pixelDelta().isNull() || w->modifiers() || w->angleDelta().y() == 0 || w->source() != Qt::MouseEventNotSynthesized)
         return false;
     QScrollBar *bar = area->verticalScrollBar();
-    if (bar->maximum() <= bar->minimum() || FrameClock::speed() == 0)
+    if (bar->maximum() <= bar->minimum() || FrameClock::speed() == 0 || !Settings::Look::smoothScrolling.get())
         return false;
     const bool down = w->angleDelta().y() < 0;
     if ((down && bar->value() >= bar->maximum()) || (!down && bar->value() <= bar->minimum())) {

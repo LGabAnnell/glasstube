@@ -9,6 +9,7 @@
 #include <QImage>
 #include <QPixmap>
 #include <QWidget>
+class ActionButton;
 class CommentsPanel;
 class QLabel;
 class QPushButton;
@@ -98,9 +99,8 @@ private:
     void got(const QList<Video> &list);
     Spring m_pos {0, 260, 30}, m_panel {0, 260, 30};
     QWidget *m_actions;
-    QToolButton *m_like, *m_dislike, *m_talk, *m_save, *m_share, *m_more;
+    ActionButton *m_like, *m_dislike, *m_talk, *m_save, *m_share, *m_more, *m_subscribe;
     QToolButton *m_channel;
-    QPushButton *m_subscribe;
     CommentsPanel *m_comments;
     QWidget *m_sheet;
     QWidget *m_gridBox;

@@ -46,7 +46,7 @@ NoteRow::NoteRow(const Note &n, QWidget *parent)
     auto *time = new QToolButton;
     time->setAutoRaise(true);
     time->setText(Duration::clock(n.time));
-    time->setToolTip(tr("Play from here"));
+    time->setToolTip(tr("Play From Here"));
     time->setCursor(Qt::PointingHandCursor);
     time->setForegroundRole(QPalette::Highlight);
     QFont bold = time->font();
@@ -140,7 +140,7 @@ void NoteRow::menu(const QPoint &global)
 {
     auto *m = new QMenu(this);
     m->setAttribute(Qt::WA_DeleteOnClose);
-    connect(m->addAction(Glyphs::theme("media-playback-start"), tr("Play from here")), &QAction::triggered, this, [this] { Q_EMIT seek(m_note.time); });
+    connect(m->addAction(Glyphs::theme("media-playback-start"), tr("Play From Here")), &QAction::triggered, this, [this] { Q_EMIT seek(m_note.time); });
     connect(m->addAction(Glyphs::theme("document-edit"), tr("Edit")), &QAction::triggered, this, &NoteRow::startEditing);
     QMenu *colors = m->addMenu(tr("Color"));
     for (int i = 0; i < Notes::colors(); ++i) {

@@ -10,6 +10,7 @@
 #include "media/VideoSurface.h"
 #include "player/PlayerOverlay.h"
 #include "player/SeekBar.h"
+#include "settings/Settings.h"
 #include "theme/FrameClock.h"
 #include "theme/Hero.h"
 #include "theme/Motion.h"
@@ -19,6 +20,7 @@
 #include "youtube/Engine.h"
 
 #include <QApplication>
+#include <QElapsedTimer>
 #include <QPainter>
 #include <QScrollBar>
 #include <QSettings>
@@ -207,6 +209,97 @@ private Q_SLOTS:
         qInfo("frame gaps while scrolling: median %.1f ms, 95th %.1f ms, worst %.1f ms", gaps[gaps.size() / 2], gaps[gaps.size() * 95 / 100], gaps.last());
         QVERIFY(gaps[gaps.size() / 2] < 25);
     }
+    void watchPanelPacing()
+    {
+        // The Next list beside a playing video: how evenly does it move, and how evenly is it painted?
+        if (!w->watch()) { // run alone: open the first video on Home
+            w->page()->goSection(u"Home"_s);
+            QTRY_VERIFY(cards());
+            auto *v = cards();
+            QTest::mouseClick(v->viewport(), Qt::LeftButton, {}, v->visualRect(v->model()->index(0, 0)).center());
+            QTRY_VERIFY(w->watch());
+            QTRY_VERIFY_WITH_TIMEOUT(w->watch()->surface()->position() > 0.3, 6000);
+        }
+        auto *p = w->watch();
+        QVERIFY(p);
+        QTest::qWait(1500);
+        VideoView *list = nullptr;
+        for (auto *v : p->findChildren<VideoView *>())
+            if (v->isVisible() && v->verticalScrollBar()->maximum() > 300)
+                list = v;
+        QVERIFY2(list, "no scrollable list beside the video");
+        struct Paints : QObject
+        {
+            QElapsedTimer clock;
+            QList<qint64> at;
+            QList<int> pos;
+            QScrollBar *bar = nullptr;
+            bool eventFilter(QObject *, QEvent *e) override
+            {
+                if (e->type() == QEvent::Paint) {
+                    at << clock.nsecsElapsed();
+                    pos << bar->value();
+                }
+                return false;
+            }
+        } paints;
+        paints.bar = list->verticalScrollBar();
+        list->viewport()->installEventFilter(&paints);
+        const auto measure = [&](bool playing) {
+            p->surface()->setPaused(!playing);
+            QTest::qWait(600);
+            auto *bar = list->verticalScrollBar();
+            bar->setValue(0);
+            QTest::qWait(200);
+            QObject owner;
+            QList<double> ticks;
+            FrameClock::self().run(&owner, [&ticks](double dt) {
+                ticks << dt * 1000;
+                return ticks.size() < 240;
+            });
+            paints.at.clear();
+            paints.pos.clear();
+            paints.clock.start();
+            const QPointF c = list->viewport()->rect().center();
+            for (int k = 0; ticks.size() < 240 && k < 600; ++k) {
+                if (k % 14 == 0) {
+                    const int d = (k / 140) % 2 ? 120 : -120;
+                    QWheelEvent e(c, list->viewport()->mapToGlobal(c), {}, {0, d}, Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+                    QCoreApplication::sendEvent(list->viewport(), &e);
+                }
+                QTest::qWait(8);
+            }
+            QList<double> gaps;
+            for (qsizetype i = 1; i < paints.at.size(); ++i)
+                gaps << (paints.at[i] - paints.at[i - 1]) / 1e6;
+            const auto stats = [](QList<double> v) {
+                if (v.isEmpty())
+                    return u"none"_s;
+                std::sort(v.begin(), v.end());
+                return u"median %1 ms, 95th %2 ms, worst %3 ms (%4)"_s.arg(v[v.size() / 2], 0, 'f', 1)
+                    .arg(v[v.size() * 95 / 100], 0, 'f', 1).arg(v.last(), 0, 'f', 1).arg(v.size());
+            };
+            qInfo("%s: clock ticks %s", playing ? "playing" : "paused", qPrintable(stats(ticks)));
+            qInfo("%s: list paints %s", playing ? "playing" : "paused", qPrintable(stats(gaps)));
+            // how far it moves from one painted frame to the next: a jolt is a step far from its neighbours'
+            int moving = 0, jolts = 0;
+            for (qsizetype i = 2; i + 1 < paints.pos.size(); ++i) {
+                const int a = paints.pos[i - 1] - paints.pos[i - 2], b = paints.pos[i] - paints.pos[i - 1], c = paints.pos[i + 1] - paints.pos[i];
+                if (qAbs(b) < 3)
+                    continue;
+                ++moving;
+                const double around = (a + c) / 2.0;
+                if (qAbs(b - around) > qMax(3.0, qAbs(around) * 0.5))
+                    ++jolts;
+            }
+            qInfo("%s: %d moving frames, %d jolts", playing ? "playing" : "paused", moving, jolts);
+            QVERIFY2(moving > 50 && jolts * 10 < moving, "the list should glide evenly");
+        };
+        measure(true);
+        measure(false);
+        list->viewport()->removeEventFilter(&paints);
+        p->surface()->setPaused(false);
+    }
     void noMotion()
     {
         auto g = KSharedConfig::openConfig(u"kdeglobals"_s)->group(u"KDE"_s);
@@ -220,6 +313,37 @@ private Q_SLOTS:
         QTest::qWait(60);
         QVERIFY(!w->findChild<Hero *>());
         g.deleteEntry("AnimationDurationFactor");
+    }
+    void animationsSetting()
+    {
+        // Settings, Animations off: nothing glides or grows, whatever Plasma says
+        Settings::Look::animations.set(false);
+        QCOMPARE(FrameClock::speed(), 0.0);
+        QCOMPARE(Motion::ms(300), 0);
+        w->page()->goSection(u"Home"_s);
+        QTRY_VERIFY(cards());
+        auto *v = cards();
+        auto *bar = v->verticalScrollBar();
+        QTRY_VERIFY(bar->maximum() > 600);
+        bar->setValue(0);
+        const QPointF at = v->viewport()->rect().center();
+        QWheelEvent e(at, v->viewport()->mapToGlobal(at), {}, {0, -120}, Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+        QCoreApplication::sendEvent(v->viewport(), &e);
+        const int jumped = bar->value();
+        QVERIFY2(jumped > 0, "the wheel step should land at once");
+        QVERIFY(!FrameClock::self().running(bar));
+        QTest::qWait(150);
+        QCOMPARE(bar->value(), jumped);
+        // and Smooth scrolling off alone: the step jumps, other motion stays
+        Settings::Look::animations.set(true);
+        Settings::Look::smoothScrolling.set(false);
+        bar->setValue(0);
+        QCoreApplication::sendEvent(v->viewport(), &e);
+        QVERIFY(bar->value() > 0);
+        QVERIFY(!FrameClock::self().running(bar));
+        QVERIFY(FrameClock::speed() > 0);
+        Settings::Look::smoothScrolling.reset();
+        Settings::Look::animations.reset();
     }
 };
 

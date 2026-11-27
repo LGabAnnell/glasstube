@@ -163,7 +163,7 @@ void SettingsPage::addQuietHours()
 
 void SettingsPage::addNotificationTests()
 {
-    auto *test = new QPushButton(tr("Show a test notification")), *now = new QPushButton(tr("Look now"));
+    auto *test = new QPushButton(tr("Show a Test Notification")), *now = new QPushButton(tr("Look Now"));
     buttons({test, now});
     connect(test, &QPushButton::clicked, this, [] {
         Video v;
@@ -191,13 +191,15 @@ void SettingsPage::addWatching()
            [](const QVariant &v) { Settings::Player::countdown.set(v.toDouble()); });
     setting(tr("Show the most replayed parts above the seek bar"), Settings::Player::replayHeat);
     check(tr("Screenshots: also get the best quality there is"), Screenshot::best(), [](bool v) { Screenshot::setBest(v); });
-    choice(tr("When I leave a playing video"), {{tr("Picture in picture"), u"pip"_s}, {tr("Only its sound goes on"), u"sound"_s}, {tr("Pause it"), u"pause"_s}},
+    choice(tr("When I leave a playing video"), {{tr("Picture in Picture"), u"pip"_s}, {tr("Only its sound goes on"), u"sound"_s}, {tr("Pause it"), u"pause"_s}},
            Settings::Player::whenLeft.get(), [](const QVariant &v) { Settings::Player::whenLeft.set(v.toString()); });
     check(tr("Play a silent preview when resting on a video"), CardPreview::wanted(), [](bool v) { CardPreview::setWanted(v); });
     check(tr("Show an arrow with transcript, comments and download on videos I point at"), CardMenu::wanted(), [](bool v) { CardMenu::setWanted(v); });
     setting(tr("Go to the next Short at the end"), Settings::Shorts::advance);
     setting(tr("Load the first Shorts before I open them"), Settings::Shorts::ahead);
     setting(tr("Open the tabs I had when I last closed GlassTube"), Settings::Look::restoreTabs);
+    setting(tr("Animations"), Settings::Look::animations);
+    setting(tr("Smooth scrolling with the mouse wheel"), Settings::Look::smoothScrolling);
     check(tr("Do not record what I watch on this computer"), Library::self().historyPaused(), [](bool v) { Library::self().setHistoryPaused(v); });
 }
 
@@ -232,8 +234,8 @@ void SettingsPage::addSponsorBlock()
 
 void SettingsPage::addSponsorBlockButtons()
 {
-    auto *stats = new QPushButton(tr("What I have given"));
-    auto *idButton = new QPushButton(tr("My private ID…"));
+    auto *stats = new QPushButton(tr("What I Have Given"));
+    auto *idButton = new QPushButton(tr("My Private ID…"));
     buttons({stats, idButton});
     connect(stats, &QPushButton::clicked, this, [this, stats] {
         stats->setEnabled(false);
@@ -286,7 +288,7 @@ void SettingsPage::addHome()
 void SettingsPage::addLook()
 {
     group(tr("Look"));
-    choice(tr("Card size"), {{tr("Small"), 0.8}, {tr("Normal"), 1.0}, {tr("Large"), 1.25}, {tr("Very large"), 1.6}}, Metrics::cardScale(),
+    choice(tr("Card Size"), {{tr("Small"), 0.8}, {tr("Normal"), 1.0}, {tr("Large"), 1.25}, {tr("Very large"), 1.6}}, Metrics::cardScale(),
            [](const QVariant &v) {
                Metrics::setCardScale(v.toDouble());
                Q_EMIT CardSize::self().changed();
@@ -314,12 +316,12 @@ void SettingsPage::addDesktop()
     if (Files::installed())
         return; // the package put GlassTube in the menu
     group(tr("Desktop"));
-    auto *menu = new QPushButton(QFileInfo::exists(Desktop::entryPath()) ? tr("Refresh the entry in the application menu")
-                                                                         : tr("Add GlassTube to the application menu"));
+    auto *menu = new QPushButton(QFileInfo::exists(Desktop::entryPath()) ? tr("Refresh the Entry in the Application Menu")
+                                                                         : tr("Add GlassTube to the Application Menu"));
     m_col->addWidget(menu, 0, Qt::AlignLeft);
     connect(menu, &QPushButton::clicked, this, [menu] {
         Desktop::installEntry();
-        menu->setText(tr("It is in the application menu"));
+        menu->setText(tr("It Is in the Application Menu"));
     });
 }
 

@@ -149,7 +149,7 @@ QLayout *CommentsPanel::buildHeader()
     head->addWidget(m_find);
     m_sort = new QComboBox;
     m_sort->addItems({tr("Top"), tr("Newest"), tr("Oldest"), tr("Most liked"), tr("Most replies")});
-    m_sort->setToolTip(tr("Sort comments"));
+    m_sort->setToolTip(tr("Sort Comments"));
     m_sort->setSizeAdjustPolicy(QComboBox::AdjustToContents);
     head->addWidget(m_sort);
     return head;
@@ -363,7 +363,7 @@ void CommentsPanel::filter()
     else if (sorted)
         m_note->setText(m_next.isEmpty() ? tr("All %1 comments").arg(all.size()) : tr("Sorted: the %1 loaded so far").arg(all.size()));
     if (m_more)
-        m_more->setText(!w.isEmpty() ? tr("Search further") : sorted ? tr("Load more to sort") : tr("More comments"));
+        m_more->setText(!w.isEmpty() ? tr("Search further") : sorted ? tr("Load more to sort") : tr("More Comments"));
 }
 
 /// Loads up to what is wanted: a few pages for the moments people talk about, more to search or sort.
@@ -498,7 +498,7 @@ void CommentsPanel::rebuild()
         auto *box = new QWidget;
         m_col = new QVBoxLayout(box);
         m_col->setContentsMargins(0, 0, 6, 8);
-        m_more = flatButton("arrow-down", tr("More comments"));
+        m_more = flatButton("arrow-down", tr("More Comments"));
         m_more->hide();
         connect(m_more, &QToolButton::clicked, this, [this] {
             m_want = m_pages + (words().isEmpty() && m_sort->currentIndex() < Oldest ? 1 : 8);

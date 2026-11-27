@@ -43,7 +43,7 @@ TranscriptPanel::TranscriptPanel(QWidget *parent)
     m_stamps->setCheckable(true);
     m_stamps->setChecked(true);
     m_copy = flatButton("edit-copy", {}, tr("Copy transcript"));
-    m_save = flatButton("document-save", {}, tr("Save transcript…"));
+    m_save = flatButton("document-save", {}, tr("Save Transcript…"));
     m_keep = flatButton("bookmark-new", {}, tr("Keep in Transcripts"));
     m_keep->setCheckable(true);
     connect(m_keep, &QToolButton::clicked, this, &TranscriptPanel::keep);

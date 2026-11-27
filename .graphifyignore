@@ -1,0 +1,10 @@
+# graphify: map GlassTube's own code; SmartTube's modules, the website and build output would drown it
+engine/upstream/
+engine/build/
+engine/shim/build/
+site/
+build/
+build-pkg/
+packaging/cache/
+packaging/out/
+data/fonts/
