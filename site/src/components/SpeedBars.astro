@@ -1,0 +1,56 @@
+---
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+// The speed tests as bars, shorter is faster. The numbers are the medians in docs/speed.md (second measurement).
+const tests = [
+    { name: 'Search results, with every picture', gt: 2.7, yt: 6.7 },
+    { name: 'First frame of a video', gt: 3.2, yt: 4.6 },
+];
+const max = 7;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+<figure class="bars glass strong">
+    <figcaption class="head">
+        <span class="key"><i class="gt"></i>GlassTube</span>
+        <span class="key"><i class="yt"></i>youtube.com in Chromium, ad blocker on</span>
+    </figcaption>
+    {tests.map((t) => (
+        <div class="test">
+            <p class="name">{t.name}</p>
+            <div class="row">
+                <div class="track"><div class="bar gt" style={`--w:${(t.gt / max) * 100}%`}></div></div>
+                <span class="val gt">{t.gt.toFixed(1)} s</span>
+            </div>
+            <div class="row">
+                <div class="track"><div class="bar yt" style={`--w:${(t.yt / max) * 100}%`}></div></div>
+                <span class="val">{t.yt.toFixed(1)} s</span>
+            </div>
+            <p class="gain">{(t.yt - t.gt).toFixed(1)} s sooner</p>
+        </div>
+    ))}
+    <p class="note">Cold start, signed out, median of 3 runs each. Shorter is faster.
+        <a href={`${base}docs/development/speed/`}>How it was measured&nbsp;→</a></p>
+</figure>
+
+<style>
+    .bars { margin: 0; padding: clamp(22px, 3vw, 36px); display: grid; gap: 28px; }
+    .head { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 14px; color: var(--soft); }
+    .key { display: inline-flex; align-items: center; gap: 8px; }
+    .key i { width: 12px; height: 12px; border-radius: 4px; display: inline-block; }
+    .test { display: grid; gap: 10px; position: relative; }
+    .name { margin: 0; font-weight: 600; }
+    .row { display: grid; grid-template-columns: 1fr 64px; align-items: center; gap: 14px; }
+    .track { height: 30px; }
+    .bar { height: 100%; width: 0; border-radius: 9px; transition: width 1.3s var(--glide); }
+    .bars:global(.in) .bar { width: var(--w); }
+    .test + .test .bar { transition-delay: 0.25s; }
+    .test .row:nth-child(3) .bar { transition-delay: 0.12s; }
+    .test + .test .row:nth-child(3) .bar { transition-delay: 0.37s; }
+    .gt { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 70%, #fff 0%), var(--accent)); box-shadow: 0 0 24px -6px var(--accent); }
+    .yt { background: rgba(190, 195, 215, 0.28); }
+    .val { font: 700 18px/1 var(--mono); color: var(--soft); text-align: right; }
+    .val.gt { color: var(--accent); background: none; box-shadow: none; }
+    .gain { position: absolute; right: 0; top: 0; margin: 0; font: 600 13px/1.9 var(--mono); color: var(--accent); }
+    .note { margin: 0; font-size: 14px; color: var(--dim); }
+    @media (prefers-reduced-motion: reduce) { .bar { width: var(--w); } }
+</style>

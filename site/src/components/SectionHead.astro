@@ -1,0 +1,22 @@
+---
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+// The top of a homepage section: a small label, the drawn heading, the lede.
+import Display from './Display.astro';
+interface Props { label: string; heading: string; center?: boolean }
+const { label, heading, center = false } = Astro.props;
+---
+<header class:list={['head', { center }]}>
+    <p class="label rise">{label}</p>
+    <div class="rise d1"><Display id={heading} size="clamp(36px, 5.4vw, 68px)" /></div>
+    <div class="lede rise d2"><slot /></div>
+</header>
+
+<style>
+    .head { display: grid; gap: 18px; max-width: 760px; margin-bottom: clamp(28px, 4vw, 48px); }
+    .center { margin-inline: auto; text-align: center; justify-items: center; }
+    .label { margin: 0; font: 700 13px/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
+    .lede { color: var(--soft); font-size: clamp(17px, 1.6vw, 19px); }
+    .lede :global(p) { margin: 0 0 0.8em; }
+    .lede :global(p:last-child) { margin-bottom: 0; }
+</style>

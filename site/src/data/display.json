@@ -1,0 +1,15 @@
+[
+  { "id": "brand", "text": "GlassTube" },
+  { "id": "open-1", "text": "A native YouTube client" },
+  { "id": "open-2", "text": "for KDE Plasma." },
+  { "id": "native", "text": "Native, not a web page." },
+  { "id": "speed", "text": "Faster than youtube.com." },
+  { "id": "watch", "text": "Watch." },
+  { "id": "keep", "text": "Keep what you watch." },
+  { "id": "shorts", "text": "Shorts, as a grid." },
+  { "id": "account", "text": "Your account." },
+  { "id": "desktop", "text": "Your desktop." },
+  { "id": "downloads", "text": "Downloads." },
+  { "id": "open-source", "text": "Open source." },
+  { "id": "docs", "text": "Documentation" }
+]

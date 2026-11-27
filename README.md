@@ -36,13 +36,34 @@ on the interface.
 
 ## Documentation
 
-- [Building](docs/building.md): every dependency, the engine, and running from the build folder.
+How it works:
+
 - [Architecture](docs/architecture.md): how the parts fit together, and where to find what.
+- [What it talks to](docs/network.md): every connection, what is sent, and when.
+- [Playback](docs/playback.md): yt-dlp's worker, choosing streams, the media cache, mpv.
 - [The engine](docs/engine.md): the Kotlin helper that talks to YouTube.
-- [Testing](docs/testing.md): running the tests without windows appearing on your screen.
+- [Glass, theme and motion](docs/rendering.md): KWin blur, following the Qt style, sizes, springs.
+- [Windows, tabs and pages](docs/interface.md): the window, tabs, pages, cards, the watch page, Shorts.
+- [Transcripts](docs/transcripts.md), [Comments](docs/comments.md), [Notes](docs/notes.md),
+  [Downloads](docs/downloads.md), [SponsorBlock and dislikes](docs/sponsorblock.md).
+
+Data and the desktop:
+
 - [Settings and files](docs/settings.md): what GlassTube keeps, and where.
+- [File formats](docs/formats.md): what is inside each of those files.
+- [Command line](docs/command-line.md): options, links, environment variables.
+- [MPRIS, notifications, one instance](docs/desktop.md): D-Bus, media keys, the systemd user service.
+
+Working on it:
+
+- [Building](docs/building.md): every dependency, the engine, and running from the build folder.
+- [Testing](docs/testing.md): running the tests without windows appearing on your screen.
 - [Decisions](docs/decisions.md): why some things are done the way they are.
+- [Speed measurements](docs/speed.md): how the comparison with youtube.com was measured.
 - [Contributing](CONTRIBUTING.md): how the code is written, and how to send changes.
+
+The same documentation, with a generated list of every setting and keyboard shortcut, is the website in `site/`
+(`cd site && npm install && npm run build`).
 
 ## Licence
 

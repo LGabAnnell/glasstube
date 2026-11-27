@@ -1,0 +1,90 @@
+---
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+import Base from '../layouts/Base.astro';
+import Display from '../components/Display.astro';
+import Shot from '../components/Shot.astro';
+import SectionHead from '../components/SectionHead.astro';
+import SpeedBars from '../components/SpeedBars.astro';
+import Keep from '../components/Keep.astro';
+import player from '../assets/shots/player.jpg';
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+<Base title="GlassTube: a native YouTube client for KDE Plasma">
+    <main>
+        <section class="open wrap">
+            <p class="chips rise"><span>Qt 6</span><span>C++20</span><span>libmpv</span><span>KWin blur</span><span>MIT</span></p>
+            <h1 class="title rise d1">
+                <Display id="open-1" as="span" size="clamp(30px, 6.2vw, 84px)" />
+                <Display id="open-2" as="span" size="clamp(30px, 6.2vw, 84px)" accent />
+            </h1>
+            <p class="lede rise d2">GlassTube is YouTube as a real Qt application. libmpv plays the video, KWin blurs your
+                desktop through the window, and every widget wears your Kvantum theme. It shows search results faster than
+                youtube.com, keeps transcripts and comments as files you own, and signs in to your Google account for
+                your subscriptions, playlists and Home.</p>
+            <div class="cta rise d3">
+                <a class="button accent" href={`${base}docs/development/building/`}>Get GlassTube</a>
+                <a class="button" href={`${base}docs/`}>Read the docs</a>
+            </div>
+            <div class="stage" id="stage">
+                <div class="glow" aria-hidden="true"></div>
+                <Shot src={player} alt="GlassTube playing Valve's Introducing Steam Deck, with Up next beside it and the KDE desktop blurred through the window." eager />
+            </div>
+        </section>
+
+        <section class="wrap band split" id="features">
+            <SectionHead label="Measured, not claimed" heading="speed">
+                <p>Both apps were started cold and signed out, handed the same address on the command line, and filmed
+                   at 30 frames a second from before launch. The browser even had its ad blocker on.</p>
+                <p>GlassTube asks YouTube for data, not a web page, and draws it with native Qt widgets. Nothing to lay
+                   out and no page scripts to run before the first picture.</p>
+            </SectionHead>
+            <div class="rise d2"><SpeedBars /></div>
+        </section>
+
+        <section class="wrap band" id="keep">
+            <SectionHead label="Transcripts · comments · notes" heading="keep">
+                <p>A video is more than its picture. GlassTube lets you read it, search it and keep it: the words, what
+                   people said about it, and what you thought while watching.</p>
+            </SectionHead>
+            <Keep />
+        </section>
+    </main>
+</Base>
+
+<script>
+    // the opening window starts tipped back and settles flat as the page scrolls
+    const stage = document.getElementById('stage');
+    if (stage && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        let ticking = false;
+        const tilt = () => {
+            const r = stage.getBoundingClientRect();
+            const k = Math.min(1, Math.max(0, (r.top - innerHeight * 0.12) / (innerHeight * 0.6)));
+            stage.style.setProperty('--tilt', k.toFixed(3));
+            ticking = false;
+        };
+        addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(tilt); } }, { passive: true });
+        tilt();
+    }
+</script>
+
+<style>
+    .open { display: grid; justify-items: center; text-align: center; padding-top: clamp(56px, 9vw, 120px); }
+    .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 0 28px; }
+    .chips span { font: 600 13px/1 var(--mono); padding: 8px 12px; border-radius: 999px; border: 1px solid var(--edge); background: var(--glass); color: var(--soft); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+    .title { margin: 0; display: grid; justify-items: center; gap: clamp(8px, 1.2vw, 16px); filter: drop-shadow(0 12px 40px rgba(0, 0, 0, 0.45)); }
+    .lede { max-width: 720px; margin: 30px 0 0; color: var(--soft); font-size: clamp(17px, 1.7vw, 20px); }
+    .cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 34px; }
+    .stage { --tilt: 1; position: relative; width: 100%; margin-top: clamp(48px, 7vw, 90px); perspective: 1800px; }
+    .stage :global(.shot) {
+        transform: rotateX(calc(var(--tilt) * 16deg)) scale(calc(1 - var(--tilt) * 0.06));
+        transform-origin: 50% 0;
+        transition: transform 0.12s linear;
+    }
+    .glow { position: absolute; inset: 8% 6% -4%; border-radius: 40px; background: radial-gradient(60% 60% at 50% 40%, color-mix(in srgb, var(--accent) 42%, transparent), transparent 70%); filter: blur(60px); opacity: 0.55; z-index: -1; }
+    .band { padding-top: clamp(90px, 12vw, 160px); }
+    .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(28px, 5vw, 72px); align-items: center; }
+    .split :global(.head) { margin-bottom: 0; }
+    @media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
+    @media (prefers-reduced-motion: reduce) { .stage { --tilt: 0; } }
+</style>

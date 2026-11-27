@@ -1,0 +1,158 @@
+---
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+// A docs page: the sidebar with search, the page, and the page's contents.
+import Base from './Base.astro';
+import '../styles/prose.css';
+import { groups } from '../data/docs';
+import type { MarkdownHeading } from 'astro';
+interface Near { slug: string; title: string }
+interface Props { title: string; group: string; slug: string; description?: string; headings?: MarkdownHeading[]; prev?: Near; next?: Near; have: string[] }
+const { title, group, slug, description, headings = [], prev, next, have } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const href = (s: string) => `${base}docs/${s}/`;
+---
+<Base title={`${title} · GlassTube docs`} description={description} current="docs">
+    <div class="docs wrap">
+        <aside class="side">
+            <details class="menu glass" open>
+                <summary>Contents</summary>
+                <div class="search" data-base={base}>
+                    <input type="search" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off" />
+                    <ol class="results" hidden></ol>
+                </div>
+                <nav aria-label="Documentation">
+                    {groups.map((g) => (
+                        <div class="group">
+                            <p>{g.name}</p>
+                            <ul>
+                                {g.pages.map((p) => (
+                                    <li>{have.includes(p.slug)
+                                        ? <a href={href(p.slug)} aria-current={p.slug === slug ? 'page' : undefined}>{p.title}</a>
+                                        : <span class="soon" title="Being written">{p.title}</span>}</li>
+                                ))}
+                            </ul>
+                        </div>
+                    ))}
+                </nav>
+            </details>
+        </aside>
+
+        <article class="page" data-pagefind-body>
+            <p class="crumb">{group}</p>
+            <h1>{title}</h1>
+            {description && <p class="desc">{description}</p>}
+            <div class="prose"><slot /></div>
+            <nav class="near" aria-label="Previous and next">
+                {prev ? <a class="glass" href={href(prev.slug)}><small>Previous</small>{prev.title}</a> : <span></span>}
+                {next && <a class="glass next" href={href(next.slug)}><small>Next</small>{next.title}</a>}
+            </nav>
+        </article>
+
+        {toc.length > 1 && (
+            <aside class="toc" aria-label="On this page">
+                <p>On this page</p>
+                <ul>{toc.map((h) => <li class={`d${h.depth}`}><a href={`#${h.slug}`}>{h.text}</a></li>)}</ul>
+            </aside>
+        )}
+    </div>
+</Base>
+
+<script>
+    // on a phone the contents start closed
+    if (matchMedia('(max-width: 900px)').matches) document.querySelector('.menu')?.removeAttribute('open');
+
+    // the heading being read is marked in "On this page": the last one that has reached the top
+    const marks = [...document.querySelectorAll<HTMLAnchorElement>('.toc a')]
+        .map((a) => ({ a, h: document.getElementById(decodeURIComponent(a.hash.slice(1))) }))
+        .filter((m): m is { a: HTMLAnchorElement; h: HTMLElement } => !!m.h);
+    if (marks.length) {
+        let ticking = false;
+        const mark = () => {
+            ticking = false;
+            let on = marks[0];
+            for (const m of marks) if (m.h.getBoundingClientRect().top < 130) on = m;
+            marks.forEach((m) => m.a.classList.toggle('on', m === on));
+        };
+        addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(mark); } }, { passive: true });
+        mark();
+    }
+
+    // search, with Pagefind's index (made after the build; absent while developing)
+    const box = document.querySelector<HTMLElement>('.search');
+    const input = box?.querySelector('input');
+    const list = box?.querySelector<HTMLOListElement>('.results');
+    let pagefind: any;
+    input?.addEventListener('input', async () => {
+        const q = input.value.trim();
+        if (!q) { list!.hidden = true; return; }
+        try {
+            if (!pagefind) {
+                pagefind = await import(/* @vite-ignore */ `${box!.dataset.base}pagefind/pagefind.js`);
+                await pagefind.options({ baseUrl: box!.dataset.base });
+            }
+        }
+        catch { list!.innerHTML = '<li class="none">Search works on the built site.</li>'; list!.hidden = false; return; }
+        const found = await pagefind.debouncedSearch(q, {}, 180);
+        if (found === null) return;
+        const data = await Promise.all(found.results.slice(0, 8).map((r: any) => r.data()));
+        list!.innerHTML = data.length
+            ? data.map((d: any) => `<li><a href="${d.url}"><b>${d.meta.title ?? ''}</b><span>${d.excerpt}</span></a></li>`).join('')
+            : '<li class="none">Nothing found.</li>';
+        list!.hidden = false;
+    });
+</script>
+
+<style>
+    .docs { display: grid; grid-template-columns: 240px minmax(0, 1fr) 200px; gap: clamp(24px, 3vw, 44px); padding-top: 36px; align-items: start; }
+    .side { position: sticky; top: 96px; max-height: calc(100vh - 116px); overflow: auto; border-radius: var(--radius); scrollbar-width: thin; }
+    .menu { padding: 16px 14px 18px; border-radius: var(--radius); }
+    .menu summary { display: none; }
+    .group p { margin: 18px 10px 6px; font: 700 12px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+    .group:first-child p { margin-top: 12px; }
+    .group ul { list-style: none; margin: 0; padding: 0; }
+    .group a, .group .soon { display: block; padding: 6px 10px; border-radius: 10px; font-size: 15px; color: var(--soft); line-height: 1.35; }
+    .group a:hover { background: var(--glass); color: var(--ink); }
+    .group a[aria-current='page'] { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--ink); box-shadow: inset 2px 0 0 var(--accent); }
+    .group .soon { color: var(--dim); opacity: 0.6; }
+
+    .search { position: relative; }
+    .search input { width: 100%; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--edge); background: rgba(0, 0, 0, 0.25); color: var(--ink); font: 15px var(--font); }
+    .search input:focus { outline: none; border-color: var(--accent); }
+    .results { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+    .results :global(a) { display: grid; gap: 2px; padding: 8px 10px; border-radius: 10px; color: var(--soft); font-size: 13px; line-height: 1.45; }
+    .results :global(a:hover) { background: var(--glass); }
+    .results :global(b) { color: var(--ink); font-size: 14px; }
+    .results :global(mark) { background: none; color: var(--accent); font-weight: 700; }
+    .results :global(.none) { padding: 6px 10px; color: var(--dim); font-size: 14px; }
+
+    .page { min-width: 0; max-width: 860px; }
+    .crumb { margin: 6px 0 10px; font: 700 13px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+    h1 { margin: 0 0 14px; font-size: clamp(32px, 4vw, 46px); line-height: 1.12; letter-spacing: -0.01em; }
+    .desc { margin: 0 0 30px; font-size: 19px; color: var(--soft); }
+    .near { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 60px; }
+    .near a { display: grid; gap: 4px; padding: 16px 20px; border-radius: var(--radius-s); color: var(--ink); font-weight: 600; }
+    .near a:hover { border-color: var(--rim); }
+    .near small { color: var(--dim); font-weight: 500; font-size: 13px; }
+    .near .next { text-align: right; grid-column: 2; }
+
+    .toc { position: sticky; top: 104px; font-size: 14px; }
+    .toc p { margin: 0 0 10px; font: 700 12px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); }
+    .toc ul { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--edge); }
+    .toc a { display: block; padding: 5px 0 5px 14px; margin-left: -1px; color: var(--dim); border-left: 2px solid transparent; line-height: 1.4; }
+    .toc .d3 a { padding-left: 26px; font-size: 13px; }
+    .toc a:hover { color: var(--ink); }
+    .toc a.on { color: var(--accent); border-left-color: var(--accent); }
+
+    @media (max-width: 1180px) { .docs { grid-template-columns: 240px minmax(0, 1fr); } .toc { display: none; } }
+    @media (max-width: 900px) {
+        .docs { grid-template-columns: 1fr; padding-top: 20px; }
+        .side { position: static; max-height: none; overflow: visible; }
+        .menu summary { display: flex; justify-content: space-between; align-items: center; cursor: pointer; font-weight: 600; padding: 4px 6px; list-style: none; }
+        .menu summary::-webkit-details-marker { display: none; }
+        .menu summary::after { content: "▾"; color: var(--accent); transition: transform 0.2s; }
+        .menu[open] summary::after { transform: rotate(180deg); }
+        .menu[open] summary { margin-bottom: 12px; }
+    }
+</style>

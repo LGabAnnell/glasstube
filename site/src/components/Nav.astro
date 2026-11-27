@@ -1,0 +1,35 @@
+---
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+// The bar along the top: glass over the page, as the app's own header sits over its window.
+import Display from './Display.astro';
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+interface Props { current?: 'home' | 'docs' }
+const { current = 'home' } = Astro.props;
+---
+<header class="nav">
+    <div class="wrap bar glass">
+        <a class="brand" href={base} aria-label="GlassTube, home"><Display id="brand" as="span" size="26px" /></a>
+        <nav aria-label="Main">
+            <a href={`${base}#features`} class:list={{ on: current === 'home' }}>Features</a>
+            <a href={`${base}docs/`} class:list={{ on: current === 'docs' }}>Docs</a>
+            <a href={`${base}docs/development/contributing/`}>Contribute</a>
+        </nav>
+        <a class="button accent get" href={`${base}docs/development/building/`}>Get GlassTube</a>
+    </div>
+</header>
+
+<style>
+    .nav { position: sticky; top: 12px; z-index: 20; }
+    .bar { display: flex; align-items: center; gap: 28px; padding: 10px 12px 10px 22px; border-radius: 999px; margin-top: 12px; }
+    .brand { color: var(--ink); display: flex; }
+    nav { display: flex; gap: 24px; margin-left: auto; font-weight: 500; }
+    nav a { color: var(--soft); }
+    nav a:hover, nav a.on { color: var(--ink); }
+    .get { padding: 9px 18px; }
+    @media (max-width: 720px) {
+        .bar { gap: 14px; padding-left: 16px; }
+        nav { gap: 14px; font-size: 15px; }
+        nav a:nth-child(3), .get { display: none; }
+    }
+</style>

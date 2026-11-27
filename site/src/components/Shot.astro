@@ -1,0 +1,35 @@
+---
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+// A picture of the app (or a silent loop of it), framed in glass. Pictures come in several sizes and formats, so
+// a phone does not download the 2100-pixel original.
+import { Picture } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+interface Props {
+    src: ImageMetadata;
+    alt: string;
+    loop?: { webm?: string; mp4?: string };  // under public/media, played only while on screen
+    sizes?: string;
+    eager?: boolean;
+    class?: string;
+}
+const { src, alt, loop, sizes = '(min-width: 1240px) 1200px, 100vw', eager = false, class: cls = '' } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+<figure class:list={['shot glass frame', cls]}>
+    {loop ? (
+        <video data-loop muted playsinline loop preload="none" aria-label={alt} poster={src.src} width={src.width} height={src.height}>
+            {loop.webm && <source src={`${base}media/${loop.webm}`} type="video/webm" />}
+            {loop.mp4 && <source src={`${base}media/${loop.mp4}`} type="video/mp4" />}
+        </video>
+    ) : (
+        <Picture src={src} alt={alt} formats={['avif', 'webp']} widths={[640, 960, 1400, 2100]} sizes={sizes}
+                 loading={eager ? 'eager' : 'lazy'} fetchpriority={eager ? 'high' : 'auto'} />
+    )}
+    <slot />
+</figure>
+
+<style>
+    .shot { margin: 0; }
+    .shot :global(img), .shot video { width: 100%; height: auto; border-radius: calc(var(--radius) - 10px); background: #0c0f18; }
+</style>

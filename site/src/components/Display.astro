@@ -1,0 +1,24 @@
+---
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+// A display heading in Pricedown, drawn as artwork (src/generated/display.json, made by scripts/headings.mjs).
+// The real words are in the page for screen readers and search; the drawing is hidden from them.
+// `size` is the height of the drawn line; on a narrow screen it shrinks to fit the width.
+import headings from '../generated/display.json';
+interface Props { id: string; as?: string; size?: string; class?: string; accent?: boolean }
+const { id, as: Tag = 'h2', size = '1em', class: cls = '', accent = false } = Astro.props;
+const h = (headings as Record<string, { text: string; d: string; x: number; y: number; w: number; h: number }>)[id];
+if (!h) throw new Error(`no drawn heading "${id}": add it to src/data/display.json and run npm run headings`);
+---
+<Tag class:list={['display', cls, { accent }]}>
+    <span class="sr-only">{h.text}</span>
+    <svg viewBox={`${h.x} ${h.y} ${h.w} ${h.h}`} style={`width:calc(${size} * ${(h.w / h.h).toFixed(4)});aspect-ratio:${h.w}/${h.h}`} aria-hidden="true" focusable="false">
+        <path d={h.d} fill="currentColor" />
+    </svg>
+</Tag>
+
+<style>
+    .display { margin: 0; line-height: 1; color: var(--ink); font-size: inherit; }
+    .display svg { display: block; max-width: 100%; height: auto; }
+    .display.accent { color: var(--accent); }
+</style>

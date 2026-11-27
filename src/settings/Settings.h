@@ -62,7 +62,7 @@ namespace Player
 {
 inline const Setting<bool> autoplay {"player/autoplay", true}; // play what comes next when a video ends
 inline const Setting<double> countdown {"player/countdown", 6.0}; // seconds the end screen waits before it does
-inline const Setting<int> volume {"player/volume", 100};
+inline const Setting<int> volume {"player/volume", 100}; // loudness, in percent
 inline const Setting<bool> theater {"player/theater", false}; // the last watch page was in theater mode
 inline const Setting<double> theaterShare {"player/theaterShare", -1.0}; // in theater mode, how much room the panels below got; -1: not chosen
 inline const Setting<int> panelWidth {"player/panel", 400}; // width of the side panel beside the video
@@ -73,55 +73,55 @@ inline const Setting<bool> replayHeat {"player/heat", true}; // the "most replay
 inline const Setting<QString> whenLeft {"player/leave", QStringLiteral("pip")};
 inline const Setting<bool> timedComments {"comments/over", false}; // comments about a moment appear over the video
 inline const Setting<bool> dislikes {"ryd/enabled", true}; // dislike counts from Return YouTube Dislike
-inline const Setting<QSize> pipSize {"pip/size", QSize(480, 270)};
+inline const Setting<QSize> pipSize {"pip/size", QSize(480, 270)}; // size of the picture-in-picture window, in pixels
 }
 
 namespace Captions
 {
-inline const Setting<int> background {"captions/back", 0}; // CaptionStyle::Back
-inline const Setting<double> scale {"captions/scale", 1.0};
+inline const Setting<int> background {"captions/back", 0}; // how plain captions are backed: 0 glass, 1 box, 2 outline, 3 drawn as youtube.com draws them
+inline const Setting<double> scale {"captions/scale", 1.0}; // caption size, times a size that follows the picture's height; 0.5 to 2.5
 inline const Setting<bool> authoredStyle {"captions/authored", true}; // colors and places the video's own captions ask for
 inline const Setting<bool> wordByWord {"captions/words", true}; // automatic captions appear as they are spoken
-inline const Setting<bool> bold {"captions/bold", true};
-inline const Setting<QString> color {"captions/color", QStringLiteral("#ffffff")};
+inline const Setting<bool> bold {"captions/bold", true}; // plain captions in bold
+inline const Setting<QString> color {"captions/color", QStringLiteral("#ffffff")}; // text color of plain captions
 inline const Setting<QPointF> place {"captions/place", QPointF(0.5, 0.94)}; // where they sit after being dragged, in parts of the picture
 // The options youtube.com offers for captions; -1 means "as the video says".
-inline const Setting<int> font {"captions/yt/font", 0};
-inline const Setting<double> size {"captions/yt/size", 1.0};
-inline const Setting<QString> textColor {"captions/yt/ink", QString()};
-inline const Setting<QString> backgroundColor {"captions/yt/back", QString()};
-inline const Setting<QString> windowColor {"captions/yt/window", QString()};
-inline const Setting<double> textOpacity {"captions/yt/inkAlpha", -1.0};
-inline const Setting<double> backgroundOpacity {"captions/yt/backAlpha", -1.0};
-inline const Setting<double> windowOpacity {"captions/yt/windowAlpha", -1.0};
-inline const Setting<int> edge {"captions/yt/edge", -1};
+inline const Setting<int> font {"captions/yt/font", 0}; // 0: as the video has it, else one of youtube.com's fonts, 1 to 7
+inline const Setting<double> size {"captions/yt/size", 1.0}; // times youtube.com's size; 0.5 to 4
+inline const Setting<QString> textColor {"captions/yt/ink", QString()}; // text color; empty: as the video says
+inline const Setting<QString> backgroundColor {"captions/yt/back", QString()}; // background color; empty: as the video says
+inline const Setting<QString> windowColor {"captions/yt/window", QString()}; // window color; empty: as the video says
+inline const Setting<double> textOpacity {"captions/yt/inkAlpha", -1.0}; // text opacity, 0 to 1; -1: as the video says
+inline const Setting<double> backgroundOpacity {"captions/yt/backAlpha", -1.0}; // background opacity, 0 to 1; -1: as the video says
+inline const Setting<double> windowOpacity {"captions/yt/windowAlpha", -1.0}; // window opacity, 0 to 1; -1: as the video says
+inline const Setting<int> edge {"captions/yt/edge", -1}; // -1: as the video says; 0 none, 1 hard shadow, 2 raised, 3 outline, 4 soft shadow
 }
 
 namespace CommentExport
 {
 /// "all", "first" (the first `count`) or "part" (`from` to `to`).
 inline const Setting<QString> portion {"comments/portion", QStringLiteral("first")};
-inline const Setting<int> count {"comments/count", 200};
-inline const Setting<int> from {"comments/from", 1};
-inline const Setting<int> to {"comments/to", 100};
-inline const Setting<bool> replies {"comments/replies", true};
+inline const Setting<int> count {"comments/count", 200}; // how many, when saving "first"
+inline const Setting<int> from {"comments/from", 1}; // first comment, when saving "part"
+inline const Setting<int> to {"comments/to", 100}; // last comment, when saving "part"
+inline const Setting<bool> replies {"comments/replies", true}; // save replies too
 inline const Setting<int> repliesEach {"comments/each", 0}; // 0: all replies of each comment
 }
 
 namespace Downloads
 {
-inline const Setting<bool> audioOnly {"download/audioOnly", false};
+inline const Setting<bool> audioOnly {"download/audioOnly", false}; // download the sound only
 inline const Setting<int> height {"download/height", 1080}; // 0: the best there is
-inline const Setting<QString> container {"download/container", QStringLiteral("mp4")};
-inline const Setting<QString> audioFormat {"download/audio", QStringLiteral("m4a")};
-inline const Setting<bool> embedSubtitles {"download/embedSubs", true};
-inline const Setting<bool> metadata {"download/metadata", true};
-inline const Setting<bool> thumbnailCover {"download/thumbnail", true};
-inline const Setting<bool> thumbnailFile {"download/thumbnailFile", false};
-inline const Setting<bool> removeSponsors {"download/sponsors", false};
+inline const Setting<QString> container {"download/container", QStringLiteral("mp4")}; // "mp4", "mkv" or "webm"
+inline const Setting<QString> audioFormat {"download/audio", QStringLiteral("m4a")}; // sound-only format: "m4a", "opus", "mp3", "flac" or "wav"
+inline const Setting<bool> embedSubtitles {"download/embedSubs", true}; // subtitles inside the file
+inline const Setting<bool> metadata {"download/metadata", true}; // title, channel, description and chapters written into the file
+inline const Setting<bool> thumbnailCover {"download/thumbnail", true}; // the video's picture as the file's cover
+inline const Setting<bool> thumbnailFile {"download/thumbnailFile", false}; // the picture as a .jpg beside the file
+inline const Setting<bool> removeSponsors {"download/sponsors", false}; // cut out the parts SponsorBlock marks as sponsor or self-promotion
 /// Empty until chosen; see downloadFolder().
 inline const Setting<QString> folder {"download/folder", QString()};
-inline const Setting<int> atOnce {"downloads/atOnce", 2};
+inline const Setting<int> atOnce {"downloads/atOnce", 2}; // downloads that run at the same time
 inline const Setting<qlonglong> speedLimit {"downloads/limit", 0}; // bytes per second; 0: none
 /// Where downloads go: the chosen folder, else the Videos folder, else home.
 QString downloadFolder();
@@ -130,41 +130,42 @@ QString downloadFolder();
 namespace Look
 {
 inline const Setting<int> glass {"look/glass", 50}; // how much of the desktop shows through, in percent
-inline const Setting<double> cardScale {"look/cards", 1.0};
+inline const Setting<double> cardScale {"look/cards", 1.0}; // size of video cards, 0.5 to 2.2
 inline const Setting<bool> previews {"look/previews", true}; // silent previews when resting on a card
 inline const Setting<bool> cardMenu {"look/cardMenu", true}; // the arrow with transcript, comments and download on cards
-inline const Setting<bool> restoreTabs {"look/restore", true};
-/// Per window width class ("narrow", "wide", ...): how the sidebar was left, as Shell::Side.
+inline const Setting<bool> restoreTabs {"look/restore", true}; // open the tabs that were open when GlassTube was last closed
+/// Per window width class ("mini", "compact", "medium", "wide", "ultra"): how the sidebar was left, as
+/// Shell::Side: 0 hidden, 1 icons, 2 full, 3 drawer.
 inline const SettingFamily<int> sidebar {"sidebar/", 0};
 }
 
 namespace Home
 {
-inline const Setting<bool> continueWatching {"home/continue", true};
-inline const Setting<bool> shortsRow {"home/shorts", true};
+inline const Setting<bool> continueWatching {"home/continue", true}; // the "Continue watching" row on Home
+inline const Setting<bool> shortsRow {"home/shorts", true}; // the Shorts row on Home
 inline const Setting<bool> picks {"home/picks", true}; // picks from what was watched here
-inline const Setting<bool> somethingDifferent {"home/different", true};
+inline const Setting<bool> somethingDifferent {"home/different", true}; // the "Something different" row on Home
 }
 
 namespace Notes
 {
 inline const Setting<int> lastColor {"notes/color", 0}; // a new note starts in the color of the last one
-inline const Setting<bool> pauseWhileWriting {"notes/pause", true};
+inline const Setting<bool> pauseWhileWriting {"notes/pause", true}; // pause the video while a note is written
 }
 
 namespace Notify
 {
-inline const Setting<bool> enabled {"notify/on", false};
-inline const Setting<bool> videos {"notify/videos", true};
-inline const Setting<bool> live {"notify/live", true};
-inline const Setting<bool> premieres {"notify/premieres", false};
-inline const Setting<bool> shorts {"notify/shorts", false};
+inline const Setting<bool> enabled {"notify/on", false}; // notifications about subscriptions at all
+inline const Setting<bool> videos {"notify/videos", true}; // new videos
+inline const Setting<bool> live {"notify/live", true}; // live streams
+inline const Setting<bool> premieres {"notify/premieres", false}; // premieres
+inline const Setting<bool> shorts {"notify/shorts", false}; // new Shorts
 inline const Setting<bool> bell {"notify/bell", true}; // everything else in YouTube's bell, such as replies
-inline const Setting<int> minutes {"notify/minutes", 10};
-inline const Setting<bool> quietHours {"notify/quiet", false};
-inline const Setting<QString> quietFrom {"notify/quietFrom", QStringLiteral("23:00")};
-inline const Setting<QString> quietTo {"notify/quietTo", QStringLiteral("07:00")};
-inline const Setting<QStringList> mutedChannels {"notify/muted", QStringList()};
+inline const Setting<int> minutes {"notify/minutes", 10}; // how often to look, in minutes; 5 to 240
+inline const Setting<bool> quietHours {"notify/quiet", false}; // no notifications between quietFrom and quietTo
+inline const Setting<QString> quietFrom {"notify/quietFrom", QStringLiteral("23:00")}; // "HH:mm"
+inline const Setting<QString> quietTo {"notify/quietTo", QStringLiteral("07:00")}; // "HH:mm"
+inline const Setting<QStringList> mutedChannels {"notify/muted", QStringList()}; // names of channels never announced
 }
 
 namespace Screenshots
@@ -183,13 +184,14 @@ inline const Setting<bool> comments {"shorts/comments", true}; // comments besid
 
 namespace SponsorBlock
 {
-inline const Setting<bool> enabled {"sponsorblock/enabled", true};
-/// Per category: what to do with its parts, as SponsorBlock::Action. Each category has its own default.
+inline const Setting<bool> enabled {"sponsorblock/enabled", true}; // skip, mark or ask about parts from SponsorBlock
+/// Per category ("sponsorblock/sponsor", ...): what to do with its parts, as SponsorBlock::Action: 0 off, 1 mark,
+/// 2 ask, 3 skip. Each category has its own default.
 inline const SettingFamily<int> actions {"sponsorblock/", 0};
 /// The private id this computer submits with; made once.
 inline const Setting<QString> userId {"sponsorblock/userID", QString()};
-inline const Setting<QString> name {"sponsorblock/name", QString()};
-inline const Setting<QString> lastCategory {"sponsorblock/lastCategory", QStringLiteral("sponsor")};
+inline const Setting<QString> name {"sponsorblock/name", QString()}; // the public name shown on SponsorBlock's leaderboard; empty: none
+inline const Setting<QString> lastCategory {"sponsorblock/lastCategory", QStringLiteral("sponsor")}; // the kind of part chosen last when marking one
 inline const Setting<bool> understood {"sponsorblock/understood", false}; // the note before the first submission was read
 inline const Setting<QStringList> submitted {"sponsorblock/mine", QStringList()}; // ids of the parts sent from here
 inline const SettingFamily<int> votes {"sponsorblock/votes/", 0}; // per part: 1 up, -1 down
@@ -197,7 +199,7 @@ inline const SettingFamily<int> votes {"sponsorblock/votes/", 0}; // per part: 1
 
 namespace Transcripts
 {
-inline const Setting<bool> keepAutomatically {"transcripts/automatic", false};
-inline const Setting<QString> language {"transcripts/language", QString()};
+inline const Setting<bool> keepAutomatically {"transcripts/automatic", false}; // keep the transcript of every video watched
+inline const Setting<QString> language {"transcripts/language", QString()}; // language of transcripts fetched without opening the video; empty: the video's own
 }
 }

@@ -1,0 +1,45 @@
+---
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+// The docs' front page: every group as a glass card.
+import Base from '../../layouts/Base.astro';
+import Display from '../../components/Display.astro';
+import { groups } from '../../data/docs';
+import { pages } from '../../data/pages';
+const have = new Set((await pages()).map((p) => p.slug));
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+<Base title="Documentation · GlassTube" current="docs">
+    <main class="wrap">
+        <header class="top">
+            <Display id="docs" as="h1" size="clamp(40px, 6vw, 76px)" />
+            <p>How GlassTube is built, how each part works, and every file, setting and key it uses.</p>
+        </header>
+        <div class="cards">
+            {groups.map((g, i) => (
+                <section class={`card glass rise d${i % 3}`}>
+                    <h2>{g.name}</h2>
+                    <p>{g.blurb}</p>
+                    <ul>
+                        {g.pages.map((p) => (
+                            <li>{have.has(p.slug) ? <a href={`${base}docs/${p.slug}/`}>{p.title}</a> : <span>{p.title}</span>}</li>
+                        ))}
+                    </ul>
+                </section>
+            ))}
+        </div>
+    </main>
+</Base>
+
+<style>
+    .top { display: grid; justify-items: center; text-align: center; gap: 16px; padding: clamp(48px, 7vw, 90px) 0 clamp(36px, 5vw, 60px); }
+    .top p { margin: 0; color: var(--soft); font-size: 19px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; }
+    .card { padding: 26px 26px 22px; }
+    .card h2 { margin: 0 0 6px; font-size: 21px; }
+    .card > p { margin: 0 0 14px; color: var(--soft); font-size: 15px; }
+    .card ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+    .card a, .card span { display: block; padding: 5px 0; font-size: 15px; }
+    .card span { color: var(--dim); opacity: 0.6; }
+    @media (max-width: 400px) { .cards { grid-template-columns: 1fr; } }
+</style>

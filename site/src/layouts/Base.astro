@@ -1,0 +1,49 @@
+---
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+import '../styles/tokens.css';
+import '../styles/glass.css';
+import Background from '../components/Background.astro';
+import Nav from '../components/Nav.astro';
+interface Props { title: string; description?: string; current?: 'home' | 'docs' }
+const { title, description = 'GlassTube: a native YouTube client for KDE Plasma. Qt 6, libmpv, KWin blur, your Kvantum theme. MIT licensed.', current = 'home' } = Astro.props;
+---
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#090c16" />
+</head>
+<body>
+    <Background />
+    <Nav current={current} />
+    <slot />
+    <footer class="foot">
+        <div class="wrap">
+            <p>GlassTube is MIT licensed. It is an independent project, not made by or affiliated with YouTube or Google; YouTube is a trademark of Google LLC.</p>
+        </div>
+    </footer>
+    <script>
+        // things rise in, and glass catches the light, as they come into view; clips play only while visible
+        const io = new IntersectionObserver((entries) => {
+            for (const e of entries) if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+        }, { threshold: 0.18 });
+        document.querySelectorAll('.rise, .glass').forEach((el) => io.observe(el));
+        const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const clips = new IntersectionObserver((entries) => {
+            for (const e of entries) {
+                const v = e.target as HTMLVideoElement;
+                if (e.isIntersecting) v.play().catch(() => {}); else v.pause();
+            }
+        }, { threshold: 0.35 });
+        document.querySelectorAll('video[data-loop]').forEach((v) => (still ? ((v as HTMLVideoElement).controls = true) : clips.observe(v)));
+    </script>
+</body>
+</html>
+
+<style>
+    .foot { color: var(--dim); font-size: 14px; padding: 60px 0 50px; }
+</style>

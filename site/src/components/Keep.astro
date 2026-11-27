@@ -1,0 +1,121 @@
+---
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+// Transcripts, comments and notes: three tabs, each a picture of the app and what it does.
+// Every sentence here is checked against the code (src/transcripts, src/comments, src/notes).
+import Shot from './Shot.astro';
+import transcripts from '../assets/shots/transcripts.jpg';
+import comments from '../assets/shots/comments.jpg';
+import notes from '../assets/shots/notes.jpg';
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const tabs = [
+    { id: 'transcripts', name: 'Transcripts', shot: transcripts, alt: 'The Transcripts page: kept transcripts on the left, the Steam Deck one open, searched for “deck”.' },
+    { id: 'comments', name: 'Comments', shot: comments, alt: 'The Comments page: a saved comment section of Linux in 100 Seconds, searched for “kernel”.' },
+    { id: 'notes', name: 'Notes', shot: notes, alt: 'Writing a note at 0:06 in Linux in 100 Seconds, with its colour and a #history tag.' },
+];
+---
+<div class="keep">
+    <div class="tabs glass rise" role="tablist" aria-label="What you can keep">
+        {tabs.map((t, i) => (
+            <button role="tab" id={`tab-${t.id}`} aria-controls={`panel-${t.id}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1}>{t.name}</button>
+        ))}
+        <span class="slider" aria-hidden="true"></span>
+    </div>
+
+    <section id="panel-transcripts" role="tabpanel" aria-labelledby="tab-transcripts" class="panel">
+        <Shot src={transcripts} alt={tabs[0].alt} sizes="(min-width: 1100px) 760px, 100vw" />
+        <div class="text">
+            <h3>Read the video, then search all of them.</h3>
+            <p>The transcript opens in a tab beside the player. Every line is a moment: click it and the video jumps
+               there. As it plays, the line being spoken stays lit and the list scrolls along with it.</p>
+            <p>Keep a transcript with a right-click, or tell GlassTube to keep the transcript of everything you watch.
+               Kept transcripts live on their own page, in groups and with tags. Find a word in one, or search every
+               transcript you have from a single box.</p>
+            <p>Export one, a group, or all of them, together or as separate files.</p>
+            <a class="more" href={`${base}docs/internals/transcripts/`}>How transcripts work&nbsp;→</a>
+        </div>
+    </section>
+
+    <section id="panel-comments" role="tabpanel" aria-labelledby="tab-comments" class="panel" hidden>
+        <Shot src={comments} alt={tabs[1].alt} sizes="(min-width: 1100px) 760px, 100vw" />
+        <div class="text">
+            <h3>Save a comment section. Search it offline.</h3>
+            <p>Comments sit in a tab beside the video, not a scroll away under it. Search them by word, or by
+               <code>@name</code> to find what one person said.</p>
+            <p>Save the whole section or just a stretch of it, with replies if you want them. They arrive at about
+               forty a second and you can stop whenever you have enough. Saved sections are plain files on your disk,
+               listed on the Comments page and searchable like the live ones.</p>
+            <a class="more" href={`${base}docs/internals/comments/`}>How comments work&nbsp;→</a>
+        </div>
+    </section>
+
+    <section id="panel-notes" role="tabpanel" aria-labelledby="tab-notes" class="panel" hidden>
+        <Shot src={notes} alt={tabs[2].alt} sizes="(min-width: 1100px) 760px, 100vw" />
+        <div class="text">
+            <h3>Notes that know the second they were written.</h3>
+            <p>Press <kbd>N</kbd> while watching. The note is pinned to that moment, takes one of eight colours and
+               any number of <code>#tags</code>, and shows up as a coloured mark on the seek bar.</p>
+            <p>Export the notes of one video, or all of them, as Markdown. Every timestamp links back to the second:</p>
+            <pre class="terminal md" aria-label="Markdown export"><span class="h">## Linux in 100 Seconds</span>
+
+<span class="i">*Fireship*</span>
+
+- **[0:06](https://www.youtube.com/watch?v=rrB13utjYV4&amp;t=6s)** · Purple: Linus Torvalds, Helsinki, 1991. <span class="t">`#history`</span></pre>
+            <a class="more" href={`${base}docs/internals/notes/`}>How notes work&nbsp;→</a>
+        </div>
+    </section>
+</div>
+
+<script>
+    for (const list of document.querySelectorAll<HTMLElement>('.keep [role=tablist]')) {
+        const tabs = [...list.querySelectorAll<HTMLButtonElement>('[role=tab]')];
+        const slider = list.querySelector<HTMLElement>('.slider')!;
+        const place = (t: HTMLElement) => { slider.style.width = `${t.offsetWidth}px`; slider.style.transform = `translateX(${t.offsetLeft}px)`; };
+        const pick = (t: HTMLButtonElement, focus = false) => {
+            for (const o of tabs) {
+                const on = o === t;
+                o.setAttribute('aria-selected', String(on));
+                o.tabIndex = on ? 0 : -1;
+                document.getElementById(o.getAttribute('aria-controls')!)!.hidden = !on;
+            }
+            place(t);
+            if (focus) t.focus();
+        };
+        tabs.forEach((t, i) => {
+            t.addEventListener('click', () => pick(t));
+            t.addEventListener('keydown', (e) => {
+                const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+                if (d) { e.preventDefault(); pick(tabs[(i + d + tabs.length) % tabs.length], true); }
+            });
+        });
+        const start = () => place(tabs.find((t) => t.getAttribute('aria-selected') === 'true')!);
+        start();
+        addEventListener('resize', start);
+        document.fonts?.ready.then(start);
+    }
+</script>
+
+<style>
+    .keep { display: grid; gap: 26px; }
+    .tabs { position: relative; display: inline-flex; justify-self: start; padding: 6px; border-radius: 999px; gap: 4px; }
+    .tabs button {
+        position: relative; z-index: 1; border: 0; background: none; cursor: pointer;
+        padding: 10px 22px; border-radius: 999px; color: var(--soft); font: 600 16px/1 var(--font);
+        transition: color 0.25s;
+    }
+    .tabs button[aria-selected='true'] { color: var(--accent-ink); }
+    .slider { position: absolute; left: 0; top: 6px; bottom: 6px; border-radius: 999px; background: var(--accent); transition: transform 0.45s var(--spring), width 0.45s var(--spring); }
+    .panel { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: clamp(24px, 3.5vw, 48px); align-items: center; }
+    .panel[hidden] { display: none; }
+    .panel:not([hidden]) { animation: show 0.6s var(--spring); }
+    @keyframes show { from { opacity: 0; transform: translateY(14px); } }
+    .text h3 { margin: 0 0 14px; font-size: clamp(22px, 2.2vw, 28px); line-height: 1.25; }
+    .text p { color: var(--soft); margin: 0 0 14px; }
+    .text code, .text kbd { font-size: 0.88em; padding: 2px 7px; border-radius: 6px; background: rgba(255, 255, 255, 0.08); border: 1px solid var(--edge); color: var(--ink); }
+    .more { display: inline-block; margin-top: 6px; font-weight: 600; }
+    .md { font-size: 13px; line-height: 1.6; padding: 16px 18px; margin: 4px 0 16px; white-space: pre-wrap; word-break: break-word; }
+    .md .h { color: var(--accent); font-weight: 700; }
+    .md .i { color: var(--soft); font-style: italic; }
+    .md .t { color: #c3a6f0; }
+    @media (max-width: 900px) { .panel { grid-template-columns: 1fr; } }
+</style>

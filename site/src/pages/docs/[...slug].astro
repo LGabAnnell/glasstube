@@ -1,0 +1,20 @@
+---
+// SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+// SPDX-License-Identifier: MIT
+import { render } from 'astro:content';
+import Docs from '../../layouts/Docs.astro';
+import { pages, type Page } from '../../data/pages';
+
+export async function getStaticPaths() {
+    const all = await pages();
+    const have = all.map((p) => p.slug);
+    const near = (p?: Page) => (p ? { slug: p.slug, title: p.title } : undefined);
+    return all.map((p, i) => ({ params: { slug: p.slug }, props: { page: p, prev: near(all[i - 1]), next: near(all[i + 1]), have } }));
+}
+const { page, prev, next, have } = Astro.props;
+const { Content, headings } = await render(page.entry);
+---
+<Docs title={page.title} group={page.group} slug={page.slug} description={page.entry.data.description}
+      headings={headings} prev={prev} next={next} have={have}>
+    <Content />
+</Docs>
