@@ -473,8 +473,6 @@ QLayout *WatchPage::buildRating()
         if (on)
             m_dislike->setChecked(false);
         this->rate(on ? u"like"_s : u"unlike"_s);
-        if (m_like->isChecked())
-            Hero::burst(m_like, palette().color(QPalette::Highlight));
     });
     connect(m_dislike, &QPushButton::clicked, this, [this](bool on) {
         if (on)

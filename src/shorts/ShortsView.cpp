@@ -819,8 +819,6 @@ void ShortsView::rate(bool up)
         return;
     }
     (up ? m_dislike : m_like)->setChecked(false);
-    if (up && b->isChecked())
-        Hero::burst(b, palette().color(QPalette::Highlight));
     if (YouTube::isReal(current()->video().id) && Engine::live())
         Engine::self().act(
             u"rate"_s,
