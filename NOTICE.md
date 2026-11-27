@@ -18,7 +18,18 @@ Dancing Script, Carrois Gothic SC, PT Serif Caption and PT Sans Caption (Apache 
 
 ## Built, not shipped
 
-- The engine is compiled against the Android SDK's `android.jar`, and `engine/build.sh` copies it into
-  `engine/build/dist/lib`. It is under Google's Android SDK terms and must not be included in packages.
-- yt-dlp (Unlicense), ffmpeg (LGPL or GPL) and mpv are used as installed on the system.
+- The engine is compiled against the Android SDK's `android.jar`, which is under Google's Android SDK terms
+  and is never shipped. At run time the engine instead uses `zz-android-stubs.jar`, which
+  `engine/tools/StubGen.java` makes from it: only the declarations (names, signatures and constant values) of
+  the Android API classes listed in `engine/android-api.txt`, with every method body replaced by
+  `throw new RuntimeException("Stub!")`. Those declarations are Android's public API, which the Android Open
+  Source Project publishes under the Apache License 2.0.
+
+## In the packages
+
+- yt-dlp (Unlicense), the official release, which includes yt-dlp-ejs (Unlicense).
+- Deno (MIT), which yt-dlp uses to answer YouTube's JavaScript challenges.
+- The Flatpak and AppImage also carry libmpv and its libraries (GPL 2 or later, LGPL), Qt and KDE
+  Frameworks (LGPL 3), and an OpenJDK runtime (GPL 2 with the Classpath Exception). Their licence files are
+  included in each package. The Debian package uses the system's copies of these instead.
 

@@ -25,6 +25,7 @@ def artifactType = Attribute.of('artifactType', String)
 configurations {
     aars { transitive = false; attributes.attribute(artifactType, 'jar'); canBeConsumed = false }
     aarsCompile { transitive = false; attributes.attribute(artifactType, 'jar'); canBeConsumed = false }
+    stubgen { canBeConsumed = false }
 }
 
 def sdk = System.getenv('ANDROID_HOME') ?: System.getProperty('user.home') + '/Android/Sdk'
@@ -69,6 +70,7 @@ dependencies {
     compileOnly "com.google.code.findbugs:jsr305:3.0.2"
     runtimeOnly "org.slf4j:slf4j-nop:1.7.36"
     runtimeOnly project(':shim')
+    stubgen 'org.ow2.asm:asm:9.7.1'
 }
 
 sourceSets.main {
@@ -87,13 +89,26 @@ compileJava.options.encoding = 'UTF-8'
 
 application { mainClass = 'glasstube.MainKt' }
 
-// The stand-ins must win over everything, and android.jar's empty classes back them up for linking only.
+// Declarations of the Android classes the engine refers to (android-api.txt), every method throwing "Stub!",
+// made from the SDK's android.jar by tools/StubGen.java. Google's android.jar itself is never shipped.
+def stubsJar = layout.buildDirectory.file('android-stubs.jar')
+tasks.register('androidStubs', Exec) {
+    dependsOn ':shim:jar'
+    inputs.files(androidJar, 'android-api.txt', 'tools/StubGen.java', configurations.stubgen)
+    outputs.file(stubsJar)
+    doFirst {
+        commandLine "${System.getProperty('java.home')}/bin/java", '-cp', configurations.stubgen.asPath, 'tools/StubGen.java',
+            androidJar.singleFile, 'android-api.txt', project(':shim').tasks.jar.archiveFile.get().asFile, stubsJar.get().asFile
+    }
+}
+
+// The stand-ins must win over everything, and the stubs back them up for linking only.
 tasks.register('dist', Sync) {
-    dependsOn jar, ':shim:jar'
+    dependsOn jar, ':shim:jar', androidStubs
     into layout.buildDirectory.dir('dist')
     from(jar) { rename { 'engine.jar' } }
     from(project(':shim').tasks.jar) { rename { 'shim.jar' } }
     into('lib') { from(configurations.runtimeClasspath.filter { !it.path.contains('/shim/build/') }) }
     into('lib') { from(configurations.aarsCompile) }
-    into('lib') { from(androidJar) { rename { 'zz-android.jar' } } }
+    into('lib') { from(stubsJar) { rename { 'zz-android-stubs.jar' } } }
 }
