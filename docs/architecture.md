@@ -72,7 +72,7 @@ what asked for them still exists.
   scheme works, including Kvantum's translucent ones. The exception is what is drawn over video: white on
   a dark shade, in any theme (`player/OverlayStyle.h`).
 - **Menus are real `QMenu`s**, so the desktop's menu effects apply. Hover panels are the exception, because
-  Wayland refuses popups that open without a click (see [decisions](decisions.md)).
+  Wayland refuses popups that open without a click.
 - **Settings** are read and written by name through `Settings::...` (`settings/Settings.h`), never by key
   string.
 - **Made-up content** comes from `sample/`, never from code paths that would also run for real videos.

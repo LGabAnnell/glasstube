@@ -44,8 +44,7 @@ never shows through a dark scene.
 ## Following the theme
 
 - **No style sheets, and no colors of GlassTube's own.** Style sheets switch off parts of the Qt style and break
-  Kvantum's theming of the widgets they touch. Everything paints with the palette. Why, and what would change it:
-  [the decisions](decisions.md).
+  Kvantum's theming of the widgets they touch. Everything paints with the palette.
 - **Menus are real `QMenu`s**, so the style draws them and KWin's menu effects apply.
 - **Icons come from the icon theme by name** (`Glyphs::theme("view-refresh", fallback)`), so Breeze, Papirus or
   Fluent icons appear as the desktop has them. The few that no icon theme has (thumbs up and down, theater, picture
@@ -79,8 +78,7 @@ and <kbd>Ctrl</kbd>+<kbd>-</kbd> (`look/cards`, 0.5 to 2.2).
 
 ## Motion
 
-Qt Widgets have no animation system to speak of, so GlassTube has a small one
-([why Widgets anyway](decisions.md)).
+Qt Widgets have no animation system to speak of, so GlassTube has a small one.
 
 - **`Motion::ms(base)`** scales a duration by Plasma's animation speed: `AnimationDurationFactor` in the `[KDE]`
   group of `kdeglobals`. With animations set to instant (factor 0), nothing moves: everything jumps to where it

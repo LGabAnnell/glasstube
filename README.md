@@ -58,7 +58,6 @@ Working on it:
 
 - [Building](docs/building.md): every dependency, the engine, and running from the build folder.
 - [Testing](docs/testing.md): running the tests without windows appearing on your screen.
-- [Decisions](docs/decisions.md): why some things are done the way they are.
 - [Speed measurements](docs/speed.md): how the comparison with youtube.com was measured.
 - [Contributing](CONTRIBUTING.md): how the code is written, and how to send changes.
 

@@ -24,7 +24,7 @@ and its first lines.
   kind.
 - Settings are read and written through `Settings::...`, never by key string. A new setting gets a line
   in `settings/Settings.h` with a comment.
-- No style sheets and no fixed colors except over video; see [the decisions](docs/decisions.md).
+- No style sheets and no fixed colors except over video.
 
 **Comments say why.** The code already says what it does. A comment is for what the code cannot say: the
 reason for an odd choice, what a number stands for, what would break if it changed. Every class has one

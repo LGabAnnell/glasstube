@@ -41,9 +41,7 @@ export const groups: DocGroup[] = [
         { slug: 'development/building', title: 'Building', from: 'repo:building' },
         { slug: 'development/testing', title: 'Testing', from: 'repo:testing' },
         { slug: 'development/contributing', title: 'Contributing', from: 'repo-root:CONTRIBUTING' },
-        { slug: 'development/decisions', title: 'Design decisions', from: 'repo:decisions' },
         { slug: 'development/speed', title: 'Speed measurements', from: 'repo:speed' },
-        { slug: 'development/cleanup', title: 'The 2026 clean-up', from: 'repo:cleanup' },
     ] },
 ];
 
