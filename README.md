@@ -42,19 +42,98 @@ challenges) and the YouTube engine. How they are built: [packaging/README.md](pa
 
 ## Building from source
 
-On Kubuntu or KDE neon:
+GlassTube is two parts: the application (C++ and Qt) and the YouTube engine (Kotlin, built with Gradle).
+The application runs without the engine, but then only pasted links play for real; everything else shows
+made-up content.
+
+### 1. What it needs
+
+Kubuntu, KDE neon, Debian 13 or Ubuntu 25.04 and newer:
 
 ```sh
-sudo apt install cmake ninja-build g++ qt6-base-dev libkf6windowsystem-dev \
-    libkf6config-dev libmpv-dev yt-dlp ffmpeg openjdk-17-jdk
-git clone --recurse-submodules <this repository> glasstube && cd glasstube
-cmake -B build -G Ninja && cmake --build build
-engine/build.sh          # the YouTube engine; see docs/building.md for what it needs
+sudo apt install git cmake ninja-build g++ qt6-base-dev libkf6windowsystem-dev libkf6config-dev \
+    libmpv-dev ffmpeg python3 pipx openjdk-21-jdk
+```
+
+Fedora:
+
+```sh
+sudo dnf install git cmake ninja-build gcc-c++ qt6-qtbase-devel kf6-kwindowsystem-devel \
+    kf6-kconfig-devel mpv-devel ffmpeg-free python3 pipx java-21-openjdk-devel
+```
+
+Arch, CachyOS, EndeavourOS, Manjaro:
+
+```sh
+sudo pacman -S --needed base-devel git cmake ninja qt6-base kwindowsystem kconfig mpv ffmpeg \
+    python jdk21-openjdk yt-dlp yt-dlp-ejs deno
+```
+
+openSUSE Tumbleweed:
+
+```sh
+sudo zypper install git cmake ninja gcc-c++ qt6-base-devel qt6-widgets-devel qt6-openglwidgets-devel \
+    qt6-network-devel qt6-dbus-devel qt6-test-devel kf6-kwindowsystem-devel kf6-kconfig-devel \
+    mpv-devel ffmpeg python3 python3-pipx java-21-openjdk-devel deno
+```
+
+### 2. yt-dlp and Deno
+
+GlassTube plays and downloads through yt-dlp, and yt-dlp needs [Deno](https://deno.com) to answer YouTube's
+challenges. YouTube changes often, so yt-dlp has to be recent; most distributions' copies are too old. On
+Arch and its relatives the packages above are fine. Everywhere else:
+
+```sh
+pipx install "yt-dlp[default]"                    # [default] includes the challenge scripts
+curl -fsSL https://deno.land/install.sh | sh     # skip on openSUSE: the deno package above is enough
+```
+
+Keep yt-dlp current with `pipx upgrade yt-dlp`.
+
+### 3. The application
+
+```sh
+git clone --recurse-submodules https://github.com/musabalbahry/glasstube
+cd glasstube
+cmake -B build -G Ninja
+cmake --build build
 build/bin/glasstube
 ```
 
-Without the engine, `build/bin/glasstube --sample` shows made-up content, which is all you need to work
-on the interface.
+Add `-DGLASSTUBE_TESTS=OFF` to the first `cmake` to skip the test programs (and the Qt Test package).
+`build/bin/glasstube --sample` shows made-up content without the engine or the network, which is all you
+need to work on the interface.
+
+### 4. The YouTube engine
+
+It needs **Gradle 8** and the Android SDK's `android.jar` for API level 35, which the code is compiled
+against (none of Android runs, and `android.jar` is never shipped).
+
+- **Gradle 8**: distributions ship either a much older one (Debian, Ubuntu) or Gradle 9 (Arch, CachyOS), and
+  neither works. The easiest way is [SDKMAN](https://sdkman.io):
+  ```sh
+  curl -s https://get.sdkman.io | bash     # then open a new terminal
+  sdk install gradle 8.14.8
+  ```
+- **The Android platform**: download the "command line tools only" from
+  [developer.android.com/studio](https://developer.android.com/studio#command-line-tools-only), then:
+  ```sh
+  mkdir -p ~/Android/Sdk/cmdline-tools
+  unzip commandlinetools-linux-*.zip -d ~/Android/Sdk/cmdline-tools
+  mv ~/Android/Sdk/cmdline-tools/cmdline-tools ~/Android/Sdk/cmdline-tools/latest
+  ~/Android/Sdk/cmdline-tools/latest/bin/sdkmanager "platforms;android-35"
+  ```
+  (Elsewhere than `~/Android/Sdk`, set `ANDROID_HOME`. On Arch the AUR's `android-sdk-cmdline-tools-latest`
+  gives you `sdkmanager` too.)
+
+Then:
+
+```sh
+engine/build.sh
+build/bin/glasstube
+```
+
+More detail, including the formatting and lint tools: [docs/building.md](docs/building.md).
 
 ## Documentation
 
