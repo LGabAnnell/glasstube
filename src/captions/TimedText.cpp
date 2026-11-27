@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "captions/TimedText.h"
+#include "desktop/Files.h"
 
 #include "settings/Settings.h"
 
@@ -351,7 +352,7 @@ int TimedText::key(double t) const
 static QStringList families(int style)
 {
     static const bool loaded = [] {
-        const QDir d(QStringLiteral(GLASSTUBE_FONTS_PATH));
+        const QDir d(Files::fonts());
         const auto files = d.entryList({u"*.ttf"_s});
         for (const QString &f : files)
             QFontDatabase::addApplicationFont(d.filePath(f));

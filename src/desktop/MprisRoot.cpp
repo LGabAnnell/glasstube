@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
 // SPDX-License-Identifier: MIT
 
+#include "desktop/Files.h"
 #include "desktop/MprisRoot.h"
 
 #include "app/MainWindow.h"
@@ -40,7 +41,7 @@ QString MprisRoot::identity() const
 
 QString MprisRoot::entry() const
 {
-    return u"glasstube"_s;
+    return Files::appId();
 }
 
 void MprisRoot::Raise()

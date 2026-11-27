@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
 // SPDX-License-Identifier: MIT
 
+#include "desktop/Files.h"
 #include "desktop/Desktop.h"
 
 #include "app/MainWindow.h"
@@ -85,6 +86,8 @@ QString Desktop::entryPath()
 
 void Desktop::installEntry()
 {
+    if (Files::installed())
+        return; // the package has its own entry
     QDir().mkpath(QFileInfo(entryPath()).path());
     QSaveFile f(entryPath());
     if (!f.open(QIODevice::WriteOnly))

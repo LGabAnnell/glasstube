@@ -1,2 +1,6 @@
 build/
 *.mp4
+packaging/cache/
+packaging/out/
+.flatpak-builder/
+build-pkg/

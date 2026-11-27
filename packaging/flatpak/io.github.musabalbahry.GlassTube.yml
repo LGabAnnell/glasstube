@@ -1,0 +1,135 @@
+# SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
+# SPDX-License-Identifier: MIT
+#
+# The Flatpak. Build it with packaging/flatpak/build.sh (the engine must be built first: engine/build.sh).
+# mpv's modules follow Flathub's org.kde.haruna.
+app-id: io.github.musabalbahry.GlassTube
+runtime: org.kde.Platform
+runtime-version: '6.10' # the newest with a Kvantum add-on (org.kde.KStyle.Kvantum)
+sdk: org.kde.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.openjdk17
+command: glasstube
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --socket=pulseaudio
+  - --device=dri
+  # downloads, screenshots
+  - --filesystem=xdg-videos
+  - --filesystem=xdg-download
+  - --filesystem=xdg-pictures
+  # your Qt style and Kvantum theme
+  - --filesystem=xdg-config/kdeglobals:ro
+  - --filesystem=xdg-config/Kvantum:ro
+  - --talk-name=org.freedesktop.Notifications
+  - --talk-name=org.kde.KWin # picture in picture stays on top through a KWin script
+  - --own-name=org.glasstube.App
+  - --own-name=org.mpris.MediaPlayer2.glasstube
+  - --own-name=org.mpris.MediaPlayer2.glasstube.*
+  - --env=JAVA_HOME=/app/jre
+cleanup:
+  - '*.a'
+  - '*.la'
+  - /include
+  - /lib/cmake
+  - /lib/pkgconfig
+  - /share/man
+  - /share/doc/mpv
+
+modules:
+  - name: openjdk
+    buildsystem: simple
+    build-commands:
+      - /usr/lib/sdk/openjdk17/install.sh
+
+  - name: luajit
+    no-autogen: true
+    make-args: [BUILDMODE=dynamic, 'PREFIX=${FLATPAK_DEST}']
+    make-install-args: ['PREFIX=${FLATPAK_DEST}']
+    cleanup: [/bin]
+    sources:
+      - type: git
+        url: https://github.com/openresty/luajit2.git
+        tag: v2.1-20261117
+        commit: 2769af8852a4b32687dfdfc55040c4cb4e6a8417
+
+  - name: libplacebo
+    buildsystem: meson
+    config-opts: [-Ddemos=false]
+    sources:
+      - type: git
+        url: https://github.com/haasn/libplacebo.git
+        tag: v7.387.0
+        commit: 275f7dea27924cdd34ab2e6c20e448b6bc4fab65
+
+  - name: libXpresent
+    sources:
+      - type: archive
+        url: https://xorg.freedesktop.org/archive/individual/lib/libXpresent-1.0.2.tar.xz
+        sha256: 4e5b21b4812206a4b223013606ae31170502c1043038777a1ef8f70c09d37602
+
+  - name: libass
+    config-opts: [--disable-static]
+    sources:
+      - type: archive
+        url: https://github.com/libass/libass/releases/download/0.17.5/libass-0.17.5.tar.gz
+        sha256: caab4b993dd7be6187c55623b789ed75dddefea6e65938af134637c732fe094a
+
+  - name: uchardet
+    buildsystem: cmake-ninja
+    config-opts: [-DCMAKE_BUILD_TYPE=Release, -DBUILD_STATIC=0, -DCMAKE_POLICY_VERSION_MINIMUM=3.5]
+    cleanup: [/bin]
+    sources:
+      - type: archive
+        url: https://www.freedesktop.org/software/uchardet/releases/uchardet-0.0.8.tar.xz
+        sha256: e97a60cfc00a1c147a674b097bb1422abd9fa78a2d9ce3f3fdcc2e78a34ac5f0
+
+  - name: libmpv
+    buildsystem: meson
+    config-opts:
+      - -Dlibmpv=true
+      - -Dcplayer=false
+      - -Dlua=enabled
+      - -Ddebug=false
+      - -Dbuild-date=false
+      - -Dalsa=disabled
+      - -Dmanpage-build=disabled
+    cleanup: [/share/bash-completion, /share/fish, /share/zsh, /share/icons, /share/applications]
+    sources:
+      - type: archive
+        url: https://github.com/mpv-player/mpv/archive/refs/tags/v0.42.0.tar.gz
+        sha256: bcfebbfa2b65a6d88dc97ea18117831072373e38b5785a2afb874ed4df5070dd
+
+  # yt-dlp's own release (it carries YouTube's challenge solver scripts) and Deno to run them
+  - name: yt-dlp
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 yt-dlp ${FLATPAK_DEST}/share/glasstube/bin/yt-dlp
+    sources:
+      - type: file
+        url: https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp
+        sha256: e8665ed64d6b9172773e812f891fb707a0cb1ee8d9ef4fc1acb00cabee4c5256
+
+  - name: deno
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 deno ${FLATPAK_DEST}/share/glasstube/bin/deno
+    sources:
+      - type: archive
+        url: https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-unknown-linux-gnu.zip
+        sha256: e890975bc2549807bbcc0b584ffafda72cc7c93349dd99c80483dd784f6c4609
+        strip-components: 0
+
+  - name: glasstube
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DGLASSTUBE_TESTS=OFF
+      - -DGLASSTUBE_APP_ID=io.github.musabalbahry.GlassTube
+    sources:
+      - type: dir
+        path: ../..
+        skip: [build, build-pkg, site, .git, packaging/cache, packaging/out, .flatpak-builder, engine/upstream, engine/shim/build]

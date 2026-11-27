@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "youtube/StreamResolver.h"
+#include "desktop/Files.h"
 
 #include "media/MediaCache.h"
 #include "youtube/YouTube.h"
@@ -79,7 +80,7 @@ void StreamResolver::start()
         for (const QString &id : lost)
             m_usable ? ask(id, true) : runOnce(id);
     });
-    m_proc->start(python, {u"-I"_s, QStringLiteral(GLASSTUBE_WORKER_PATH), ytdlp});
+    m_proc->start(python, {u"-I"_s, Files::worker(), ytdlp});
 }
 
 void StreamResolver::ask(const QString &id, bool urgent)

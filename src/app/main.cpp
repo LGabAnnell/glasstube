@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
 // SPDX-License-Identifier: MIT
 
+#include "desktop/Files.h"
 #include "app/MainWindow.h"
 #include "app/TabPage.h"
 #include "desktop/Desktop.h"
@@ -46,8 +47,8 @@ void describeApplication()
 {
     QApplication::setApplicationName(u"glasstube"_s);
     QApplication::setApplicationDisplayName(u"GlassTube"_s);
-    QGuiApplication::setDesktopFileName(u"glasstube"_s);
-    QApplication::setWindowIcon(QIcon::fromTheme(u"multimedia-video-player"_s, QIcon::fromTheme(u"video-x-generic"_s)));
+    QGuiApplication::setDesktopFileName(Files::appId());
+    QApplication::setWindowIcon(QIcon::fromTheme(Files::appId(), QIcon::fromTheme(u"multimedia-video-player"_s, QIcon::fromTheme(u"video-x-generic"_s))));
 }
 
 /// The notification service: no window, only looking for news now and then.
@@ -105,6 +106,7 @@ int main(int argc, char **argv)
     QApplication app(argc, argv);
     std::setlocale(LC_NUMERIC, "C"); // required by libmpv
     describeApplication();
+    Files::usePackagedTools();
     const Options o;
     QCommandLineParser args;
     args.addHelpOption();

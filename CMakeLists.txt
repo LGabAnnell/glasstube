@@ -10,7 +10,12 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE RelWithDebInfo)
 endif()
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Widgets OpenGLWidgets Network DBus Test)
+option(GLASSTUBE_TESTS "Build the test programs" ON) # packages turn this off
+set(GLASSTUBE_QT Widgets OpenGLWidgets Network DBus)
+if(GLASSTUBE_TESTS)
+  list(APPEND GLASSTUBE_QT Test)
+endif()
+find_package(Qt6 6.8 REQUIRED COMPONENTS ${GLASSTUBE_QT})
 find_package(KF6WindowSystem REQUIRED)
 find_package(KF6Config REQUIRED)
 find_package(PkgConfig REQUIRED)
@@ -20,7 +25,8 @@ file(GLOB_RECURSE CORE CONFIGURE_DEPENDS src/*.cpp src/*.h)
 list(REMOVE_ITEM CORE ${CMAKE_SOURCE_DIR}/src/app/main.cpp)
 add_library(glasstube_core STATIC ${CORE})
 target_include_directories(glasstube_core PUBLIC src)
-target_compile_definitions(glasstube_core PUBLIC QT_NO_KEYWORDS GLASSTUBE_ENGINE_PATH="${CMAKE_SOURCE_DIR}/engine/run.sh"
+set(GLASSTUBE_APP_ID "glasstube" CACHE STRING "The desktop entry's name; packages use io.github.musabalbahry.GlassTube")
+target_compile_definitions(glasstube_core PUBLIC QT_NO_KEYWORDS GLASSTUBE_APP_ID="${GLASSTUBE_APP_ID}" GLASSTUBE_ENGINE_PATH="${CMAKE_SOURCE_DIR}/engine/run.sh"
   GLASSTUBE_WORKER_PATH="${CMAKE_SOURCE_DIR}/src/youtube/resolver_worker.py" GLASSTUBE_FONTS_PATH="${CMAKE_SOURCE_DIR}/data/fonts")
 # The SmartTube engine is built separately: engine/build.sh
 target_compile_options(glasstube_core PUBLIC -Wall -Wextra)
@@ -30,6 +36,7 @@ target_link_libraries(glasstube_core PUBLIC
 add_executable(glasstube src/app/main.cpp)
 target_link_libraries(glasstube PRIVATE glasstube_core)
 
+if(GLASSTUBE_TESTS)
 # Test programs share fakes and helpers from tests/support.
 include_directories(tests)
 
@@ -66,3 +73,20 @@ add_test(NAME captions_test COMMAND captions_test)
 set_tests_properties(captions_test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" LABELS "unit")
 add_test(NAME engine_test COMMAND ${CMAKE_SOURCE_DIR}/tests/run.sh engine_test)
 set_tests_properties(engine_test PROPERTIES ENVIRONMENT "BUILD=${CMAKE_BINARY_DIR};GLASSTUBE_NET=1" LABELS "network")
+endif()
+
+# Installing (packages): the program, the engine, yt-dlp's worker, the caption fonts and the desktop files.
+# The engine must be built first (engine/build.sh); Google's android.jar is never installed.
+include(GNUInstallDirs)
+install(TARGETS glasstube RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+set(GLASSTUBE_SHARE ${CMAKE_INSTALL_DATADIR}/glasstube)
+install(PROGRAMS engine/run.sh DESTINATION ${GLASSTUBE_SHARE}/engine)
+install(DIRECTORY engine/build/dist/ DESTINATION ${GLASSTUBE_SHARE}/engine PATTERN "zz-android.jar" EXCLUDE)
+install(FILES src/youtube/resolver_worker.py DESTINATION ${GLASSTUBE_SHARE})
+install(DIRECTORY data/fonts/ DESTINATION ${GLASSTUBE_SHARE}/fonts)
+configure_file(packaging/glasstube.desktop.in ${GLASSTUBE_APP_ID}.desktop @ONLY)
+configure_file(packaging/glasstube.metainfo.xml.in ${GLASSTUBE_APP_ID}.metainfo.xml @ONLY)
+install(FILES ${CMAKE_BINARY_DIR}/${GLASSTUBE_APP_ID}.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+install(FILES ${CMAKE_BINARY_DIR}/${GLASSTUBE_APP_ID}.metainfo.xml DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo)
+install(FILES packaging/glasstube.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps RENAME ${GLASSTUBE_APP_ID}.svg)
+install(FILES LICENSE NOTICE.md DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/glasstube)

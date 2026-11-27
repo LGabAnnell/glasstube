@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
 // SPDX-License-Identifier: MIT
 
+#include "desktop/Files.h"
 #include "notifications/Notifier.h"
 
 #include "desktop/Desktop.h"
@@ -100,10 +101,12 @@ bool Notifier::enabled()
 
 QString Notifier::setEnabled(bool on)
 {
+    if (on && qEnvironmentVariableIsSet("FLATPAK_ID"))
+        return tr("Notifications in the background are not available in the Flatpak yet.");
     if (on) {
         QDir().mkpath(QFileInfo(unitPath()).path());
         QSaveFile f(unitPath());
-        if (!f.open(QIODevice::WriteOnly) || f.write(unitText(QCoreApplication::applicationFilePath()).toUtf8()) < 0 || !f.commit())
+        if (!f.open(QIODevice::WriteOnly) || f.write(unitText(Files::program()).toUtf8()) < 0 || !f.commit())
             return tr("The service file could not be written: %1").arg(f.errorString());
         Desktop::installEntry(); // notifications name the app they come from
         if (!systemctl({u"daemon-reload"_s}) || !systemctl({u"enable"_s, u"--now"_s, unitName})) {
@@ -392,7 +395,7 @@ void Notifier::tell(const News &n)
 
 void Notifier::show(const News &n, const QString &picture)
 {
-    QVariantMap hints {{u"desktop-entry"_s, u"glasstube"_s}, {u"category"_s, u"x-gnome.video"_s}};
+    QVariantMap hints {{u"desktop-entry"_s, Files::appId()}, {u"category"_s, u"x-gnome.video"_s}};
     if (!picture.isEmpty())
         hints[u"image-path"_s] = picture;
     QStringList actions {u"default"_s, tr("Watch")};

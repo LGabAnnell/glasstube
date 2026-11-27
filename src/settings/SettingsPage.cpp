@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Musab and the GlassTube contributors
 // SPDX-License-Identifier: MIT
 
+#include "desktop/Files.h"
 #include "settings/SettingsPage.h"
 
 #include "cards/CardMenu.h"
@@ -310,6 +311,8 @@ void SettingsPage::addDownloads()
 
 void SettingsPage::addDesktop()
 {
+    if (Files::installed())
+        return; // the package put GlassTube in the menu
     group(tr("Desktop"));
     auto *menu = new QPushButton(QFileInfo::exists(Desktop::entryPath()) ? tr("Refresh the entry in the application menu")
                                                                          : tr("Add GlassTube to the application menu"));

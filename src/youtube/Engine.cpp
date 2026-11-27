@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "youtube/Engine.h"
+#include "desktop/Files.h"
 
 #include "library/Library.h"
 #include "media/Thumbnails.h"
@@ -80,7 +81,7 @@ void Engine::start()
         return;
     QString run = qEnvironmentVariable("GLASSTUBE_ENGINE");
     if (run.isEmpty())
-        run = QStringLiteral(GLASSTUBE_ENGINE_PATH);
+        run = Files::engine();
     const QString data = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u"/glasstube/engine"_s;
     const QString cache = QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + u"/glasstube/engine"_s;
     QDir().mkpath(data);

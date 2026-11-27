@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=GlassTube
+GenericName=YouTube Player
+Comment=Watch YouTube in a native KDE app
+Exec=glasstube %U
+Icon=@GLASSTUBE_APP_ID@
+Terminal=false
+Categories=AudioVideo;Video;Player;Qt;KDE;
+MimeType=x-scheme-handler/glasstube;
+StartupNotify=true
+StartupWMClass=glasstube
+Keywords=YouTube;Video;Shorts;Music;
