@@ -31,7 +31,7 @@ first and give `FLATPAK_USER_DIR=$HOME/.local/share/flatpak`, since the private 
 
 ```sh
 packaging/smoke.sh /tmp/deb  /tmp/unpacked-deb/usr/bin/glasstube
-packaging/smoke.sh /tmp/ai   packaging/out/GlassTube-0.1-x86_64.AppImage
+packaging/smoke.sh /tmp/ai   packaging/out/GlassTube-0.2-x86_64.AppImage
 FLATPAK_USER_DIR=$HOME/.local/share/flatpak packaging/smoke.sh /tmp/fp flatpak run --user io.github.musabalbahry.GlassTube
 ```
 
