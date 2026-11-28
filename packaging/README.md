@@ -7,7 +7,7 @@ They all go to `packaging/out/`.
 |---|---|---|---|
 | Flatpak bundle | `packaging/flatpak/build.sh` | KDE runtime 6.10 | any distribution with Flatpak |
 | Debian package | `packaging/deb/build.sh` | the system's Qt and KDE Frameworks | the same distribution (Qt 6.10) |
-| AppImage | `packaging/appimage/build.sh` | the system's libraries | glibc as new as the build system's |
+| AppImage | `packaging/appimage/build.sh` | Ubuntu 22.04, in a container | glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 35 and later) |
 
 What each one carries besides GlassTube itself:
 
@@ -19,9 +19,26 @@ What each one carries besides GlassTube itself:
   `zz-android-stubs.jar` (see `engine/tools/StubGen.java`); Google's `android.jar` is never installed.
 - **Java**: the Flatpak copies OpenJDK 17 from the SDK extension, the AppImage a `jlink` runtime with only the
   modules the engine uses, and the Debian package depends on the system's.
-- **mpv**: built from source in the Flatpak (following Flathub's `org.kde.haruna`), the system's otherwise.
+- **mpv**: built from source in the Flatpak (following Flathub's `org.kde.haruna`) and in the AppImage (same
+  versions, with FFmpeg trimmed to what playback needs, sound through PulseAudio or ALSA), the system's in the
+  Debian package.
+- **Python** (AppImage only): a standalone 3.12 is inside, so the system needs no Python of its own (yt-dlp needs 3.10+).
 
 The app ID is `io.github.musabalbahry.GlassTube` (`-DGLASSTUBE_APP_ID`); a development build keeps `glasstube`.
+
+## The AppImage's workshop
+
+`packaging/appimage/build.sh` needs Docker or Podman. It builds a small Ubuntu 22.04 image with the compilers
+(`Dockerfile`), then `deps.sh` inside it builds Qt (official binaries), the KDE Frameworks GlassTube and Breeze
+need, Kvantum, Breeze, and the mpv stack into `build-pkg/appimage-jammy/`, one part at a time; a part that is
+done is not built again. Sources are checked against `sources.sha256`. `inside.sh` then builds GlassTube and
+packs the AppImage, and `audit.sh` refuses it when anything inside needs a glibc newer than 2.35 or a library
+that is neither inside nor on every system.
+
+- First run: about an hour of compiling and 2 GB of downloads; about 8 GB on disk. `clean.sh` removes it all.
+- `test-old.sh` starts the result offline in plain Ubuntu 22.04 and 24.04 containers, as AppImageHub tests it.
+- KDE's platform theme plugin is not inside: Qt's own KDE support reads the colours, fonts and icon theme.
+- `icon.sh` renders `packaging/glasstube-256.png` (the AppImage's `.DirIcon`) from `glasstube.svg`.
 
 ## Checking a package
 
@@ -41,5 +58,3 @@ FLATPAK_USER_DIR=$HOME/.local/share/flatpak packaging/smoke.sh /tmp/fp flatpak r
   Flathub needs it built offline from sources, with the Gradle dependencies listed for flatpak-builder.
 - **Notifications in the background** are switched off in the Flatpak: they use a systemd user service, which
   the sandbox cannot set up.
-- **An AppImage for older distributions** needs building in an older system (a container), since it
-  needs a glibc at least as new as the one it was built with.
