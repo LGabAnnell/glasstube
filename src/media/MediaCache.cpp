@@ -216,7 +216,13 @@ MediaCache::MediaCache()
         m_net = new QNetworkAccessManager;
         m_net->setTransferTimeout(12000);
         auto *t = new QTimer(m_worker);
-        connect(t, &QTimer::timeout, m_worker, [this] { unstick(); });
+        connect(t, &QTimer::timeout, m_worker, [this] {
+            unstick();
+            if (m_quietUntil && QDateTime::currentMSecsSinceEpoch() >= m_quietUntil) {
+                m_quietUntil = 0; // guesses that waited out a refusal go now
+                pump();
+            }
+        });
         t->start(400);
     });
     connect(qApp, &QCoreApplication::aboutToQuit, this, [this] {
@@ -258,6 +264,7 @@ QString MediaCache::add(const QString &key, const QString &url, const QString &a
     s.agent = agent;
     s.failed = false;
     s.errors = 0;
+    s.refusals = 0;
     if (size > 0)
         s.size = size;
     s.used = ++m_clock;
@@ -285,6 +292,13 @@ void MediaCache::dropGuesses()
         m_streams[w.key].asked.remove(w.n);
         return true;
     });
+}
+
+bool MediaCache::refused(const QString &key)
+{
+    QMutexLocker l(&m_lock);
+    const auto it = m_refused.constFind(key);
+    return it != m_refused.cend() && *it > QDateTime::currentMSecsSinceEpoch();
 }
 
 bool MediaCache::known(const QString &key)
@@ -365,6 +379,8 @@ void MediaCache::pump()
         f.reply->deleteLater();
     }
     while (!m_wants.isEmpty() && m_flights.size() < maxFlights) {
+        if (m_wants.first().p >= Likely && QDateTime::currentMSecsSinceEpoch() < m_quietUntil)
+            break; // YouTube is refusing: guesses wait, only what is being watched is asked for
         if (m_wants.first().p >= Likely) { // guesses never take the last connections, and few while someone waits
             const bool waiting = std::any_of(m_flights.begin(), m_flights.end(), [](const Flight &f) { return f.p == Reading; });
             const auto guesses = std::count_if(m_flights.begin(), m_flights.end(), [](const Flight &f) { return f.p >= Likely; });
@@ -433,6 +449,7 @@ void MediaCache::finished(QNetworkReply *r)
             const qint64 expect = s.size > 0 ? qMin(chunk, s.size - f.n * chunk) : data.size();
             if (data.size() == expect) {
                 s.errors = 0;
+                s.refusals = 0;
                 s.have.insert(f.n, data);
                 m_held += data.size();
                 if (f.n < 4 && !s.index.valid())
@@ -440,8 +457,29 @@ void MediaCache::finished(QNetworkReply *r)
             } else {
                 want(f.key, f.n, f.p);
             }
+        } else if (status == 403 && s.refusals < 3) {
+            // YouTube refuses for a while: everything after too many requests at once, or one format of a video.
+            // Ask again after 0.5, 1 and 2 s (pieces refused together count once), and stop guessing meanwhile.
+            const qint64 now = QDateTime::currentMSecsSinceEpoch();
+            if (now - s.refusedAt > 400)
+                ++s.refusals;
+            s.refusedAt = now;
+            s.asked.insert(f.n);
+            m_quietUntil = now + 30000;
+            QTimer::singleShot(250 << s.refusals, m_worker, [this, key = f.key, n = f.n, p = f.p] {
+                {
+                    QMutexLocker l(&m_lock);
+                    Stream &st = m_streams[key];
+                    st.asked.remove(n);
+                    if (!st.failed)
+                        want(key, n, p);
+                }
+                pump();
+            });
         } else if (status == 403 || status == 404 || status == 410 || ++s.errors > 4) {
             s.failed = true; // the address is no longer good
+            if (status == 403)
+                m_refused.insert(f.key, QDateTime::currentMSecsSinceEpoch() + 10 * 60 * 1000);
         } else {
             want(f.key, f.n, f.p);
         }

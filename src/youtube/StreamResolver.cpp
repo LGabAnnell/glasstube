@@ -14,6 +14,7 @@
 #include <QJsonDocument>
 #include <QProcess>
 #include <QRegularExpression>
+#include <QSet>
 #include <QStandardPaths>
 #include <QTimer>
 #include <QUrl>
@@ -238,12 +239,14 @@ double audioScore(const QJsonObject &f)
     return f["language_preference"_L1].toDouble() * 1e6 + (drc ? -1e5 : 0) + f["abr"_L1].toDouble(f["tbr"_L1].toDouble());
 }
 
-Chosen choose(const QJsonArray &formats, int maxHeight)
+Chosen chooseFrom(const QJsonArray &formats, int maxHeight, const QSet<QString> &skip)
 {
     Chosen c;
     for (const auto &fv : formats) {
         const QJsonObject f = fv.toObject();
         if (!f["protocol"_L1].toString().startsWith("http"_L1) || !f["url"_L1].toString().startsWith("https://"_L1))
+            continue;
+        if (skip.contains(f["format_id"_L1].toString()))
             continue;
         const QString vc = f["vcodec"_L1].toString(), ac = f["acodec"_L1].toString();
         const bool hasV = !vc.isEmpty() && vc != "none"_L1, hasA = !ac.isEmpty() && ac != "none"_L1;
@@ -265,6 +268,26 @@ Chosen choose(const QJsonArray &formats, int maxHeight)
     }
     return c;
 }
+
+/// Formats YouTube kept refusing lately are left out, as long as another of the same kind is there.
+Chosen choose(const QJsonArray &formats, int maxHeight, const QString &id)
+{
+    QSet<QString> refused;
+    for (const auto &fv : formats)
+        if (const QString fid = fv.toObject()["format_id"_L1].toString(); MediaCache::self().refused(id + '/'_L1 + fid))
+            refused.insert(fid);
+    Chosen c = chooseFrom(formats, maxHeight, refused);
+    if (refused.isEmpty())
+        return c;
+    const Chosen any = chooseFrom(formats, maxHeight, {});
+    if (c.video.isEmpty() && c.both.isEmpty()) {
+        c.video = any.video, c.bestVideo = any.bestVideo;
+        c.both = any.both, c.bestBoth = any.bestBoth;
+    }
+    if (c.audio.isEmpty())
+        c.audio = any.audio, c.bestAudio = any.bestAudio;
+    return c;
+}
 }
 
 StreamResolver::Streams StreamResolver::streams(const QJsonObject &info, int maxHeight)
@@ -280,7 +303,7 @@ StreamResolver::Streams StreamResolver::streams(const QJsonObject &info, int max
         }
         return s;
     }
-    const Chosen c = choose(info["formats"_L1].toArray(), maxHeight);
+    const Chosen c = choose(info["formats"_L1].toArray(), maxHeight, info["id"_L1].toString());
     Streams out;
     const QString id = info["id"_L1].toString(), agent = userAgent(info);
     const auto cached = [&](const QJsonObject &f) { // served from the media cache, so playback can start from what is already fetched

@@ -66,6 +66,8 @@ public:
     void seekTo(Reader *r, qint64 pos);
     qint64 size(const QString &key);
     bool known(const QString &key);
+    /// YouTube kept refusing this stream (video id/format id) lately: better choose another format.
+    bool refused(const QString &key);
     void wake();
 
 private:
@@ -80,6 +82,8 @@ private:
         SegmentIndex index;
         bool indexTried = false, failed = false;
         int errors = 0;
+        int refusals = 0; // rounds of 403s in a row (pieces refused together count once)
+        qint64 refusedAt = 0;
     };
     struct Want
     {
@@ -111,6 +115,8 @@ private:
 
     QThread m_thread;
     QObject *m_worker;
+    QHash<QString, qint64> m_refused; // key -> until when (ms since the epoch)
+    qint64 m_quietUntil = 0; // after a 403, no guesses until then (ms since the epoch)
     QNetworkAccessManager *m_net = nullptr;
     mutable QMutex m_lock;
     QWaitCondition m_arrived;

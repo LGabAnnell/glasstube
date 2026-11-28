@@ -21,6 +21,7 @@
 #include "folders/PlaylistFolder.h"
 #include "folders/VideoFolder.h"
 #include "library/Library.h"
+#include "media/MediaCache.h"
 #include "media/VideoSurface.h"
 #include "model/Duration.h"
 #include "notes/NoteEditor.h"
@@ -59,6 +60,7 @@
 #include "youtube/StreamResolver.h"
 #include "youtube/Subscribed.h"
 
+#include <thread>
 #include <QApplication>
 #include <QClipboard>
 #include <QComboBox>
@@ -96,6 +98,7 @@
 using namespace Qt::StringLiterals;
 
 #include "support/FakeDesktop.h"
+#include "support/FakeMediaServer.h"
 #include "support/FakeSponsorBlock.h"
 
 class FeaturesTest : public QObject
@@ -924,6 +927,94 @@ private Q_SLOTS:
             Notes::self().remove(x.id);
         QTRY_VERIFY(!w->watch()->notes()->isVisibleTo(w->watch()));
     }
+    /// YouTube sometimes refuses a fresh stream address with 403 and serves it a second later: that must not
+    /// end playback ("unrecognized file format").
+    void mediaCacheWaitsOutRefusals()
+    {
+        QByteArray data(int(MediaCache::chunk * 2 + 1234), Qt::Uninitialized);
+        for (qsizetype i = 0; i < data.size(); ++i)
+            data[i] = char(i * 7 + i / 251);
+        FakeMediaServer fake(data, 2);
+        const QString address = MediaCache::self().add(u"refusedtest/251"_s, fake.url(), {}, data.size());
+        QVERIFY(address.startsWith("gt://"_L1));
+        auto reader = std::make_shared<MediaCache::Reader>();
+        reader->key = u"refusedtest/251"_s;
+        auto got = std::make_shared<QByteArray>();
+        auto done = std::make_shared<std::atomic<int>>(0); // 1 all read, -1 failed
+        std::thread t([reader, got, done, size = data.size()] {
+            char buf[65536];
+            while (got->size() < size) {
+                const qint64 n = MediaCache::self().read(reader.get(), buf, sizeof buf);
+                if (n <= 0) {
+                    *done = -1;
+                    return;
+                }
+                got->append(buf, n);
+            }
+            *done = 1;
+        });
+        QTRY_VERIFY_WITH_TIMEOUT(*done != 0, 20000);
+        t.join();
+        QCOMPARE(int(*done), 1);
+        QVERIFY(*got == data);
+        QVERIFY(fake.requests > 2);
+        MediaCache::self().forget(u"refusedtest"_s);
+    }
+
+    /// A format YouTube keeps refusing is given up on, remembered, and the next choice takes another one.
+    void refusedFormatIsSkipped()
+    {
+        QByteArray data(int(MediaCache::chunk + 99), 'x');
+        FakeMediaServer never(data, 1000), fine(data, 0);
+        MediaCache::self().add(u"skiptest/251"_s, never.url(), {}, data.size());
+        MediaCache::Reader reader;
+        reader.key = u"skiptest/251"_s;
+        std::atomic<qint64> result {1};
+        std::thread t([&] {
+            char buf[4096];
+            result = MediaCache::self().read(&reader, buf, sizeof buf);
+        });
+        QTRY_VERIFY_WITH_TIMEOUT(result <= 0, 15000);
+        t.join();
+        QVERIFY(MediaCache::self().refused(u"skiptest/251"_s));
+        QVERIFY(never.requests > 1); // asked again before giving up
+        const auto format = [](const char *id, const QString &url, bool video, double score) {
+            QJsonObject f {{u"format_id"_s, QString::fromLatin1(id)}, {u"url"_s, url}, {u"protocol"_s, u"https"_s}};
+            f[u"vcodec"_s] = video ? u"avc1"_s : u"none"_s;
+            f[u"acodec"_s] = video ? u"none"_s : u"opus"_s;
+            f[video ? u"height"_s : u"abr"_s] = score;
+            return f;
+        };
+        const QString https = u"https://example.invalid/videoplayback?"_s;
+        const QJsonObject info {{u"id"_s, u"skiptest"_s},
+                                {u"formats"_s,
+                                 QJsonArray {format("137", https + u"v"_s, true, 1080), format("251", https + u"a"_s, false, 160),
+                                             format("140", https + u"b"_s, false, 128)}}};
+        const auto s = StreamResolver::streams(info, 0);
+        QCOMPARE(s.audio, u"skiptest/140"_s);
+        QCOMPARE(s.video, u"skiptest/137"_s);
+    }
+
+    /// mpv's own yt-dlp (the last resort when a stream fails) gets the same cookies; libmpv once refused the option.
+    void mpvGetsYouTubeCookies()
+    {
+        QTemporaryDir dir;
+        const QString file = dir.filePath(u"my, cookies.txt"_s); // a comma must survive mpv's option list
+        QFile f(file);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("# Netscape HTTP Cookie File\n");
+        f.close();
+        Settings::Access::cookies.set(u"file:"_s + file);
+        auto surface = std::make_unique<VideoSurface>();
+        surface->resize(320, 180);
+        surface->show();
+        QTRY_VERIFY(!surface->property("ytdl-raw-options").isEmpty());
+        const QString raw = surface->property("ytdl-raw-options");
+        QVERIFY2(raw.contains(u"cookies="_s + file), qPrintable(raw));
+        QVERIFY2(raw.contains(u"player_js_variant=tv"_s), qPrintable(raw));
+        Settings::Access::cookies.set(QString());
+    }
+
     void sponsorBlockContributing()
     {
         // pure parts

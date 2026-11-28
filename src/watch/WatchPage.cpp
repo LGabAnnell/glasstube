@@ -185,8 +185,8 @@ void WatchPage::connectStream()
         loadSubtitles();
     });
     connect(m_video, &VideoSurface::failed, this, [this] {
-        // Addresses can be refused or expire: look them up again once, then let mpv's own yt-dlp try.
-        if (!YouTube::isReal(video().id) || m_retries >= 2)
+        // Addresses can be refused or expire: look them up again (formats YouTube refused are left out), then let mpv's own yt-dlp try.
+        if (!YouTube::isReal(video().id) || m_retries >= 3)
             return;
         ++m_retries;
         StreamResolver::self().forget(video().id);
@@ -954,7 +954,7 @@ void WatchPage::showDescription()
 void WatchPage::startStream(double at)
 {
     const QString id = video().id;
-    if (m_retries >= 2) {
+    if (m_retries >= 3) { // two other formats were tried too
         m_video->open(YouTube::url(id), at);
         return;
     }
