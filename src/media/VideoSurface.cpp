@@ -87,9 +87,13 @@ void VideoSurface::start()
     for (const auto &[k, v] : options)
         mpv_set_option_string(m_mpv, k, v);
     // mpv's own yt-dlp (used when a video is handed over as a link) takes the same cookies
+    // (one key=[value] list: libmpv refuses ytdl-raw-options-append; [] keeps commas in a value)
     const QStringList common = YouTube::commonArguments();
+    QStringList raw;
     for (qsizetype i = 0; i + 1 < common.size(); i += 2)
-        mpv_set_option_string(m_mpv, "ytdl-raw-options-append", (common[i].mid(2) + u'=' + common[i + 1]).toUtf8().constData());
+        raw << common[i].mid(2) + u"=["_s + common[i + 1] + u']';
+    if (!raw.isEmpty() && mpv_set_option_string(m_mpv, "ytdl-raw-options", raw.join(u',').toUtf8().constData()) < 0)
+        qWarning("mpv refused ytdl-raw-options");
     if (qEnvironmentVariableIsSet("GLASSTUBE_MUTE"))
         mpv_set_option_string(m_mpv, "ao", "null");
     const auto extra = qgetenv("GLASSTUBE_MPV").split(','); // key=value,… for debugging
