@@ -55,6 +55,8 @@ VideoSurface::~VideoSurface()
 {
     if (m_mpv)
         mpv_set_wakeup_callback(m_mpv, nullptr, nullptr);
+    if (m_context)
+        disconnect(m_context, &QOpenGLContext::aboutToBeDestroyed, this, &VideoSurface::releaseRenderContext);
     releaseRenderContext();
     if (m_mpv)
         mpv_terminate_destroy(m_mpv);
@@ -67,6 +69,9 @@ void VideoSurface::start()
         qFatal("mpv_create failed (is LC_NUMERIC set to C?)");
     const std::pair<const char *, const char *> options[] = {
         {"vo", "libmpv"},
+        // paintGL runs on the GUI thread. Do not let mpv sleep there waiting
+        // for the video presentation time, or scrolling and input will stall.
+        {"video-timing-offset", "0"},
         {"hwdec", "nvdec,vaapi,nvdec-copy,vaapi-copy"},
         {"hwdec-codecs", "all"},
         {"keep-open", "yes"},

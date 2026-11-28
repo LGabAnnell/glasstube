@@ -1399,14 +1399,16 @@ void WatchPage::relayout()
     m_infoArea->setVisible(!m_full || m_infoInPanel);
     m_panel->setVisible(!m_full);
     m_grip->setVisible(false);
-    m_split->setVisible(false);
     m_pullMax = 0;
     if (m_full) {
+        m_split->hide();
         m_panel2->hide();
         placeVideo({0, 0, W, H}, 0);
         return;
     }
     const bool stacked = W < Metrics::px(700) || (H > W * 1.15 && W < Metrics::px(1500)); // narrow, or tall
+    if (stacked || !m_theater)
+        m_split->hide();
     const bool talk = m_talkOpen || (m_hasChat && m_chatOpen);
     const bool two = !stacked && W >= Metrics::px(1280) && m_panelShown && talk; // comments get a column of their own
     const bool tabInfo = stacked && W < Metrics::px(840); // the info becomes a tab

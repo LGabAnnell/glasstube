@@ -5,6 +5,10 @@
 here=$(dirname "$(readlink -f "$0")")
 d=$here/build/dist
 [ -d "$d" ] || d=$here
+[ -f "$d/engine.jar" ] && [ -f "$d/shim.jar" ] && [ -d "$d/lib" ] || {
+    echo "SmartTube engine is not built. Initialize the git submodules, install Gradle 8 and Android SDK platform 35, then run engine/build.sh (see docs/building.md)." >&2
+    exit 3
+}
 for j in "$JAVA_HOME/bin/java" "$HOME/.sdkman/candidates/java/current/bin/java" "$(command -v java)" /usr/bin/java; do
     [ -x "$j" ] || continue
     v=$("$j" -version 2>&1 | sed -n 's/.*version "\([0-9]*\).*/\1/p' | head -n 1)

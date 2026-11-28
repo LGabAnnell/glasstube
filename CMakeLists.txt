@@ -28,7 +28,6 @@ target_include_directories(glasstube_core PUBLIC src)
 set(GLASSTUBE_APP_ID "glasstube" CACHE STRING "The desktop entry's name; packages use io.github.musabalbahry.GlassTube")
 target_compile_definitions(glasstube_core PUBLIC QT_NO_KEYWORDS GLASSTUBE_APP_ID="${GLASSTUBE_APP_ID}" GLASSTUBE_ENGINE_PATH="${CMAKE_SOURCE_DIR}/engine/run.sh"
   GLASSTUBE_WORKER_PATH="${CMAKE_SOURCE_DIR}/src/youtube/resolver_worker.py" GLASSTUBE_FONTS_PATH="${CMAKE_SOURCE_DIR}/data/fonts")
-# The SmartTube engine is built separately: engine/build.sh
 target_compile_options(glasstube_core PUBLIC -Wall -Wextra)
 target_link_libraries(glasstube_core PUBLIC
   Qt6::Widgets Qt6::OpenGLWidgets Qt6::Network Qt6::DBus KF6::WindowSystem KF6::ConfigCore PkgConfig::MPV)

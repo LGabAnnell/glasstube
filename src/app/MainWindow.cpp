@@ -562,16 +562,15 @@ WatchPage *MainWindow::activePlayer() const
     return page() && page()->player() && (page()->player()->pip() || page()->audible()) ? page()->player() : nullptr;
 }
 
-/// Several videos may play at once. Hidden ones cost little, but beyond a few keep only their sound.
+/// Hidden players keep their sound without decoding pictures no one can see.
 void MainWindow::limitDecoding()
 {
-    int hidden = 0;
     for (int i = 0; i < tabs()->count(); ++i) {
         TabPage *p = pageAt(i);
         if (!p || !p->player())
             continue;
         const bool seen = p == page() || p->player()->pip();
-        p->player()->surface()->setVideoDecoding(seen || !p->player()->surface()->playing() || ++hidden <= 4);
+        p->player()->surface()->setVideoDecoding(seen || !p->player()->surface()->playing());
     }
 }
 

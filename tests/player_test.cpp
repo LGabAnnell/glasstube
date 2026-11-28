@@ -20,6 +20,7 @@
 #include "theme/Spring.h"
 #include "transcripts/TranscriptPanel.h"
 #include "watch/WatchPage.h"
+#include "watch/SplitBar.h"
 #include "widgets/Links.h"
 #include "widgets/RichText.h"
 #include "widgets/TabStrip.h"
@@ -235,6 +236,49 @@ private Q_SLOTS:
         QTest::qWait(400);
         w->resize(was);
     }
+    void theaterDragResizesVideo()
+    {
+        w->resize(1580, 960);
+        QTRY_COMPARE(w->width(), 1580);
+        key(Qt::Key_T);
+        auto *p = w->watch();
+        QTRY_VERIFY(p->theater() && !FrameClock::self().running(p));
+        SplitBar *split = nullptr;
+        for (auto *child : p->findChildren<QWidget *>())
+            if ((split = dynamic_cast<SplitBar *>(child)))
+                break;
+        QVERIFY(split);
+        QTRY_VERIFY(split->isVisible());
+        if (p->pulled() > 0.01 && p->pulled() <= 0.5) {
+            QTest::mouseDClick(split, Qt::LeftButton);
+            QTRY_VERIFY(p->pulled() > 0.99);
+        }
+        if (p->pulled() > 0.5) {
+            QTest::mouseDClick(split, Qt::LeftButton);
+            QTRY_VERIFY(p->pulled() < 0.01);
+        }
+        const int oldHeight = v()->height();
+        struct SplitEvents : QObject
+        {
+            int hides = 0;
+            bool eventFilter(QObject *, QEvent *event) override
+            {
+                if (event->type() == QEvent::Hide)
+                    ++hides;
+                return false;
+            }
+        } events;
+        split->installEventFilter(&events);
+        const QPoint start = split->rect().center();
+        QTest::mousePress(split, Qt::LeftButton, {}, start);
+        QTest::mouseMove(split, start - QPoint(0, 50));
+        const int firstHeight = v()->height();
+        QTest::mouseMove(split, start - QPoint(0, 100));
+        QTest::mouseRelease(split, Qt::LeftButton, {}, start - QPoint(0, 100));
+        QVERIFY(firstHeight < oldHeight);
+        QVERIFY(v()->height() < firstHeight);
+        QCOMPARE(events.hides, 0); // hiding the bar drops the real mouse grab after the first move
+    }
     /// Where KWin says the window is.
     QString kwinGeometry(QWidget *of)
     {
@@ -368,6 +412,21 @@ private Q_SLOTS:
         key(Qt::Key_T, Qt::ControlModifier | Qt::ShiftModifier);
         QTRY_COMPARE(bar->count(), 2);
         QCOMPARE(w->page()->title(), videos[1].title);
+    }
+    void hiddenTabKeepsPlayingWithoutVideoDecoding()
+    {
+        auto *surface = v();
+        key(Qt::Key_T, Qt::ControlModifier);
+        QVERIFY(!surface->isVisible());
+        QTRY_VERIFY(!surface->videoDecoding());
+        QTRY_COMPARE(surface->property("vid"), u"no"_s);
+        const double position = surface->position();
+        QTRY_VERIFY_WITH_TIMEOUT(surface->position() > position + 0.3, 5000);
+        key(Qt::Key_1, Qt::ControlModifier);
+        QTRY_VERIFY(surface->isVisible());
+        QTRY_VERIFY(surface->videoDecoding());
+        QTRY_VERIFY_WITH_TIMEOUT(surface->property("vid") != u"no"_s, 5000);
+        QVERIFY(surface->playing());
     }
     void history()
     {
