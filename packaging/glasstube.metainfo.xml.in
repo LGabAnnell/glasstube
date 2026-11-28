@@ -40,6 +40,13 @@
     <control>keyboard</control>
   </supports>
   <releases>
+    <release version="0.2.1" date="2026-11-28">
+      <description>
+        <p>The AppImage runs on Ubuntu 22.04, Debian 12, Fedora 35 and newer, and needs no Python of its own.</p>
+        <p>YouTube cookies from a browser or a cookies.txt file, in Settings, for when YouTube asks to confirm you are not a bot.</p>
+        <p>Videos play again with older yt-dlp versions, which failed on YouTube's newest player script.</p>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-11-28">
       <description>
         <p>Local profiles: each one keeps its own history, playlists, subscriptions, queue and progress, with no Google account. Subscribing without an account is kept on this computer, and the Subscriptions page shows the newest videos of those channels.</p>
