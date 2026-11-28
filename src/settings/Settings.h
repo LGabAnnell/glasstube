@@ -184,6 +184,13 @@ inline const Setting<QString> source {"shorts/source", QString()}; // "subscript
 inline const Setting<bool> comments {"shorts/comments", true}; // comments beside the Short, where the window has room
 }
 
+namespace Access
+{
+// YouTube cookies for yt-dlp, for when YouTube asks to "confirm you're not a bot": empty: none;
+// "browser:SPEC" (yt-dlp's --cookies-from-browser, such as "firefox" or "chromium:/path/to/profile"); "file:PATH" (a cookies.txt)
+inline const Setting<QString> cookies {"youtube/cookies", QString()};
+}
+
 namespace SponsorBlock
 {
 inline const Setting<bool> enabled {"sponsorblock/enabled", true}; // skip, mark or ask about parts from SponsorBlock

@@ -80,7 +80,18 @@ void StreamResolver::start()
         for (const QString &id : lost)
             m_usable ? ask(id, true) : runOnce(id);
     });
-    m_proc->start(python, {u"-I"_s, Files::worker(), ytdlp});
+    m_proc->start(python, QStringList {u"-I"_s, Files::worker(), ytdlp} + YouTube::commonArguments());
+}
+
+void StreamResolver::restart()
+{
+    m_usable = true;
+    m_failures = 0;
+    m_holdUntil = 0;
+    if (!m_proc)
+        return;
+    m_proc->closeWriteChannel(); // finished() asks again for what was waiting
+    m_proc->kill();
 }
 
 void StreamResolver::ask(const QString &id, bool urgent)

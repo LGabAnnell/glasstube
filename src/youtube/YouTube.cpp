@@ -6,6 +6,7 @@
 #include "captions/TimedText.h"
 #include "model/Duration.h"
 #include "net/Network.h"
+#include "settings/Settings.h"
 #include "youtube/Engine.h"
 #include "youtube/StreamResolver.h"
 
@@ -67,6 +68,44 @@ QString YouTube::program()
     return p;
 }
 
+QStringList YouTube::commonArguments()
+{
+    // yt-dlp's challenge solver fails on the "main" player script of late 2026; "tv" is its default from 2026.11.23 on
+    QStringList a {u"--extractor-args"_s, u"youtube:player_js_variant=tv"_s};
+    const QString c = Settings::Access::cookies.get();
+    if (c.startsWith("browser:"_L1) && c.size() > 8)
+        a << u"--cookies-from-browser"_s << c.mid(8);
+    else if (c.startsWith("file:"_L1) && QFileInfo(c.mid(5)).isFile())
+        a << u"--cookies"_s << c.mid(5);
+    return a;
+}
+
+QList<QPair<QString, QString>> YouTube::cookieBrowsers()
+{
+    const QString home = QDir::homePath(), config = home + u"/.config/"_s;
+    // name, yt-dlp browser, where its profiles live (yt-dlp finds the default profile of the ones it knows)
+    const struct
+    {
+        const char *name, *spec;
+        QString dir;
+        bool byPath;
+    } known[] = {
+        {"Firefox", "firefox", home + u"/.mozilla/firefox"_s, false},
+        {"Google Chrome", "chrome", config + u"google-chrome/Default"_s, false},
+        {"Chromium", "chromium", config + u"chromium/Default"_s, false},
+        {"Brave", "brave", config + u"BraveSoftware/Brave-Browser/Default"_s, false},
+        {"Vivaldi", "vivaldi", config + u"vivaldi/Default"_s, false},
+        {"Microsoft Edge", "edge", config + u"microsoft-edge/Default"_s, false},
+        {"Opera", "opera", config + u"opera"_s, false},
+        {"Helium", "chromium", config + u"net.imput.helium/Default"_s, true}, // Chromium-based, read by its profile path
+    };
+    QList<QPair<QString, QString>> r;
+    for (const auto &b : known)
+        if (QFileInfo(b.dir).isDir())
+            r.append({QString::fromLatin1(b.name), b.byPath ? QString::fromLatin1(b.spec) + ':'_L1 + b.dir : QString::fromLatin1(b.spec)});
+    return r;
+}
+
 QString YouTube::shortCount(qint64 n)
 {
     const auto f
@@ -114,7 +153,19 @@ void YouTube::run(const QStringList &args, QObject *owner, std::function<void(QB
             err = QObject::tr("yt-dlp stopped with code %1.").arg(code);
         done(p->readAllStandardOutput(), ok ? QString() : err);
     });
-    p->start(YouTube::program(), args);
+    p->start(YouTube::program(), commonArguments() + args);
+}
+
+/// yt-dlp's answer to a bot check names its own command-line options; say what to do in GlassTube instead.
+static QString explain(const QString &error)
+{
+    if (!error.contains("confirm you"_L1) || !error.contains("not a bot"_L1))
+        return error;
+    return Settings::Access::cookies.get().isEmpty()
+        ? QObject::tr("YouTube wants this computer to sign in to confirm it is not a bot. In Settings, YouTube Cookies, choose a browser where you are "
+                      "signed in to YouTube, then open the video again.")
+        : QObject::tr("YouTube still wants a sign-in to confirm this is not a bot. The cookies chosen in Settings, YouTube Cookies, did not help: sign "
+                      "in to YouTube in that browser again, or choose another one.");
 }
 
 void YouTube::info(const QString &id, QObject *owner, std::function<void(VideoInfo, QString)> done)
@@ -122,7 +173,7 @@ void YouTube::info(const QString &id, QObject *owner, std::function<void(VideoIn
     StreamResolver::self().get(id, owner, [id, done](const QJsonObject &o, const QString &error) {
         VideoInfo i;
         i.video.id = id;
-        done(error.isEmpty() ? parseInfo(id, o) : i, error);
+        done(error.isEmpty() ? parseInfo(id, o) : i, explain(error));
     });
 }
 

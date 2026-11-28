@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Long-lived yt-dlp for GlassTube: one JSON request per line in, one JSON answer per line out.
 
-Run as: python3 -I resolver_worker.py /path/to/yt-dlp
+Run as: python3 -I resolver_worker.py /path/to/yt-dlp [yt-dlp options: cookies, extractor arguments]
 Loads the yt-dlp that is installed (its zipapp is importable), so updating yt-dlp updates this.
 """
 import json
@@ -61,14 +61,30 @@ def captions(d):
 
 OPTIONS = {"quiet": True, "no_warnings": True, "noplaylist": True, "skip_download": True,
            "ignore_no_formats_error": True, "logger": Quiet(), "socket_timeout": 15}
+GIVEN_ARGS = {}
+# Cookies, when YouTube wants a signed-in visitor: --cookies FILE or --cookies-from-browser SPEC, as yt-dlp reads them.
+if len(sys.argv) > 2:
+    try:
+        given = yt_dlp.parse_options(sys.argv[2:]).ydl_opts
+        OPTIONS.update({k: given[k] for k in ("cookiefile", "cookiesfrombrowser") if given.get(k)})
+        GIVEN_ARGS = given.get("extractor_args") or {}
+    except (Exception, SystemExit) as e:
+        print("cookie options not used:", e, file=sys.stderr)
 # One client that has every format is twice as fast as asking several. Full lookups remain the fallback.
 FAST = {"youtube": {"player_client": ["visionos"], "skip": ["hls", "translated_subs"]}}
 
 
+def args(own):
+    """Our extractor arguments for YouTube on top of the ones GlassTube passed (the player script variant)."""
+    r = {k: dict(v) for k, v in GIVEN_ARGS.items()}
+    r.setdefault("youtube", {}).update(own)
+    return r
+
+
 class Resolver:
     def __init__(self):
-        self.fast = yt_dlp.YoutubeDL({**OPTIONS, "extractor_args": FAST})
-        self.full = yt_dlp.YoutubeDL({**OPTIONS, "ignore_no_formats_error": False, "extractor_args": {"youtube": {"skip": ["translated_subs"]}}})
+        self.fast = yt_dlp.YoutubeDL({**OPTIONS, "extractor_args": args(FAST["youtube"])})
+        self.full = yt_dlp.YoutubeDL({**OPTIONS, "ignore_no_formats_error": False, "extractor_args": args({"skip": ["translated_subs"]})})
 
     def info(self, ydl, vid):
         d = ydl.extract_info("https://www.youtube.com/watch?v=" + vid, download=False, process=False)

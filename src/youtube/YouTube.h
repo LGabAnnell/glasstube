@@ -17,6 +17,10 @@ bool isReal(const QString &id);
 QString parseLink(const QString &text);
 QString url(const QString &id);
 QString program();
+/// Options every yt-dlp call gets: the player script that works, and YouTube cookies when chosen in Settings. Pairs of option and value.
+QStringList commonArguments();
+/// Browsers on this computer yt-dlp can take cookies from: name shown, --cookies-from-browser value.
+QList<QPair<QString, QString>> cookieBrowsers();
 void run(const QStringList &args, QObject *owner, std::function<void(QByteArray out, QString error)> done);
 VideoInfo parseInfo(const QString &id, const QJsonObject &o);
 /// All callbacks arrive on the GUI thread, and only while `owner` lives.

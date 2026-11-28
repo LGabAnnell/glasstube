@@ -96,7 +96,7 @@ void Download::start()
             set(Failed, m_error.isEmpty() ? tr("yt-dlp stopped with code %1.").arg(code) : m_error);
         }
     });
-    m_proc->start(YouTube::program(), m_options.arguments(m_video.id));
+    m_proc->start(YouTube::program(), YouTube::commonArguments() + m_options.arguments(m_video.id));
     set(Active, tr("Starting…"));
 }
 

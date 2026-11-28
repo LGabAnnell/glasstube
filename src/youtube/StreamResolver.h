@@ -26,6 +26,8 @@ public:
     /// Probably wanted soon. Ignored when over budget, already known, or YouTube is pushing back.
     void prefetch(const QString &id, bool shorts = false);
     bool has(const QString &id) const;
+    /// Starts the worker again, with options that changed (cookies).
+    void restart();
     void forget(const QString &id);
     int lookups(const QString &id) const { return m_lookups.value(id); } // for tests
 

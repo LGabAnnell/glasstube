@@ -202,7 +202,7 @@ void ChannelIndex::get(const QString &listId, QObject *owner, std::function<void
         done(code == 0 || !list->isEmpty() ? QString() : error.isEmpty() ? tr("The list could not be read.") : error);
     });
     p->start(YouTube::program(),
-             {u"--flat-playlist"_s, u"--no-warnings"_s, u"--lazy-playlist"_s, u"--extractor-args"_s, u"youtubetab:approximate_date"_s, u"--print"_s,
+             YouTube::commonArguments() + QStringList {u"--flat-playlist"_s, u"--no-warnings"_s, u"--lazy-playlist"_s, u"--extractor-args"_s, u"youtubetab:approximate_date"_s, u"--print"_s,
               u"%(id)s\t%(title)s\t%(duration)s\t%(view_count)s\t%(timestamp)s\t%(live_status)s"_s, u"--"_s,
               u"https://www.youtube.com/playlist?list="_s + listId});
 }

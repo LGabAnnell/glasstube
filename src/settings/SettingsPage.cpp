@@ -18,9 +18,12 @@
 #include "theme/Metrics.h"
 #include "transcripts/Transcripts.h"
 #include "widgets/SeeThrough.h"
+#include "youtube/StreamResolver.h"
+#include "youtube/YouTube.h"
 
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFormLayout>
@@ -56,6 +59,7 @@ private:
     void addHome();
     void addLook();
     void addDownloads();
+    void addAccess();
     void addDesktop();
 
     void group(const QString &t);
@@ -89,6 +93,7 @@ SettingsPage::SettingsPage()
     addHome();
     addLook();
     addDownloads();
+    addAccess();
     addDesktop();
     m_col->addStretch();
 }
@@ -293,6 +298,46 @@ void SettingsPage::addLook()
                Metrics::setCardScale(v.toDouble());
                Q_EMIT CardSize::self().changed();
            });
+}
+
+/// Cookies for yt-dlp: the way past YouTube's "confirm you're not a bot" when it stops this computer's address.
+void SettingsPage::addAccess()
+{
+    group(tr("YouTube Cookies"));
+    text(tr("When YouTube answers “Sign in to confirm you’re not a bot”, yt-dlp can take YouTube’s cookies from a browser where you are signed "
+            "in to YouTube. They stay on this computer and are only sent to YouTube."));
+    auto *c = new QComboBox;
+    c->addItem(tr("Off"), QString());
+    const auto browsers = YouTube::cookieBrowsers();
+    for (const auto &[name, spec] : browsers)
+        c->addItem(tr("From %1").arg(name), QString(u"browser:"_s + spec));
+    const QString now = Settings::Access::cookies.get();
+    if (now.startsWith("file:"_L1))
+        c->addItem(tr("From %1").arg(QFileInfo(now.mid(5)).fileName()), now);
+    else if (!now.isEmpty() && c->findData(now) < 0)
+        c->addItem(now.mid(now.indexOf(':'_L1) + 1), now); // written by hand in the settings file
+    c->addItem(tr("From a cookies.txt File…"), u"file:"_s);
+    c->setCurrentIndex(qMax(0, c->findData(now)));
+    auto *state = text({});
+    state->hide();
+    connect(c, &QComboBox::activated, this, [this, c, state] {
+        QString v = c->currentData().toString();
+        if (v == "file:"_L1) {
+            const QString f = QFileDialog::getOpenFileName(this, tr("YouTube Cookies"), QDir::homePath(), tr("Cookies (*.txt);;All files (*)"));
+            if (f.isEmpty()) {
+                c->setCurrentIndex(qMax(0, c->findData(Settings::Access::cookies.get())));
+                return;
+            }
+            v = u"file:"_s + f;
+            c->insertItem(c->count() - 1, tr("From %1").arg(QFileInfo(f).fileName()), v);
+            c->setCurrentIndex(c->count() - 2);
+        }
+        Settings::Access::cookies.set(v);
+        StreamResolver::self().restart();
+        state->setText(v.isEmpty() ? tr("No cookies are used.") : tr("Used from the next video on. Videos open already keep what they had."));
+        state->show();
+    });
+    row(tr("Cookies"), c);
 }
 
 void SettingsPage::addDownloads()
