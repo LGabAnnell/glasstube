@@ -38,6 +38,9 @@ that is neither inside nor on every system.
 - First run: about an hour of compiling and 2 GB of downloads; about 8 GB on disk. `clean.sh` removes it all.
 - `test-old.sh` starts the result offline in plain Ubuntu 22.04 and 24.04 containers, as AppImageHub tests it.
 - KDE's platform theme plugin is not inside: Qt's own KDE support reads the colours, fonts and icon theme.
+- The AppImage carries update information (`gh-releases-zsync|musabalbahry|glasstube|latest|GlassTube-*-x86_64.AppImage.zsync`),
+  so AppImageUpdate and similar tools can update it. `inside.sh` writes the `.zsync` beside the AppImage: upload
+  it to the release with the AppImage. `GLASSTUBE_UPDATE_INFO` overrides it (empty: none), for example in forks.
 - `icon.sh` renders `packaging/glasstube-256.png` (the AppImage's `.DirIcon`) from `glasstube.svg`.
 
 ## Checking a package
@@ -48,7 +51,7 @@ first and give `FLATPAK_USER_DIR=$HOME/.local/share/flatpak`, since the private 
 
 ```sh
 packaging/smoke.sh /tmp/deb  /tmp/unpacked-deb/usr/bin/glasstube
-packaging/smoke.sh /tmp/ai   packaging/out/GlassTube-0.2.1-x86_64.AppImage
+packaging/smoke.sh /tmp/ai   packaging/out/GlassTube-0.2.2-x86_64.AppImage
 FLATPAK_USER_DIR=$HOME/.local/share/flatpak packaging/smoke.sh /tmp/fp flatpak run --user io.github.musabalbahry.GlassTube
 ```
 

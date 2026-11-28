@@ -119,6 +119,12 @@ cp "$png" "$app/.DirIcon"
 
 "$root/packaging/appimage/audit.sh" "$app"
 out=$root/packaging/out/GlassTube-$version-x86_64.AppImage
-ARCH=x86_64 "$cache/appimagetool-x86_64.AppImage" --no-appstream "$app" "$out" >"$build/appimagetool.log" 2>&1 \
-    || { tail -20 "$build/appimagetool.log"; exit 1; }
+# Update information: AppImageUpdate (and tools like it) look for the newest GitHub release's .zsync file, which
+# appimagetool writes beside the AppImage; publish both. Override with GLASSTUBE_UPDATE_INFO, or set it empty for none.
+update=${GLASSTUBE_UPDATE_INFO-gh-releases-zsync|musabalbahry|glasstube|latest|GlassTube-*-x86_64.AppImage.zsync}
+rm -f "$out" "$out.zsync"
+# run from the output folder: appimagetool writes the .zsync into the folder it runs in
+(cd "$(dirname "$out")" && ARCH=x86_64 "$cache/appimagetool-x86_64.AppImage" --no-appstream ${update:+-u "$update"} "$app" "$out") \
+    >"$build/appimagetool.log" 2>&1 || { tail -20 "$build/appimagetool.log"; exit 1; }
+[ -z "$update" ] || [ -f "$out.zsync" ] || { echo "appimagetool made no $out.zsync" >&2; exit 1; }
 echo "$out"
