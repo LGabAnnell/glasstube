@@ -40,6 +40,11 @@
     <control>keyboard</control>
   </supports>
   <releases>
+    <release version="0.2.2" date="2026-11-28">
+      <description>
+        <p>The AppImage can update itself with AppImageUpdate and similar tools.</p>
+      </description>
+    </release>
     <release version="0.2.1" date="2026-11-28">
       <description>
         <p>The AppImage runs on Ubuntu 22.04, Debian 12, Fedora 35 and newer, and needs no Python of its own.</p>
