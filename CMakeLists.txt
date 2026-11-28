@@ -28,13 +28,43 @@ target_include_directories(glasstube_core PUBLIC src)
 set(GLASSTUBE_APP_ID "glasstube" CACHE STRING "The desktop entry's name; packages use io.github.musabalbahry.GlassTube")
 target_compile_definitions(glasstube_core PUBLIC QT_NO_KEYWORDS GLASSTUBE_APP_ID="${GLASSTUBE_APP_ID}" GLASSTUBE_ENGINE_PATH="${CMAKE_SOURCE_DIR}/engine/run.sh"
   GLASSTUBE_WORKER_PATH="${CMAKE_SOURCE_DIR}/src/youtube/resolver_worker.py" GLASSTUBE_FONTS_PATH="${CMAKE_SOURCE_DIR}/data/fonts")
-# The SmartTube engine is built separately: engine/build.sh
 target_compile_options(glasstube_core PUBLIC -Wall -Wextra)
 target_link_libraries(glasstube_core PUBLIC
   Qt6::Widgets Qt6::OpenGLWidgets Qt6::Network Qt6::DBus KF6::WindowSystem KF6::ConfigCore PkgConfig::MPV)
 
 add_executable(glasstube src/app/main.cpp)
 target_link_libraries(glasstube PRIVATE glasstube_core)
+
+# CLion builds this target before Run. Keep sample-only builds usable when the
+# separately installed engine prerequisites are absent.
+option(GLASSTUBE_BUILD_ENGINE "Build the SmartTube engine with the application when its prerequisites are available" ON)
+if(GLASSTUBE_BUILD_ENGINE)
+  if(DEFINED ENV{ANDROID_HOME} AND NOT "$ENV{ANDROID_HOME}" STREQUAL "")
+    set(GLASSTUBE_ANDROID_SDK "$ENV{ANDROID_HOME}")
+  else()
+    set(GLASSTUBE_ANDROID_SDK "$ENV{HOME}/Android/Sdk")
+  endif()
+  find_program(GLASSTUBE_GRADLE gradle)
+  file(GLOB GLASSTUBE_CACHED_GRADLE "$ENV{HOME}/.gradle/wrapper/dists/gradle-8.1*/*/gradle-*/bin/gradle")
+  if(GLASSTUBE_GRADLE AND NOT GLASSTUBE_CACHED_GRADLE)
+    execute_process(COMMAND "${GLASSTUBE_GRADLE}" --version OUTPUT_VARIABLE GLASSTUBE_GRADLE_VERSION ERROR_QUIET)
+    if(NOT GLASSTUBE_GRADLE_VERSION MATCHES "Gradle 8\\.")
+      set(GLASSTUBE_GRADLE "")
+    endif()
+  endif()
+  if(EXISTS "${CMAKE_SOURCE_DIR}/engine/upstream/SharedModules/constants.gradle"
+      AND EXISTS "${CMAKE_SOURCE_DIR}/engine/upstream/MediaServiceCore/youtubeapi"
+      AND EXISTS "${GLASSTUBE_ANDROID_SDK}/platforms/android-35/android.jar"
+      AND (GLASSTUBE_GRADLE OR GLASSTUBE_CACHED_GRADLE))
+    add_custom_target(glasstube_engine
+      COMMAND "${CMAKE_SOURCE_DIR}/engine/build.sh"
+      WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+      COMMENT "Building the SmartTube engine")
+    add_dependencies(glasstube glasstube_engine)
+  else()
+    message(WARNING "SmartTube engine prerequisites are missing. Initialize the git submodules, install Gradle 8 and Android SDK platform 35, then reload CMake. See docs/building.md. The app can still run in sample mode.")
+  endif()
+endif()
 
 if(GLASSTUBE_TESTS)
 # Test programs share fakes and helpers from tests/support.

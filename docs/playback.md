@@ -106,6 +106,7 @@ The network side runs on a thread of its own, so a busy window never slows a dow
 | Option | Value | Why |
 |---|---|---|
 | `vo` | `libmpv` | GlassTube draws the frames itself (below) |
+| `video-timing-offset` | `0` | Avoid blocking the interface thread while waiting to present a frame |
 | `hwdec` | `nvdec,vaapi,nvdec-copy,vaapi-copy` | Decode on the graphics card where it can, NVIDIA first, then VA-API; the processor otherwise |
 | `hwdec-codecs` | `all` | Including AV1 and VP9 |
 | `keep-open` | `yes` | The last frame stays at the end, under the end screen |
@@ -126,12 +127,14 @@ Zoom, panning and the picture's colors are mpv properties (`video-zoom`, `video-
 `VideoSurface` is a `QOpenGLWidget`. mpv renders each frame through its render API (`mpv_render_context`) into a
 framebuffer, which is then drawn into the widget with a small shader that rounds its corners. It is always opaque,
 even when the window around it is translucent glass, so the desktop never shows through a dark scene.
+Rendering runs on the interface thread, so mpv's video timing offset is zero: it schedules frames for their
+presentation time instead of making that thread wait for it.
 
 mpv is only created the first time a surface is shown. A tab opened in the background costs nothing until it is
 visited.
 
-Several videos can play at once: one per tab, a Short, a preview. A hidden one costs little, but beyond four
-playing out of sight, the extra ones stop decoding their picture and keep only their sound
+Several videos can play at once: one per tab, a Short, a preview. A video playing in a hidden tab stops
+decoding its picture and keeps its sound, freeing resources for the visible page
 (`MainWindow::limitDecoding`). The current tab and picture in picture always decode.
 
 A screenshot (`S`) saves the decoded picture without anything drawn over it. With **best quality** on (the

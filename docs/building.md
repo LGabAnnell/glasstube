@@ -40,7 +40,7 @@ The engine is SmartTube's YouTube code (MediaServiceCore and SharedModules, as g
 `engine/upstream`, unmodified) running on a desktop Java VM, with stand-ins for the parts of Android it
 uses. See [engine.md](engine.md) for how it works.
 
-You need Java 17 or newer, Gradle 8, and the Android SDK's `android.jar` for API level 35, which the code is
+You need a JDK from 17 through 21, Gradle 8, and the Android SDK's `android.jar` for API level 35, which the code is
 compiled against (none of Android runs):
 
 ```sh
@@ -53,6 +53,12 @@ engine/build.sh
 
 `engine/build.sh` writes `engine/build/dist`. A running GlassTube keeps using the previous build until it
 restarts, so building while the app is open is safe.
+The build script uses a compatible `JAVA_HOME` if set, or searches common JDK locations. Set `JAVA_HOME`
+to a JDK 17–21 installation if it cannot find one. Running the built engine requires Java 17 or newer.
+
+CMake also builds the engine before the application when these prerequisites are present, including when
+using Run in CLion. If CMake warned that prerequisites were missing, install them and reload the CMake
+project. Set `-DGLASSTUBE_BUILD_ENGINE=OFF` to skip the automatic engine build.
 
 Without the engine GlassTube still runs: real links play through yt-dlp, and the rest of the interface
 shows made-up content.
