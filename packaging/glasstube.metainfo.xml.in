@@ -40,6 +40,12 @@
     <control>keyboard</control>
   </supports>
   <releases>
+    <release version="0.2.3" date="2026-11-28">
+      <description>
+        <p>Videos no longer fail with "unrecognized file format" when YouTube refuses a stream: GlassTube asks again and switches to another format.</p>
+        <p>The last-resort player gets the YouTube cookies chosen in Settings too.</p>
+      </description>
+    </release>
     <release version="0.2.2" date="2026-11-28">
       <description>
         <p>The AppImage can update itself with AppImageUpdate and similar tools.</p>
