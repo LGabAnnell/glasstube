@@ -10,7 +10,7 @@ or NewTube.
 ## What it does
 
 - Home, Subscriptions, Shorts, Explore, channels, playlists, search and notifications, signed in or not.
-- Tabs that keep playing like a browser's, theater mode, full screen and picture in picture.
+- Tabs, theater mode, full screen and picture in picture. Videos play one at a time by default, with an option to play several at once.
 - Captions drawn the way youtube.com draws them, transcripts you can search, keep, group and export.
 - Comments with threads, search and sorting; saving whole comment sections.
 - SponsorBlock: skipping, and marking parts and voting yourself.

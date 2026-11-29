@@ -62,7 +62,7 @@ protected:
 private:
     void openFromPage(const Video &v, bool newTab);
     void ensureWatchPage();
-    void showVideo(bool restart);
+    void showVideo(bool restart, bool startPaused = false);
     void showSection(bool restart);
     std::pair<QImage, QRect> leaveVideo();
     Page *pageFor(const QString &key, bool restart);

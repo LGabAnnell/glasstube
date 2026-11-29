@@ -55,6 +55,8 @@ VideoSurface::~VideoSurface()
 {
     if (m_mpv)
         mpv_set_wakeup_callback(m_mpv, nullptr, nullptr);
+    if (m_context)
+        disconnect(m_context, &QOpenGLContext::aboutToBeDestroyed, this, &VideoSurface::releaseRenderContext);
     releaseRenderContext();
     if (m_mpv)
         mpv_terminate_destroy(m_mpv);
@@ -259,8 +261,10 @@ void VideoSurface::setVideoDecoding(bool on)
     set("vid", on ? "auto" : "no");
 }
 
-void VideoSurface::setPaused(bool paused)
+void VideoSurface::setPaused(bool paused, bool request)
 {
+    if (!paused && request && (m_paused || m_ended) && m_playRequest)
+        m_playRequest();
     if (!paused && m_ended) { // play again
         m_ended = false;
         seek(0);
@@ -276,6 +280,8 @@ void VideoSurface::seek(double seconds, bool exact)
 {
     m_pos = m_duration > 0 ? qBound(0.0, seconds, m_duration) : qMax(0.0, seconds);
     if (m_ended && m_pos < m_duration - 0.1) {
+        if (!m_paused && m_playRequest)
+            m_playRequest();
         m_ended = false;
         Q_EMIT stateChanged();
     }
