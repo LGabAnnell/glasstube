@@ -961,6 +961,40 @@ private Q_SLOTS:
         MediaCache::self().forget(u"refusedtest"_s);
     }
 
+    /// Too many requests a second and YouTube answers 401 for a while, longer if it is asked again meanwhile
+    /// (issue #3). The cache must slow down and wait it out, not mark the stream dead (picture froze, sound went on).
+    void mediaCacheWaitsOutRateLimit()
+    {
+        QByteArray data(int(MediaCache::chunk * 160), Qt::Uninitialized);
+        for (qsizetype i = 0; i < data.size(); ++i)
+            data[i] = char(i * 13 + i / 509);
+        FakeMediaServer fake(data, 0);
+        fake.perSecond = 50;
+        fake.rest = 1000;
+        MediaCache::self().add(u"ratetest/401"_s, fake.url(), {}, data.size());
+        auto reader = std::make_shared<MediaCache::Reader>();
+        reader->key = u"ratetest/401"_s;
+        auto got = std::make_shared<QByteArray>();
+        auto done = std::make_shared<std::atomic<int>>(0);
+        std::thread t([reader, got, done, size = data.size()] {
+            char buf[1 << 18];
+            while (got->size() < size) {
+                const qint64 n = MediaCache::self().read(reader.get(), buf, sizeof buf);
+                if (n <= 0) {
+                    *done = -1;
+                    return;
+                }
+                got->append(buf, n);
+            }
+            *done = 1;
+        });
+        QTRY_VERIFY_WITH_TIMEOUT(*done != 0, 60000);
+        t.join();
+        QCOMPARE(int(*done), 1);
+        QVERIFY(*got == data);
+        MediaCache::self().forget(u"ratetest"_s);
+    }
+
     /// A format YouTube keeps refusing is given up on, remembered, and the next choice takes another one.
     void refusedFormatIsSkipped()
     {

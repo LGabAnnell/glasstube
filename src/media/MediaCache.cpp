@@ -379,6 +379,21 @@ void MediaCache::pump()
         f.reply->deleteLater();
     }
     while (!m_wants.isEmpty() && m_flights.size() < maxFlights) {
+        // No faster than 40 requests a second, and none while YouTube is answering 401.
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        if (const qint64 wait = qMax(m_holdUntil, m_nextSend) - now; wait > 0) {
+            if (!m_pumpLater) {
+                m_pumpLater = true;
+                QTimer::singleShot(wait + 1, m_worker, [this] {
+                    {
+                        QMutexLocker l(&m_lock);
+                        m_pumpLater = false;
+                    }
+                    pump();
+                });
+            }
+            break;
+        }
         if (m_wants.first().p >= Likely && QDateTime::currentMSecsSinceEpoch() < m_quietUntil)
             break; // YouTube is refusing: guesses wait, only what is being watched is asked for
         if (m_wants.first().p >= Likely) { // guesses never take the last connections, and few while someone waits
@@ -393,6 +408,7 @@ void MediaCache::pump()
             s.asked.remove(w.n);
             continue;
         }
+        m_nextSend = qMax(m_nextSend, now - 150) + 25;
         send(w);
     }
 }
@@ -404,6 +420,8 @@ void MediaCache::unstick()
     if (!m_net)
         return;
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (now < m_holdUntil)
+        return; // YouTube is answering 401: asking twice now would only keep the refusal going
     QList<Want> twice;
     for (Flight &f : m_flights) {
         const qint64 have = f.reply->bytesAvailable();
@@ -415,8 +433,10 @@ void MediaCache::unstick()
             twice << Want {f.key, f.n, f.p, 0, 1};
         }
     }
-    for (const Want &w : std::as_const(twice))
+    for (const Want &w : std::as_const(twice)) {
+        m_nextSend = qMax(m_nextSend, now - 150) + 25; // counts toward the pace pump() keeps
         send(w);
+    }
 }
 
 void MediaCache::finished(QNetworkReply *r)
@@ -457,6 +477,16 @@ void MediaCache::finished(QNetworkReply *r)
             } else {
                 want(f.key, f.n, f.p);
             }
+        } else if (status == 401 && s.refusals < 8) {
+            // Too many requests a second: YouTube refuses for about a second, longer while it is still being asked.
+            // Everything waits two seconds, then the piece is asked for again.
+            const qint64 now = QDateTime::currentMSecsSinceEpoch();
+            if (now - s.refusedAt > 400)
+                ++s.refusals;
+            s.refusedAt = now;
+            m_holdUntil = now + 2000;
+            m_quietUntil = now + 30000;
+            want(f.key, f.n, f.p);
         } else if (status == 403 && s.refusals < 3) {
             // YouTube refuses for a while: everything after too many requests at once, or one format of a video.
             // Ask again after 0.5, 1 and 2 s (pieces refused together count once), and stop guessing meanwhile.

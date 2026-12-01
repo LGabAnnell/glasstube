@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #pragma once
+#include <QDateTime>
 #include <QHostAddress>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -9,11 +10,16 @@
 #include <memory>
 
 /// Serves `body` with byte ranges, as googlevideo.com does; the first `refuse` requests get 403.
+/// With `perSecond` set, it also limits requests as YouTube does: more than that many within a second, and it
+/// answers 401 until it has been left alone for `rest` ms (asking during the refusal makes it last).
 struct FakeMediaServer
 {
     QTcpServer server;
     QByteArray body;
-    int refuse = 0, requests = 0;
+    int refuse = 0, requests = 0, refused401 = 0;
+    int perSecond = 0, rest = 1000;
+    QList<qint64> recent;
+    qint64 refusingUntil = 0;
     explicit FakeMediaServer(QByteArray data, int refused)
         : body(std::move(data))
         , refuse(refused)
@@ -42,6 +48,18 @@ private:
         if (++requests <= refuse) {
             c->write("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n");
             return;
+        }
+        if (perSecond > 0) {
+            const qint64 now = QDateTime::currentMSecsSinceEpoch();
+            recent << now;
+            while (!recent.isEmpty() && recent.first() < now - 1000)
+                recent.removeFirst();
+            if (now < refusingUntil || recent.size() > perSecond) {
+                refusingUntil = now + rest;
+                ++refused401;
+                c->write("HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\n\r\n");
+                return;
+            }
         }
         qint64 from = 0, to = body.size() - 1;
         const qsizetype r = head.indexOf("range: bytes=");

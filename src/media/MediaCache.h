@@ -117,6 +117,9 @@ private:
     QObject *m_worker;
     QHash<QString, qint64> m_refused; // key -> until when (ms since the epoch)
     qint64 m_quietUntil = 0; // after a 403, no guesses until then (ms since the epoch)
+    qint64 m_holdUntil = 0; // after a 401 (too many requests), nothing at all is asked until then
+    qint64 m_nextSend = 0; // paces requests: 40 a second, six at once after a pause
+    bool m_pumpLater = false;
     QNetworkAccessManager *m_net = nullptr;
     mutable QMutex m_lock;
     QWaitCondition m_arrived;
