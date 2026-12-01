@@ -14,6 +14,7 @@
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
+#include <QGuiApplication>
 #include <QSet>
 #include <QImage>
 #include <QOpenGLContext>
@@ -630,9 +631,21 @@ void VideoSurface::initializeGL()
     if (first)
         start();
     mpv_opengl_init_params gl {getProc, nullptr};
+    // mpv's VA-API interop opens its VA display from the native one; without it direct vaapi never starts
+    // and mpv falls back to vaapi-copy or the processor (issue #2).
+    mpv_render_param display {MPV_RENDER_PARAM_INVALID, nullptr};
+#if QT_CONFIG(wayland)
+    if (auto *wl = qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>())
+        display = {MPV_RENDER_PARAM_WL_DISPLAY, wl->display()};
+#endif
+#if QT_CONFIG(xcb)
+    if (auto *x11 = qGuiApp->nativeInterface<QNativeInterface::QX11Application>(); x11 && !display.data)
+        display = {MPV_RENDER_PARAM_X11_DISPLAY, x11->display()};
+#endif
     mpv_render_param params[] = {
         {MPV_RENDER_PARAM_API_TYPE, const_cast<char *>(MPV_RENDER_API_TYPE_OPENGL)},
         {MPV_RENDER_PARAM_OPENGL_INIT_PARAMS, &gl},
+        display,
         {MPV_RENDER_PARAM_INVALID, nullptr},
     };
     if (mpv_render_context_create(&m_render, m_mpv, params) < 0) {
