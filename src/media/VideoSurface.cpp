@@ -10,6 +10,11 @@
 #include <QBitmap>
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
+#include <QSet>
 #include <QImage>
 #include <QOpenGLContext>
 #include <QOpenGLExtraFunctions>
@@ -45,14 +50,92 @@ void VideoSurface::useDesktopGL()
     QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
 }
 
+// While a video plays on a surface that is shown, the desktop is asked not to lock the screen or turn it off
+// (org.freedesktop.ScreenSaver.Inhibit). One inhibition for all surfaces; it is released when the last one pauses,
+// ends, is hidden or goes away, and by the desktop if the app crashes.
+namespace
+{
+class Awake : public QObject
+{
+public:
+    static Awake &self()
+    {
+        static Awake a;
+        return a;
+    }
+    void set(const VideoSurface *s, bool on)
+    {
+        if (on)
+            m_on.insert(s);
+        else
+            m_on.remove(s);
+        apply();
+    }
+
+private:
+    void apply()
+    {
+        const bool want = !m_on.isEmpty();
+        if (m_busy || want == (m_cookie != 0))
+            return;
+        m_busy = true;
+        auto msg = want ? QDBusMessage::createMethodCall(service, path, iface, u"Inhibit"_s)
+                        : QDBusMessage::createMethodCall(service, path, iface, u"UnInhibit"_s);
+        if (want)
+            msg << u"GlassTube"_s << u"Playing a video"_s;
+        else
+            msg << std::exchange(m_cookie, 0u);
+        auto *w = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(msg), this);
+        connect(w, &QDBusPendingCallWatcher::finished, this, [this, want](QDBusPendingCallWatcher *w) {
+            w->deleteLater();
+            m_busy = false;
+            if (want) {
+                const QDBusPendingReply<uint> r = *w;
+                if (r.isError())
+                    qWarning("screen saver inhibit failed: %s", qPrintable(r.error().message()));
+                else
+                    m_cookie = r.value();
+            }
+            apply(); // the wish may have changed meanwhile
+        });
+    }
+    static constexpr auto service = "org.freedesktop.ScreenSaver";
+    static constexpr auto path = "/org/freedesktop/ScreenSaver";
+    static constexpr auto iface = "org.freedesktop.ScreenSaver";
+    QSet<const VideoSurface *> m_on;
+    uint m_cookie = 0;
+    bool m_busy = false;
+};
+}
+
 VideoSurface::VideoSurface(QWidget *parent)
     : QOpenGLWidget(parent)
 {
     setMinimumSize(160, 90);
+    connect(this, &VideoSurface::stateChanged, this, &VideoSurface::updateAwake);
+}
+
+void VideoSurface::updateAwake()
+{
+    // a card preview, or a video whose picture is not decoded (sound only), keeps nothing awake
+    Awake::self().set(this, m_keepsAwake && playing() && isVisible() && m_decode);
+}
+
+void VideoSurface::showEvent(QShowEvent *e)
+{
+    QOpenGLWidget::showEvent(e);
+    updateAwake();
+}
+
+void VideoSurface::hideEvent(QHideEvent *e)
+{
+    QOpenGLWidget::hideEvent(e);
+    updateAwake();
 }
 
 VideoSurface::~VideoSurface()
 {
+    Awake::self().set(this, false);
     if (m_mpv)
         mpv_set_wakeup_callback(m_mpv, nullptr, nullptr);
     releaseRenderContext();
@@ -257,6 +340,7 @@ void VideoSurface::setVideoDecoding(bool on)
         return;
     m_decode = on;
     set("vid", on ? "auto" : "no");
+    updateAwake();
 }
 
 void VideoSurface::setPaused(bool paused)

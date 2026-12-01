@@ -93,6 +93,7 @@ void CardPreview::start(VideoView *on, const QModelIndex &i)
             m_surface->setMinimumSize(40, 24);
             m_surface->setAttribute(Qt::WA_TransparentForMouseEvents);
             m_surface->setLooping(true);
+            m_surface->setKeepsAwake(false); // a preview under the pointer does not hold off the screen lock
             m_surface->setMaxHeight(480);
             m_faceWidget = new PreviewFace(m_surface);
             face()->video = m_surface;

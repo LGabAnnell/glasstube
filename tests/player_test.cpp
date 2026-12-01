@@ -31,6 +31,7 @@
 #include <QDBusConnection>
 #include <QDBusInterface>
 #include <QDBusReply>
+#include <QSet>
 #include <QDir>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -65,6 +66,26 @@ public:
     QString text;
 public Q_SLOTS:
     void report(const QString &t) { text = t; }
+};
+
+/// Stands in for the desktop's power management (org.freedesktop.ScreenSaver).
+class FakeScreenSaver : public QObject
+{
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "org.freedesktop.ScreenSaver")
+public:
+    QSet<uint> held;
+    QString who, why;
+    uint next = 7;
+public Q_SLOTS:
+    Q_SCRIPTABLE uint Inhibit(const QString &application, const QString &reason)
+    {
+        who = application;
+        why = reason;
+        held.insert(next);
+        return next++;
+    }
+    Q_SCRIPTABLE void UnInhibit(uint cookie) { held.remove(cookie); }
 };
 
 class PlayerTest : public QObject
@@ -120,6 +141,29 @@ private Q_SLOTS:
         QTest::qWait(800);
         QCOMPARE(watch.seen, QStringList());
         QCOMPARE(m.windowHandle(), before);
+    }
+    /// While a video plays where it can be seen, the desktop must not lock the screen (issue #5); pausing lets it.
+    void keepsTheScreenOn()
+    {
+        FakeScreenSaver saver;
+        QDBusConnection bus = QDBusConnection::connectToBus(QDBusConnection::SessionBus, u"screensaver"_s);
+        QVERIFY(bus.registerService(u"org.freedesktop.ScreenSaver"_s));
+        QVERIFY(bus.registerObject(u"/org/freedesktop/ScreenSaver"_s, &saver, QDBusConnection::ExportScriptableSlots));
+        key(Qt::Key_K); // the video started before the fake desktop was there
+        QTRY_VERIFY(saver.held.isEmpty());
+        key(Qt::Key_K);
+        QTRY_COMPARE(saver.held.size(), 1);
+        QCOMPARE(saver.who, u"GlassTube"_s);
+        key(Qt::Key_K);
+        QTRY_VERIFY(saver.held.isEmpty());
+        key(Qt::Key_K);
+        QTRY_COMPARE(saver.held.size(), 1);
+        delete w; // closing the window lets go as well
+        w = nullptr;
+        QTRY_VERIFY(saver.held.isEmpty());
+        bus.unregisterObject(u"/org/freedesktop/ScreenSaver"_s);
+        bus.unregisterService(u"org.freedesktop.ScreenSaver"_s);
+        QDBusConnection::disconnectFromBus(u"screensaver"_s);
     }
     void keys()
     {

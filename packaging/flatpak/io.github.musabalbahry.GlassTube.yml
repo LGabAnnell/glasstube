@@ -25,6 +25,7 @@ finish-args:
   - --filesystem=xdg-config/kdeglobals:ro
   - --filesystem=xdg-config/Kvantum:ro
   - --talk-name=org.freedesktop.Notifications
+  - --talk-name=org.freedesktop.ScreenSaver # the screen stays on while a video plays
   - --talk-name=org.kde.KWin # picture in picture stays on top through a KWin script
   - --own-name=org.glasstube.App
   - --own-name=org.mpris.MediaPlayer2.glasstube

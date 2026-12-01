@@ -39,6 +39,7 @@ public:
     void setVideoDecoding(bool on); // off keeps the sound only
     bool videoDecoding() const { return m_decode; }
     void setPaused(bool paused);
+    void setKeepsAwake(bool on) { m_keepsAwake = on; updateAwake(); } // off for card previews
     bool loading() const { return m_loading; }
     /// Who decodes: "nvdec", "vaapi", … or empty for the processor. And what: "av1 1920x1080 60 fps".
     QString gpuDecoder() const;
@@ -107,8 +108,12 @@ protected:
     void initializeGL() override;
     void paintGL() override;
     void resizeEvent(QResizeEvent *e) override;
+    void showEvent(QShowEvent *e) override;
+    void hideEvent(QHideEvent *e) override;
 
 private:
+    void updateAwake(); // keeps the screen on while a video plays where it can be seen
+    bool m_keepsAwake = true;
     void start();
     void load();
     void drainEvents();
