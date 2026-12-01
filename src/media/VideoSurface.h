@@ -38,7 +38,6 @@ public:
     void setCaptionsAvailable(bool on); // drawn by the overlay
     void setVideoDecoding(bool on); // off keeps the sound only
     bool videoDecoding() const { return m_decode; }
-    void setPaused(bool paused);
     void setKeepsAwake(bool on) { m_keepsAwake = on; updateAwake(); } // off for card previews
     void setPaused(bool paused, bool request = true);
     void setPlayRequestHandler(std::function<void()> handler) { m_playRequest = std::move(handler); }

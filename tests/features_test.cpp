@@ -1696,7 +1696,7 @@ private Q_SLOTS:
                {u"amount"_s, u"$5.00"_s},
                {u"color"_s, 4294953512.0},
                {u"ink"_s, 3741319168.0}});
-        QCOMPARE(p.count(), 5);-n
+        QCOMPARE(p.count(), 5);
         QTest::qWait(200);
         const QImage i = p.grabRows();
         // a picture at the start of every row: the column there is not empty
