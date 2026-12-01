@@ -78,7 +78,9 @@ private:
     void apply()
     {
         const bool want = !m_on.isEmpty();
-        if (m_busy || want == (m_cookie != 0))
+        if (!want)
+            m_refused = false; // nothing plays: the next video asks once more
+        if (m_busy || want == (m_cookie != 0) || (want && m_refused))
             return;
         m_busy = true;
         auto msg = want ? QDBusMessage::createMethodCall(service, path, iface, u"Inhibit"_s)
@@ -93,9 +95,12 @@ private:
             m_busy = false;
             if (want) {
                 const QDBusPendingReply<uint> r = *w;
-                if (r.isError())
+                if (r.isError()) {
+                    // no such service (some desktops, test sessions): not asked again until playback stops,
+                    // or it would be asked without end
+                    m_refused = true;
                     qWarning("screen saver inhibit failed: %s", qPrintable(r.error().message()));
-                else
+                } else
                     m_cookie = r.value();
             }
             apply(); // the wish may have changed meanwhile
@@ -107,6 +112,7 @@ private:
     QSet<const VideoSurface *> m_on;
     uint m_cookie = 0;
     bool m_busy = false;
+    bool m_refused = false; // the last Inhibit failed
 };
 }
 

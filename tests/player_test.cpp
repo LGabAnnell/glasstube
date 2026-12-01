@@ -145,11 +145,24 @@ private Q_SLOTS:
     /// While a video plays where it can be seen, the desktop must not lock the screen (issue #5); pausing lets it.
     void keepsTheScreenOn()
     {
+        // the video started before the fake desktop was there: one refusal, not asked again and again (it once was,
+        // thousands of times, and playback stalled)
+        static std::atomic<int> refusals;
+        refusals = 0;
+        const QtMessageHandler before = qInstallMessageHandler([](QtMsgType, const QMessageLogContext &, const QString &m) {
+            if (m.contains(u"screen saver inhibit failed"_s))
+                ++refusals;
+        });
+        key(Qt::Key_K);
+        key(Qt::Key_K);
+        QTest::qWait(500);
+        qInstallMessageHandler(before);
+        QVERIFY2(refusals <= 1, qPrintable(u"asked %1 times"_s.arg(int(refusals))));
         FakeScreenSaver saver;
         QDBusConnection bus = QDBusConnection::connectToBus(QDBusConnection::SessionBus, u"screensaver"_s);
         QVERIFY(bus.registerService(u"org.freedesktop.ScreenSaver"_s));
         QVERIFY(bus.registerObject(u"/org/freedesktop/ScreenSaver"_s, &saver, QDBusConnection::ExportScriptableSlots));
-        key(Qt::Key_K); // the video started before the fake desktop was there
+        key(Qt::Key_K);
         QTRY_VERIFY(saver.held.isEmpty());
         key(Qt::Key_K);
         QTRY_COMPARE(saver.held.size(), 1);
