@@ -24,16 +24,16 @@ Packages are on the [releases page](https://github.com/musabalbahry/glasstube/re
 
 - **Flatpak** (any distribution):
   ```sh
-  flatpak install --user GlassTube-0.2.3.flatpak
+  flatpak install --user GlassTube-0.2.4.flatpak
   flatpak install --user flathub org.kde.KStyle.Kvantum//6.10   # only if you use a Kvantum theme
   ```
 - **Debian package**, for Kubuntu, KDE neon and Ubuntu 26.04 or newer (it needs Qt 6.10):
   ```sh
-  sudo apt install ./glasstube_0.2.3_amd64.deb
+  sudo apt install ./glasstube_0.2.4_amd64.deb
   ```
 - **AppImage**, for distributions with glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 35 and later):
   ```sh
-  chmod +x GlassTube-0.2.3-x86_64.AppImage && ./GlassTube-0.2.3-x86_64.AppImage
+  chmod +x GlassTube-0.2.4-x86_64.AppImage && ./GlassTube-0.2.4-x86_64.AppImage
   ```
 
 Each package carries its own yt-dlp and [Deno](https://deno.com) (which yt-dlp uses to answer YouTube's

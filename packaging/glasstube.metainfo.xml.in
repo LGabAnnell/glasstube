@@ -40,6 +40,14 @@
     <control>keyboard</control>
   </supports>
   <releases>
+    <release version="0.2.4" date="2026-12-01">
+      <description>
+        <p>4K and 60 fps videos no longer freeze while the sound goes on: GlassTube paces its requests and waits out YouTube's short refusals, and a full cache keeps what is being watched.</p>
+        <p>The screen no longer locks while a video is playing.</p>
+        <p>The quality chosen in the player's menu is kept for the next videos.</p>
+        <p>Direct VA-API decoding works on AMD and Intel graphics.</p>
+      </description>
+    </release>
     <release version="0.2.3" date="2026-11-28">
       <description>
         <p>Videos no longer fail with "unrecognized file format" when YouTube refuses a stream: GlassTube asks again and switches to another format.</p>
