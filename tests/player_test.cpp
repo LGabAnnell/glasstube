@@ -165,6 +165,18 @@ private Q_SLOTS:
         bus.unregisterService(u"org.freedesktop.ScreenSaver"_s);
         QDBusConnection::disconnectFromBus(u"screensaver"_s);
     }
+    /// The quality chosen in the player's menu is kept (player/quality) and the next video starts in it (issue #6).
+    void nextVideoStartsInTheChosenQuality()
+    {
+        QCOMPARE(v()->maxHeight(), 1080); // the default
+        Settings::Player::quality.set(0); // "Best", as the menu saves it
+        w->openVideo(videos[1], true);
+        QTRY_VERIFY(v()->maxHeight() == 0);
+        Settings::Player::quality.set(1440);
+        w->openVideo(videos[2], true);
+        QTRY_COMPARE(v()->maxHeight(), 1440);
+        Settings::Player::quality.reset();
+    }
     void keys()
     {
         key(Qt::Key_K);

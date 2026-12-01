@@ -63,6 +63,9 @@ namespace Player
 inline const Setting<bool> autoplay {"player/autoplay", true}; // play what comes next when a video ends
 inline const Setting<double> countdown {"player/countdown", 6.0}; // seconds the end screen waits before it does
 inline const Setting<int> volume {"player/volume", 100}; // loudness, in percent
+// the picture size a video starts in, as a short side (2160, 1440, 1080 ...); 0: the best there is. Choosing a
+// quality in the player's menu sets it.
+inline const Setting<int> quality {"player/quality", 1080};
 inline const Setting<bool> theater {"player/theater", false}; // the last watch page was in theater mode
 inline const Setting<double> theaterShare {"player/theaterShare", -1.0}; // in theater mode, how much room the panels below got; -1: not chosen
 inline const Setting<int> panelWidth {"player/panel", 400}; // width of the side panel beside the video

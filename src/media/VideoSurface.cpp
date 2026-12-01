@@ -4,6 +4,7 @@
 #include "media/VideoSurface.h"
 
 #include "media/MediaCache.h"
+#include "settings/Settings.h"
 #include "youtube/StreamResolver.h"
 #include "youtube/YouTube.h"
 
@@ -114,6 +115,7 @@ VideoSurface::VideoSurface(QWidget *parent)
 {
     setMinimumSize(160, 90);
     connect(this, &VideoSurface::stateChanged, this, &VideoSurface::updateAwake);
+    m_maxHeight = qMax(0, Settings::Player::quality.get()); // the quality last chosen in the player's menu
 }
 
 void VideoSurface::updateAwake()

@@ -128,7 +128,10 @@ void PlayerOverlay::addQualityMenu(QMenu *quality)
     for (int h : std::as_const(heights)) {
         const QString name = h == 0 ? tr("Best") : h >= 2160 ? tr("%1p (4K)").arg(h) : u"%1p"_s.arg(h);
         QAction *a = addChoice(quality, group, name, h == m_video->maxHeight());
-        connect(a, &QAction::triggered, m_video, [v = m_video, h] { v->setMaxHeight(h); });
+        connect(a, &QAction::triggered, m_video, [v = m_video, h] {
+            Settings::Player::quality.set(h); // kept for the next videos
+            v->setMaxHeight(h);
+        });
     }
 }
 
