@@ -69,6 +69,7 @@ public:
     /// YouTube kept refusing this stream (video id/format id) lately: better choose another format.
     bool refused(const QString &key);
     void wake();
+    void setHeldLimit(qint64 bytes) { m_maxHeld = bytes; } // for tests; normally 512 MiB
 
 private:
     MediaCache();
@@ -77,6 +78,7 @@ private:
     {
         QString url, agent;
         qint64 size = 0, used = 0;
+        qint64 at = -1; // the piece last read; trim() keeps what is around it
         QHash<qint64, QByteArray> have;
         QSet<qint64> asked;
         SegmentIndex index;
@@ -120,6 +122,7 @@ private:
     qint64 m_holdUntil = 0; // after a 401 (too many requests), nothing at all is asked until then
     qint64 m_nextSend = 0; // paces requests: 40 a second, six at once after a pause
     bool m_pumpLater = false;
+    qint64 m_maxHeld = 512LL * 1024 * 1024; // what the pieces in memory may add up to
     QNetworkAccessManager *m_net = nullptr;
     mutable QMutex m_lock;
     QWaitCondition m_arrived;

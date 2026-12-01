@@ -3,6 +3,7 @@
 
 #pragma once
 #include <QDateTime>
+#include <QHash>
 #include <QHostAddress>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -20,6 +21,7 @@ struct FakeMediaServer
     int perSecond = 0, rest = 1000;
     QList<qint64> recent;
     qint64 refusingUntil = 0;
+    QHash<qint64, int> asked; // piece (256 KiB) -> times asked for
     explicit FakeMediaServer(QByteArray data, int refused)
         : body(std::move(data))
         , refuse(refused)
@@ -69,6 +71,7 @@ private:
             if (!span.value(1).isEmpty())
                 to = qMin(to, span.value(1).toLongLong());
         }
+        ++asked[from / (256 * 1024)];
         const QByteArray part = body.mid(from, to - from + 1);
         c->write("HTTP/1.1 206 Partial Content\r\nContent-Length: " + QByteArray::number(part.size()) + "\r\nContent-Range: bytes "
                  + QByteArray::number(from) + '-' + QByteArray::number(to) + '/' + QByteArray::number(body.size()) + "\r\n\r\n" + part);

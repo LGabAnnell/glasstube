@@ -17,7 +17,6 @@
 using namespace Qt::StringLiterals;
 
 static constexpr int maxFlights = 6;
-static constexpr qint64 maxHeld = 512LL * 1024 * 1024;
 
 // ---------------------------------------------------------------- index
 
@@ -534,20 +533,46 @@ void MediaCache::readIndex(Stream &s)
 
 void MediaCache::trim()
 {
-    while (m_held > maxHeld) {
-        // The stream not touched for longest goes first, its middle before its beginning.
-        auto oldest = m_streams.end();
+    // The stream not touched for longest goes first. One that is being read gives up the piece farthest from where
+    // it is read, never one within 32 pieces of it and never its first four; one that was only fetched ahead gives
+    // up its end.
+    while (m_held > m_maxHeld) {
+        QList<QHash<QString, Stream>::iterator> order;
         for (auto it = m_streams.begin(); it != m_streams.end(); ++it)
-            if (!it->have.isEmpty() && (oldest == m_streams.end() || it->used < oldest->used))
-                oldest = it;
-        if (oldest == m_streams.end())
+            if (!it->have.isEmpty())
+                order << it;
+        std::sort(order.begin(), order.end(), [](const auto &a, const auto &b) { return a->used < b->used; });
+        bool dropped = false;
+        for (const auto &it : std::as_const(order)) {
+            qint64 victim = -1, far = -1;
+            for (auto c = it->have.cbegin(); c != it->have.cend(); ++c) {
+                const qint64 d = it->at < 0 ? c.key() + 1000000 : qAbs(c.key() - it->at);
+                if ((it->at < 0 || c.key() >= 4) && d > far) {
+                    far = d;
+                    victim = c.key();
+                }
+            }
+            if (victim < 0 || (it->at >= 0 && far <= 32))
+                continue;
+            m_held -= it->have.take(victim).size();
+            if (it->have.isEmpty())
+                m_streams.erase(it);
+            dropped = true;
+            break;
+        }
+        // Nothing far from a reader: streams no longer in use (all but the two used last) give up their end.
+        if (!dropped && order.size() > 2) {
+            const auto it = order.first();
+            qint64 last = -1;
+            for (auto c = it->have.cbegin(); c != it->have.cend(); ++c)
+                last = qMax(last, c.key());
+            m_held -= it->have.take(last).size();
+            if (it->have.isEmpty())
+                m_streams.erase(it);
+            dropped = true;
+        }
+        if (!dropped)
             return;
-        qint64 last = -1;
-        for (auto c = oldest->have.cbegin(); c != oldest->have.cend(); ++c)
-            last = qMax(last, c.key());
-        m_held -= oldest->have.take(last).size();
-        if (oldest->have.isEmpty())
-            m_streams.erase(oldest);
     }
 }
 
@@ -646,6 +671,7 @@ qint64 MediaCache::read(Reader *r, char *buf, qint64 n)
         if (s.size > 0 && r->pos >= s.size)
             return 0;
         const qint64 c = r->pos / chunk, in = r->pos % chunk;
+        s.at = c;
         // Stay a few pieces ahead so that parallel connections fill the line.
         const auto have = s.have.constFind(c);
         want(r->key, c, Reading);

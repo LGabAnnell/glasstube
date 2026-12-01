@@ -995,6 +995,60 @@ private Q_SLOTS:
         MediaCache::self().forget(u"ratetest"_s);
     }
 
+    /// With the cache full, the stream being watched must keep the piece it is reading. It once gave up its
+    /// highest piece, which after a seek forward is the one just fetched: asked for again without end (issue #4).
+    void fullCacheKeepsWhatIsBeingRead()
+    {
+        QByteArray video(int(MediaCache::chunk * 60), Qt::Uninitialized), audio(int(MediaCache::chunk * 2), 'a');
+        for (qsizetype i = 0; i < video.size(); ++i)
+            video[i] = char(i * 3 + i / 1021);
+        FakeMediaServer v(video, 0), a(audio, 0);
+        MediaCache &cache = MediaCache::self();
+        cache.setHeldLimit(MediaCache::chunk * 8);
+        cache.add(u"trimtest/399"_s, v.url(), {}, video.size());
+        cache.add(u"trimtest/251"_s, a.url(), {}, audio.size());
+        std::atomic<bool> stop {false};
+        std::thread sound([&] { // the audio stream is always the one read last, as when mpv reads both
+            MediaCache::Reader r;
+            r.key = u"trimtest/251"_s;
+            char b[16];
+            while (!stop) {
+                cache.seekTo(&r, 0);
+                cache.read(&r, b, sizeof b);
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+        });
+        auto reader = std::make_shared<MediaCache::Reader>();
+        reader->key = u"trimtest/399"_s;
+        auto ok = std::make_shared<std::atomic<int>>(0);
+        std::thread picture([reader, ok, &cache, &video] {
+            char buf[1 << 16];
+            for (const qint64 from : {qint64(0), qint64(40), qint64(20), qint64(50)}) { // seeks back and forth
+                cache.seekTo(reader.get(), from * MediaCache::chunk);
+                for (qint64 left = 4 * MediaCache::chunk; left > 0;) {
+                    const qint64 pos = reader->pos, n = cache.read(reader.get(), buf, qMin<qint64>(sizeof buf, left));
+                    if (n <= 0 || memcmp(buf, video.constData() + pos, size_t(n)) != 0) {
+                        *ok = -1;
+                        return;
+                    }
+                    left -= n;
+                }
+            }
+            *ok = 1;
+        });
+        QTRY_VERIFY_WITH_TIMEOUT(*ok != 0, 30000);
+        picture.join();
+        stop = true;
+        sound.join();
+        cache.setHeldLimit(512LL * 1024 * 1024);
+        QCOMPARE(int(*ok), 1);
+        int most = 0;
+        for (int n : std::as_const(v.asked))
+            most = qMax(most, n);
+        QVERIFY2(most <= 3, qPrintable(u"a piece was fetched %1 times"_s.arg(most)));
+        cache.forget(u"trimtest"_s);
+    }
+
     /// A format YouTube keeps refusing is given up on, remembered, and the next choice takes another one.
     void refusedFormatIsSkipped()
     {
